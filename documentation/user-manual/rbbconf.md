@@ -50,6 +50,10 @@ CONFIG_PATH
               |
               +- ruff.toml
               |
+              +- templates/
+              |    |
+              |    +- *template files of rbbuild -g*
+              |
               +- remote-services/
               |    |
               |    +- *service-name*.toml
@@ -67,6 +71,9 @@ CONFIG_PATH
 Where CONFIG\_PATH is usually located in `share/rbbuild/config` within the
 rbbuild virtual environment (venv).
 User-specific configuration files are stored in `${HOME}/.config/rbbuild`.
+
+The optional folder `templates` of a profile contains templates that replace those of
+rbbuild for `rbbuild -g`, see [Templates of profiles](rbbuild.md#templates-of-profiles).
 
 If present in both, user configuration will have precedence over system
 settings. Users can also override the `standalone` profile settings by providing
@@ -155,6 +162,8 @@ configuration, see [Managing Project Profiles](#managing-project-profiles).
 |                              | name                         | Example Corp                     | Required. Used as vendor of the profile in the SBOM tools section |
 |                              | email                        | info@example.com                 | Optional. Default `package.supplier.email`              |
 |                              | url                          | https://example.com/             | Optional. Default `package.supplier.url`                |
+| `[profile.template-variables]` |                            |                                  | Optional. Variables for the templates of `rbbuild -g` (see [Templates of profiles](rbbuild.md#templates-of-profiles)). Hyphens in names are replaced by underscores, e.g., `base-image` is `variables.base_image` |
+|                              | base-image                   | ubuntu:26.04                     | Base image of the `Dockerfile` template of rbbuild      |
 | `[profile.issuetracker.KEY]` |                              | `[profile.issuetracker.PROJ]`    | Multiple issue tracker services can be configured       |
 |                              | remote\_service              | rb\_jira\_standard               | Reference to remote service name                        |
 | `[profile.channels.NAME]`    |                              | `[profile.channels.development]` | See [Repository services](repository-services.md#channels) |

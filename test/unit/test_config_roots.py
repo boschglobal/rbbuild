@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -376,3 +377,33 @@ def test_profile_ruff_config_of_importing_profile_wins(dirs):
     _write(dirs['system'] / 'profiles' / 'p' / 'ruff.toml', '')
     ruff_config = _load(dirs, 'p', roots=()).profile.ruff_config()
     assert Path(ruff_config) == dirs['system'] / 'profiles' / 'p' / 'ruff.toml'
+
+
+# ---------------------------------------------------------------------------
+# RBBuildConfiguration.load_profile() - templates of rbbuild -g
+# ---------------------------------------------------------------------------
+
+def test_profile_template_paths_are_empty_without_templates(dirs):
+    _import_profile(dirs, 'p', '')
+    assert _load(dirs, 'p', roots=()).profile.template_paths() == []
+
+
+def test_profile_template_paths_of_importing_profile_come_first(dirs):
+    _import_profile(dirs, 'base', '')
+    _import_profile(dirs, 'middle', '[profile]\nimport = "base"\n')
+    _import_profile(dirs, 'p', '[profile]\nimport = "middle"\n')
+    for name in ('base', 'p'):
+        (dirs['system'] / 'profiles' / name / 'templates').mkdir()
+    template_paths = _load(dirs, 'p', roots=()).profile.template_paths()
+    assert [Path(p) for p in template_paths] == [
+        dirs['system'] / 'profiles' / 'p' / 'templates',
+        dirs['system'] / 'profiles' / 'base' / 'templates',
+    ]
+
+
+def test_profile_template_variables(dirs):
+    _import_profile(dirs, 'base', '[profile.template-variables]\nbase-image = "a"\nport = 80\n')
+    _import_profile(dirs, 'p', '[profile]\nimport = "base"\n'
+                               '[profile.template-variables]\nbase-image = "b"\n')
+    variables = _load(dirs, 'p', roots=()).profile.template_variables()
+    assert variables == {'base_image': 'b', 'port': 80}

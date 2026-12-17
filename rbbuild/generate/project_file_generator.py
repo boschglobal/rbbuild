@@ -1,21 +1,26 @@
 #!/usr/bin/env python
 
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
 
 import os
 import shutil
+import sys
+import tomllib
 
 from configparser import ConfigParser
 from glob import glob
 from pathlib import Path
-from string import Template
 from typing import List, Dict
+
+import tomlkit
 
 from rbbuild.core.paths import Paths
 from rbbuild.core.runtime_settings import RuntimeSettings
+from rbbuild.core.templates import template_environment, template_search_path
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.librbb.term import term
 
@@ -32,15 +37,68 @@ _ALL_FILES = [
     'CMakeLists.txt',
     'pyproject.toml',
     '.gitignore',
+    'Dockerfile',
 ]
+
+# Name of the [docker.<name>] entry added for a generated Dockerfile
+_DOCKER_ENTRY = 'app'
 
 
 class ProjectFileGenerator:
 
-    def __init__(self, paths: Paths, toolchain: Toolchain, settings: RuntimeSettings):
+    def __init__(
+        self,
+        paths: Paths,
+        toolchain: Toolchain,
+        settings: RuntimeSettings,
+        template_paths: List[str] = None,
+        template_variables: dict = None,
+    ):
         self.paths     = paths
         self.toolchain = toolchain
         self.settings  = settings
+        self.variables = template_variables or {}
+
+        self.template_paths = template_search_path(template_paths, paths.templates)
+        self._env = template_environment(self.template_paths)
+
+    # ------------------------------------------------------------------
+    # Templates
+    # ------------------------------------------------------------------
+
+    # Variables available in all templates
+    def _template_context(self, pkgname: str) -> dict:
+        parser = ConfigParser(strict=False)
+        parser.read(Path('~/.gitconfig').expanduser())
+        return {
+            'project_name':   pkgname,
+            'user_name':      parser.get('user', 'name', fallback=''),
+            'user_email':     parser.get('user', 'email', fallback=''),
+            'profile':        self.settings.profile_name,
+            'platform':       self.toolchain.platform,
+            'toolchain_id':   self.toolchain.name,
+            'python_version': f'{sys.version_info.major}.{sys.version_info.minor}',
+            'variables':      self.variables,
+        }
+
+
+    def _render(self, template: str, out_file: Path, pkgname: str, **context):
+        content = self._env.get_template(template).render(
+            **self._template_context(pkgname),
+            **context,
+        )
+        term.info(f'Creating {out_file} ...')
+        with open(out_file, 'w') as fd:
+            fd.write(content)
+
+
+    # Path of a template that is copied as-is
+    def _template_file(self, *parts: str) -> Path:
+        for path in self.template_paths:
+            candidate = path.joinpath(*parts)
+            if candidate.exists():
+                return candidate
+        raise FileNotFoundError(f'Template {"/".join(parts)} not found')
 
     # ------------------------------------------------------------------
     # Source-type detection
@@ -71,38 +129,18 @@ class ProjectFileGenerator:
     # Individual file generators
     # ------------------------------------------------------------------
 
-    def _generate_rbbuild_toml(self, dest_path: Path):
+    def _generate_rbbuild_toml(self, dest_path: Path, pkgname: str):
         out_file = dest_path / 'rbbuild.toml'
         if out_file.exists():
             return
-
-        in_file = self.paths.templates / 'rbbuild.toml.in'
-        with open(in_file, 'r') as fd:
-            content = fd.read()
-
-        term.info(f'Creating {out_file} ...')
-        with open(out_file, 'w') as fd:
-            fd.write(content)
+        self._render('rbbuild.toml.in', out_file, pkgname)
 
 
-    def _generate_jenkinsfile(self, dest_path: Path):
+    def _generate_jenkinsfile(self, dest_path: Path, pkgname: str):
         out_file = dest_path / 'Jenkinsfile'
         if out_file.exists():
             return
-
-        in_file = self.paths.templates / 'Jenkinsfile.in'
-        with open(in_file, 'r') as fd:
-            content = fd.read()
-
-        content = Template(content).substitute(
-            _RBB_PLATFORM     = self.toolchain.platform,
-            _RBB_TOOLCHAIN_ID = self.toolchain.name,
-            _RBB_PROFILE      = self.settings.profile_name,
-        )
-
-        term.info(f'Creating {out_file} ...')
-        with open(out_file, 'w') as fd:
-            fd.write(content)
+        self._render('Jenkinsfile.in', out_file, pkgname)
 
 
     def _generate_cmakelists(self, dest_path: Path, pkgname: str):
@@ -122,26 +160,21 @@ class ProjectFileGenerator:
                     sources += glob(p)
 
             if not sources:
-                in_file = self.paths.templates / 'CMakeLists.txt.in'
+                template = 'CMakeLists.txt.in'
             else:
-                in_file = self.paths.templates / 'CMakeLists.txt_with_sources.in'
+                template = 'CMakeLists.txt_with_sources.in'
                 # On Windows, paths are separated by \\, which causes problems in CMake.
                 sources = [s.replace('\\', '/') for s in sources]
-
-            with open(in_file, 'r') as fd:
-                content = fd.read()
-
-            content = Template(content).safe_substitute(
-                _RBB_PROJECT_NAME = pkgname,
-                _RBB_SOURCES      = ' '.join(sources),
-                _RBB_INCLUDE_DIR  = include,
-            )
-
-            term.info(f'Creating {out_file} ...')
-            with open('CMakeLists.txt', 'w') as fd:
-                fd.write(content)
         finally:
             os.chdir(cur_path)
+
+        self._render(
+            template,
+            out_file,
+            pkgname,
+            sources     = ' '.join(sources),
+            include_dir = include,
+        )
 
 
     def _generate_package_dir(self, dest_path: Path, module_name: str):
@@ -164,31 +197,20 @@ class ProjectFileGenerator:
 
         self._generate_package_dir(dest_path, pkgname)
 
-        in_file = self.paths.templates / 'pyproject.toml.in'
-        with open(in_file, 'r') as fd:
-            content = fd.read()
-
-        parser = ConfigParser(strict=False)
-        parser.read(Path('~/.gitconfig').expanduser())
-
         pkg_files = set()
         for f in files:
-            pkg_files.add(f.parts[0])
+            pkg_files.add(f.relative_to(dest_path).parts[0])
 
-        content = Template(content).safe_substitute(
-            _RBB_PROJECT_NAME   = pkgname,
-            _RBB_USER_NAME      = parser.get('user', 'name', fallback=''),
-            _RBB_USER_EMAIL     = parser.get('user', 'email', fallback=''),
-            _RBB_PYTHON_SOURCES = list(pkg_files),
+        self._render(
+            'pyproject.toml.in',
+            out_file,
+            pkgname,
+            python_sources = list(pkg_files),
         )
-
-        term.info(f'Creating {out_file} ...')
-        with open(out_file, 'w') as fd:
-            fd.write(content)
 
 
     def _generate_gitignore(self, dest_path: Path):
-        in_file  = self.paths.templates / '.gitignore'
+        in_file  = self._template_file('.gitignore')
         out_file = dest_path / '.gitignore'
         if out_file.exists():
             return
@@ -199,7 +221,7 @@ class ProjectFileGenerator:
     def _generate_tasks_json(self, dest_path: Path):
         vscode_path = dest_path / '.vscode'
         out_file    = vscode_path / 'tasks.json'
-        in_file     = self.paths.templates / 'vscode' / 'tasks.json'
+        in_file     = self._template_file('vscode', 'tasks.json')
         if out_file.exists():
             return
         if not vscode_path.exists():
@@ -211,6 +233,77 @@ class ProjectFileGenerator:
         except OSError:
             term.warning(str(in_file), 'Symlinks are not available - making copy instead')
             shutil.copy(in_file, out_file)
+
+
+    # Returns the project configuration: (file, path of the rbbuild tables)
+    def _project_config_file(self, dest_path: Path):
+        if (dest_path / 'pyproject.toml').exists():
+            return dest_path / 'pyproject.toml', ['tool', 'rbbuild']
+        return dest_path / 'rbbuild.toml', []
+
+
+    def _rbbuild_tables(self, dest_path: Path) -> dict:
+        config_file, keys = self._project_config_file(dest_path)
+        if not config_file.exists():
+            return {}
+        with open(config_file, 'rb') as fd:
+            data = tomllib.load(fd)
+        for key in keys:
+            data = data.get(key, {})
+        return data
+
+
+    def _generate_dockerfile(self, dest_path: Path, pkgname: str):
+        out_file = dest_path / 'Dockerfile'
+        if out_file.exists():
+            return
+
+        packaging = self._rbbuild_tables(dest_path).get('packaging', {})
+        python_packages = [
+            name for name, entry in packaging.items() if entry.get('type') == 'python'
+        ]
+        scripts = []
+        pyproject = dest_path / 'pyproject.toml'
+        if pyproject.exists():
+            with open(pyproject, 'rb') as fd:
+                scripts = list(tomllib.load(fd).get('project', {}).get('scripts', {}))
+
+        self._render(
+            'Dockerfile.in',
+            out_file,
+            pkgname,
+            docker_entry    = _DOCKER_ENTRY,
+            python_packages = python_packages,
+            scripts         = scripts,
+        )
+        self._add_docker_entry(dest_path, inputs=python_packages)
+
+
+    # Adds [docker.app] (or [tool.rbbuild.docker.app]) if the project does
+    # not define any image yet. tomlkit keeps the comments of the file.
+    def _add_docker_entry(self, dest_path: Path, inputs: List[str]):
+        if self._rbbuild_tables(dest_path).get('docker'):
+            return
+
+        config_file, keys = self._project_config_file(dest_path)
+        doc = tomlkit.document()
+        if config_file.exists():
+            with open(config_file, 'r') as fd:
+                doc = tomlkit.parse(fd.read())
+
+        table = doc
+        for key in [*keys, 'docker']:
+            if key not in table:
+                table[key] = tomlkit.table(is_super_table=True)
+            table = table[key]
+
+        entry = tomlkit.table()
+        entry['inputs'] = inputs
+        table[_DOCKER_ENTRY] = entry
+
+        term.info(f'Adding [{".".join([*keys, "docker", _DOCKER_ENTRY])}] to {config_file} ...')
+        with open(config_file, 'w') as fd:
+            fd.write(tomlkit.dumps(doc))
 
     # ------------------------------------------------------------------
     # Public entry point
@@ -237,18 +330,24 @@ class ProjectFileGenerator:
                 if 'rbbuild.toml' in files:
                     files.remove('rbbuild.toml')
 
+        # The Dockerfile is generated last: it reads the project configuration
+        if 'Dockerfile' in files:
+            files = [f for f in files if f != 'Dockerfile'] + ['Dockerfile']
+
         for fname in files:
             if fname == 'rbbuild.toml':
-                self._generate_rbbuild_toml(dest_path)
+                self._generate_rbbuild_toml(dest_path, pkgname)
             elif fname == 'Jenkinsfile':
-                self._generate_jenkinsfile(dest_path)
+                self._generate_jenkinsfile(dest_path, pkgname)
             elif fname == 'CMakeLists.txt':
                 self._generate_cmakelists(dest_path, pkgname)
             elif fname == 'pyproject.toml':
-                self._generate_pyproject_toml(dest_path, pkgname, source_types['python'])
+                self._generate_pyproject_toml(dest_path, pkgname, source_types.get('python', []))
             elif fname == '.gitignore':
                 self._generate_gitignore(dest_path)
             elif fname == 'tasks.json':
                 self._generate_tasks_json(dest_path)
+            elif fname == 'Dockerfile':
+                self._generate_dockerfile(dest_path, pkgname)
             else:
                 term.warning(fname, 'Unknown file name — skipping')

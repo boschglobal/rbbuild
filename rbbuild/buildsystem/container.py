@@ -13,6 +13,7 @@ from .packaging import Packaging
 from .pypa import PyPA
 from .pytest import PyTest
 from .rbbuild_class import RBBuild
+from .reuse import Reuse
 from .ruff import Ruff
 
 
@@ -81,6 +82,11 @@ class BuildSystemContainer(containers.DeclarativeContainer):
         paths     = core.paths,
         toolchain = core.toolchain,
         op_mode   = config.op_mode,
+    )
+
+    reuse = providers.Singleton(
+        Reuse,
+        paths = core.paths,
     )
 
     ruff = providers.Singleton(

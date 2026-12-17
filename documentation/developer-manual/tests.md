@@ -85,6 +85,7 @@ The test suite is split into two directories:
 | `test_rbbuild_tools.py` | Tool entries of the SBOM (`rbbuild` and the profile supplier) |
 | `test_repository_manager.py` | `RepositoryManager` — search, toolchain fallback, service types |
 | `test_rest_helper.py` | HTTP download and upload helper |
+| `test_reuse.py` | `Reuse` SCA tool — `--sca` call, missing reuse |
 | `test_ruff.py` | `Ruff` build tool — selection and generation of the ruff configuration, `--sca` call |
 | `test_sphinx.py` | Sphinx documentation setup |
 | `test_toolchain_setting.py` | `default_toolchain_setting` — spellings of the default toolchain in `rbbconf -s` |

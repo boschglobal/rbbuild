@@ -78,7 +78,7 @@ by rbbuild:
 * `test-tools`: list of tools for `rbbuild -T`. Possible values: `ctest`, `pytest`.
   If not present, `ctest` runs for CMake projects and `pytest` for projects built with `pypa`.
   Set `test-tools = ['ctest', 'pytest']` to run `pytest` also in a CMake project.
-* `sca-tools`: list of static code analysis tools for `rbbuild --sca`. Possible values: `ruff`.
+* `sca-tools`: list of static code analysis tools for `rbbuild --sca`. Possible values: `ruff`, `reuse`.
   Default: `['ruff']`.
 
 ## [packaging.<pkgname>]

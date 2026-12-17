@@ -152,8 +152,10 @@ There are few rules to obey when contributing:
   license.
   Non-OSS licenses (propietary/commercial) should be generally avoided.
 * Finally, test your code before submitting! Use [pytest](https://pytest.org/) to run
-  unit/integration tests, and [Ruff](https://docs.astral.sh/ruff/) (via
-  `rbbuild --sca`, which applies the quality configuration) as static code analyzer.
+  unit/integration tests, and `rbbuild --sca` as static code analyzer. It runs
+  [Ruff](https://docs.astral.sh/ruff/) with the quality configuration and
+  [reuse](https://reuse.software/) (copyright and license information of every
+  file). Both must pass.
 * If you use an AI coding assistant, the rules in [AGENTS.md](AGENTS.md) apply
   as well.
 

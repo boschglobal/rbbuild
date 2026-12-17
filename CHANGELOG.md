@@ -13,6 +13,8 @@ SPDX-License-Identifier: MIT
   package versions with the given PEP 440 local version, e.g., `mypkg localversion=rbbuild.1234`
   for development packages built from the branch `RBBUILD-1234-my-ticket`.
 - Added support for Google Drive, Amazon S3 and compatible services
+- Added the SCA tool `reuse` (opt-in via `sca-tools`): `rbbuild --sca` checks the copyright and
+  license information with the [REUSE specification](https://reuse.software/)
 
 
 # Version 6.0 (released 2026-10-28)

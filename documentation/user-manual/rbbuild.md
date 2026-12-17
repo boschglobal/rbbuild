@@ -131,6 +131,13 @@ ruff does not infer `target-version` from `requires-python` if `--config` is
 used. In that case, rbbuild derives it from `requires-python` in
 `pyproject.toml`, unless the project or the profile sets `target-version`.
 
+[reuse](https://reuse.software/) checks that every file of the project has
+copyright and license information as defined by the REUSE specification. It is
+not run by default: add it to `sca-tools`, e.g.,
+`sca-tools = ['ruff', 'reuse']`. reuse is not installed with rbbuild: install it
+in the venv of rbbuild (`uv pip install reuse`). If it is listed but missing,
+or if it reports findings, rbbuild ends with a non-zero error-code.
+
 
 ## Single-shot Actions
 

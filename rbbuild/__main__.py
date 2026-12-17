@@ -23,6 +23,7 @@ from rbbuild.buildsystem.npm import NPM
 from rbbuild.buildsystem.pypa import PyPA
 from rbbuild.buildsystem.pytest import PyTest
 from rbbuild.buildsystem.rbbuild_class import RBBuild
+from rbbuild.buildsystem.reuse import Reuse
 from rbbuild.buildsystem.ruff import Ruff
 
 from rbbuild.deps.parser import DepsParser
@@ -250,6 +251,7 @@ class RBBuildMain:
         self,
         sca_tools_config: List[str] = None,
         ruff: Ruff = Provide[Application.buildsystem.ruff],
+        reuse: Reuse = Provide[Application.buildsystem.reuse],
     ) -> list:
         if sca_tools_config is None:
             sca_tools_config = self.tool_list('sca_tools') or []
@@ -259,6 +261,8 @@ class RBBuildMain:
         for tool in sca_tools_config:
             if tool == 'ruff' and ruff.available:
                 tools.append(ruff)
+            elif tool == 'reuse':
+                tools.append(reuse)
 
         return tools
 

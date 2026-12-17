@@ -22,7 +22,7 @@ dist = '${RBB_DIST_PATH:$HOME/.cache/rbbuild/dist}'
 
 [tool.rbbuild]
 actions = ['setup', 'build']
-build-tools = ['rbbuild', 'cmake', 'pypa', 'npm']
+build-tools = ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']
 documentation-tools = []
 sca-tools = ['ruff']
 

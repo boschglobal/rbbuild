@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -23,6 +24,7 @@ from rbbuild.core.toolchain import default_tcid, selected_tcid, target_tcid
 #   pyproject.toml [tool.rbbuild.packaging.*]      -> cfg.packaging.*
 #   pyproject.toml [tool.rbbuild.pandoc.*]         -> cfg.pandoc.*
 #   pyproject.toml [tool.rbbuild.sphinx.*]         -> cfg.sphinx.*
+#   pyproject.toml [tool.rbbuild.docker.*]         -> cfg.docker.*
 #   pyproject.toml [tool.rbbuild.dependencies]     -> cfg.dependencies()
 #   rbbuild.toml [dependencies] / [[dependencies]] -> cfg.dependencies()
 
@@ -187,7 +189,7 @@ def test_default_config_tool_keys_are_normalized(tmp_path):
 def test_shipped_default_config_tools():
     cfg = RBBuildConfiguration()
     cfg.load_configuration(Path('rbbuild'), Path('share/rbbuild/config'))
-    assert cfg.tool.rbbuild.build_tools() == ['rbbuild', 'cmake', 'pypa', 'npm']
+    assert cfg.tool.rbbuild.build_tools() == ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']
     assert cfg.tool.rbbuild.sca_tools() == ['ruff']
     assert cfg.tool.rbbuild.test_tools() is None
 
@@ -262,6 +264,32 @@ def test_pandoc_document(tmp_path):
         'files = ["docs/*.md"]\n',
     )
     assert cfg.pandoc.user_manual.files() == ['docs/*.md']
+
+
+# ---------------------------------------------------------------------------
+# [tool.rbbuild.docker.*] / [docker.*] — container images
+# ---------------------------------------------------------------------------
+
+def test_docker_image_pyproject(tmp_path):
+    cfg = _load_cfg(
+        tmp_path,
+        '[project]\nname = "mypkg"\n'
+        '[tool.rbbuild.docker.app]\n'
+        'dockerfile = "docker/Dockerfile"\n'
+        'inputs = ["mypkg"]\n'
+        'build-args = ["PYTHON_VERSION=3.14"]\n',
+    )
+    assert cfg.docker.app.dockerfile() == 'docker/Dockerfile'
+    assert cfg.docker.app.inputs() == ['mypkg']
+    assert cfg.docker.app.build_args() == ['PYTHON_VERSION=3.14']
+
+
+def test_docker_image_rbbuild_toml(tmp_path):
+    cfg = _load_cfg(
+        tmp_path,
+        rbbuild_text='[project]\nname = "mypkg"\n[docker.app]\ntarget = "runtime"\n',
+    )
+    assert cfg.docker.app.target() == 'runtime'
 
 
 # ---------------------------------------------------------------------------

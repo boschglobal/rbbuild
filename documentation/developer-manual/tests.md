@@ -41,6 +41,7 @@ The test suite is split into two directories:
 | `test_configuration.py` | `RBBuildConfiguration.load_project_configuration` — all `[project]`, `[rbbuild]`, `[cmake]`, `[oss]`, `[packaging]`, `[pandoc]`, `[sphinx]`, `[dependencies]` items via pyproject.toml; same sections via rbbuild.toml alone; merge precedence and key preservation when both files are present; environment variable overrides |
 | `test_core.py` | `Toolchain`, `Channel`, `Paths`, `TempFolder` |
 | `test_deps_parser.py` | `DepsParser` — all input formats, PURL, range syntax |
+| `test_docker.py` | `Docker` build tool — build context, image names and tags, archive formats, configuration errors |
 | `test_documentation_runner.py` | `DocumentationRunner` — dispatches configured documentation backends and skips unconfigured ones |
 | `test_diff.py` | `PackageDiff`, `CompareResult` — compare states, dependency traversal, output text |
 | `test_fossid.py` | `FossID` service |

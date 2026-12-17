@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -19,6 +20,8 @@ import subprocess
 import sys
 import tarfile
 import zipfile
+
+from pathlib import Path
 import pytest
 
 # Pure Python projects select the none-any toolchain by default
@@ -477,3 +480,34 @@ def test_rbbuild_python_pkg_shared_data_installed_in_venv(rbbuild_shared_data_pr
     assert data_file.exists(), f'Shared data not installed at expected path {data_file}'
     assert '[defaults]' in data_file.read_text()
 
+
+
+# The docker build tool runs after pypa, so the wheel is in the build context
+# and the saved image is a component of the manifest.
+def test_pypa_wheel_in_docker_image(pypa_mocked, rbbuild, monkeypatch):
+    from rbbuild.buildsystem import docker as docker_mod
+
+    with open(rbbuild.workdir / 'pyproject.toml', 'a') as fd:
+        fd.write('\n[tool.rbbuild.docker.app]\ninputs = ["wheel"]\n')
+    (rbbuild.workdir / 'Dockerfile').write_text('FROM scratch\n')
+
+    contexts = []
+
+    def engine(args):
+        if args[1] == 'build':
+            contexts.append(sorted(p.name for p in (Path(args[-1]) / 'components').iterdir()))
+        elif args[1] == 'save':
+            Path(args[args.index('-o') + 1]).write_bytes(b'image')
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(docker_mod.subprocess, 'run', engine)
+    rbbuild.run(['-I'])
+    rbbuild.run(['-sb'])
+    rbbuild.run(['-p'])
+
+    with open(rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json') as fd:
+        manifest = json.load(fd)
+    version = manifest['package']['version_string']
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert contexts == [[components['wheel']]]
+    assert components['app'] == f'testproject-{version}-app.tar.gz'

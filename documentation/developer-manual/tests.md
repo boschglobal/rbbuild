@@ -65,6 +65,7 @@ The test suite is split into two directories:
 | `test_artifactory.py` | `Artifactory.upload_component()` version-conflict detection |
 | `test_s3.py`, `test_sigv4.py` | `S3` repository against a mocked endpoint; AWS Signature Version 4 (documented AWS examples) |
 | `test_google_drive.py`, `test_oauth2.py` | `GoogleDrive` repository against a fake Drive API; OAuth 2.0 refresh-token authentication |
+| `test_ssh.py` | `SSHClient` command lines and `SSH` repository; remote scripts run by a local `sh` that emulates the host (skipped on Windows) |
 | `test_bash_completion.py` | Option lists of the bash completion script match the argparse parsers |
 | `test_build.py` | PEP 517 build backend `rbbuild.buildsystem.build` — wheels, source distributions, entry points |
 | `test_ci_manager.py` | `job_url()` of the CI services (Jenkins, GitHub Actions) |

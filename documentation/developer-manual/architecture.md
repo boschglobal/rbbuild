@@ -276,7 +276,7 @@ mytype = 'mypackage.myrepo:MyRepository'
 * Optionally, the class attribute `display_name` is shown in the GUI.
 * If a profile refers to a service type that no installed package provides, rbbuild
   reports that the service type is not available.
-* Built-in types (`artifactory`, `local_file_service`, `s3`, `google_drive`, `url`) cannot
+* Built-in types (`artifactory`, `local_file_service`, `s3`, `google_drive`, `ssh`, `url`) cannot
   be replaced.
 
 ## Minimal plugin example

@@ -111,12 +111,19 @@ def _sca_tools(config, ruff_available=True):
     main = RBBuildMain()
     main.tool_list = lambda key: ['ruff']
     ruff = _tool(ruff_available)
-    return main.sca_tools(config, ruff=ruff), ruff
+    reuse = _tool()
+    return main.sca_tools(config, ruff=ruff, reuse=reuse), ruff, reuse
 
 
 def test_sca_tools_default_to_ruff():
-    result, ruff = _sca_tools(None)
+    result, ruff, _ = _sca_tools(None)
     assert result == [ruff]
+
+
+# reuse has no availability check: if listed, it runs (and fails if missing)
+def test_sca_tools_listed_reuse_always_runs():
+    result, _, reuse = _sca_tools(['ruff', 'reuse'], ruff_available=False)
+    assert result == [reuse]
 
 
 def test_sca_tools_skip_unavailable_ruff():

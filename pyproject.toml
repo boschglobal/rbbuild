@@ -76,6 +76,7 @@ dev = [
     'pytest>=9.0',
     'pytest-cov>=7.1',
     'cyclonedx-python-lib[json-validation]>=0.7.1',
+    'reuse>=6.0',
 ]
 
 
@@ -102,6 +103,10 @@ testpaths = [
     'test',
 ]
 pythonpath = '.'
+
+
+[tool.rbbuild]
+sca-tools = ['ruff', 'reuse']
 
 
 [tool.rbbuild.oss]

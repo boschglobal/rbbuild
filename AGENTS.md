@@ -30,8 +30,10 @@ for the complete contribution guide.
   both directories, and a change is only verified if both pass.
   `rbbuild -T` is preferred over calling `pytest` directly because it
   also runs coverage tests.
-- Run `rbbuild --sca` to check the changed code. Do not call `ruff check`
-  directly: the quality configuration is only applied by `rbbuild --sca`.
+- Run `rbbuild --sca` to check the changed code; it must pass. Do not call
+  `ruff check` directly: the quality configuration is only applied by
+  `rbbuild --sca`. It also runs `reuse lint`: every new file needs copyright
+  and license information (SPDX header or `REUSE.toml`).
 - Add or update tests for every functional change.
 
 ## Dependencies and files

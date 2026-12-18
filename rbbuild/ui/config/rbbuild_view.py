@@ -32,7 +32,7 @@ class RbbuildSettingsView(QWidget):
     _BUILD_TOOLS = ('rbbuild', 'cmake', 'pypa', 'npm')
     _DOCUMENTATION_TOOLS = ('pandoc', 'sphinx')
     _TEST_TOOLS = ('ctest', 'pytest')
-    _SCA_TOOLS = ('ruff',)
+    _SCA_TOOLS = ('ruff', 'reuse')
 
     # rbbuild falls back to these when a project's own config doesn't set
     # actions/build_tools at all - see share/rbbuild/config/rbbuild.toml.

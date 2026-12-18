@@ -13,6 +13,7 @@ SPDX-License-Identifier: MIT
   package versions with the given PEP 440 local version, e.g., `mypkg localversion=rbbuild.1234`
   for development packages built from the branch `RBBUILD-1234-my-ticket`.
 - Added support for Google Drive, Amazon S3 and compatible services
+- `rbbuild -p` can build container images, e.g., with the project's wheels installed
 - Added the remote service type `ssh`: channels in a folder of a host reached by SSH, using
   the OpenSSH client of the system (also on Windows)
 

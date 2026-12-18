@@ -191,7 +191,7 @@ class RBBuildConfiguration(providers.Configuration):
             cfg['rbbuild'] = {}
             for key in rbbuild.keys():
                 # Map items from pyproject_toml[tool.rbbuild.<k>] -> cfg[<k>]
-                if key in ['dependencies', 'packaging', 'oss', 'pandoc', 'sphinx', 'cmake']:
+                if key in ['dependencies', 'packaging', 'oss', 'pandoc', 'sphinx', 'cmake', 'docker']:
                     cfg[key] = rbbuild[key]
 
                 # [tool.rbbuild.version]

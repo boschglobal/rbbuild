@@ -19,6 +19,7 @@ from typing import List, Callable, Optional
 
 from rbbuild.buildsystem.cmake import CMake
 from rbbuild.buildsystem.ctest import CTest
+from rbbuild.buildsystem.docker import Docker
 from rbbuild.buildsystem.npm import NPM
 from rbbuild.buildsystem.pypa import PyPA
 from rbbuild.buildsystem.pytest import PyTest
@@ -196,6 +197,7 @@ class RBBuildMain:
         pypa: PyPA = Provide[Application.buildsystem.pypa],
         npm: NPM = Provide[Application.buildsystem.npm],
         rbbuild: RBBuild = Provide[Application.buildsystem.rbbuild],
+        docker: Docker = Provide[Application.buildsystem.docker],
     ) -> list:
         if build_tools_config is None:
             build_tools_config = self.tool_list('build_tools') or []
@@ -211,6 +213,8 @@ class RBBuildMain:
                 tools.append(npm)
             elif tool == 'rbbuild':
                 tools.append(rbbuild)
+            elif tool == 'docker' and docker.available:
+                tools.append(docker)
 
         return tools
 

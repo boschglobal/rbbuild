@@ -4,10 +4,10 @@ project($ENV{RBB_PACKAGE_NAME})
 include(RBBuild)
 
 #### Uncomment and adapt the following lines as needed
-# set(SOURCES $_RBB_SOURCES)
+# set(SOURCES {{ sources }})
 # add_executable(myapp ${SOURCES})
 # target_link_libraries(myapp ...)
-# target_include_directories(myapp $_RBB_INCLUDE_DIR)
+# target_include_directories(myapp {{ include_dir }})
 #
 # add_library(mylib INTERFACE)
 # target_include_directories(mylib

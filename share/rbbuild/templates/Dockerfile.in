@@ -1,0 +1,31 @@
+# Container image of {{ project_name }}, built by "rbbuild -p" ([docker.{{ docker_entry }}]).
+# The build context is obj/<tcid>/docker/{{ docker_entry }}/: the components listed in
+# "inputs" are in components/, the entries of "files" keep their paths.
+#
+# Override the base image with: build-args = ['BASE_IMAGE=<image>']
+ARG BASE_IMAGE={{ variables.base_image | default('python:' ~ python_version ~ '-slim') }}
+FROM ${BASE_IMAGE}
+
+{% if python_packages -%}
+# Python packages of the project, with their dependencies from PyPI
+COPY components/*.whl /tmp/wheels/
+RUN python3 -m venv /opt/{{ project_name }} \
+ && /opt/{{ project_name }}/bin/pip install --no-cache-dir /tmp/wheels/*.whl \
+ && rm -rf /tmp/wheels
+ENV PATH=/opt/{{ project_name }}/bin:$PATH
+
+{% else -%}
+# Copy the components of the project, e.g.:
+# COPY components/ /opt/{{ project_name }}/
+
+{% endif -%}
+RUN useradd --system --no-create-home app
+USER app
+
+{% if scripts -%}
+CMD ["{{ scripts[0] }}"]
+{% elif python_packages -%}
+CMD ["python3", "-m", "{{ python_packages[0] }}"]
+{% else -%}
+# CMD ["/opt/{{ project_name }}/bin/<program>"]
+{% endif -%}

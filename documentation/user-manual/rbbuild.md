@@ -1,5 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+SPDX-FileCopyrightText: 2026 Tolga Dalman
 SPDX-FileContributor: Tolga Dalman
 
 SPDX-License-Identifier: MIT
@@ -148,7 +149,90 @@ Single-shot actions will execute and cannot be chained:
   ```
 
   Supported file names: `rbbuild.toml`, `Jenkinsfile`, `CMakeLists.txt`,
-  `pyproject.toml`, `.gitignore`, `tasks.json`.
+  `pyproject.toml`, `.gitignore`, `tasks.json`, `Dockerfile`. Existing files are never
+  overwritten.
+
+  `Dockerfile` creates a container image definition for the build tool `docker` (see
+  [rbbuild.toml](rbbuild.toml.md)) and adds the entry `[docker.app]` (or
+  `[tool.rbbuild.docker.app]`) to the project configuration, unless the project already
+  defines an image. For Python projects, the image installs the wheels of the `python`
+  packaging entries and runs the first script of `[project.scripts]`:
+
+  ```
+  rbbuild -g . --generate-files Dockerfile
+  ```
+
+  The files are created from [Jinja2](https://jinja.palletsprojects.com/) templates. A profile
+  can replace any of them by a file of the same name in its folder `templates` (see
+  [Templates of profiles](#templates-of-profiles)).
+
+
+## Templates of profiles
+
+`rbbuild -g` and the Sphinx documentation (`rbbuild -D`) look up each template in the following
+folders and take the first one found:
+
+1. `templates/` of the selected profile
+2. `templates/` of the profiles it imports (`[profile] import`), the closest one first
+3. the templates of rbbuild (`share/rbbuild/templates` in the rbbuild environment)
+
+| Template | Generated file |
+|----------|----------------|
+| `rbbuild.toml.in` | `rbbuild.toml` |
+| `pyproject.toml.in` | `pyproject.toml` |
+| `Jenkinsfile.in` | `Jenkinsfile` |
+| `CMakeLists.txt.in`, `CMakeLists.txt_with_sources.in` | `CMakeLists.txt` without and with C/C++ sources |
+| `Dockerfile.in` | `Dockerfile` |
+| `sphinx-conf.py.in` | `obj/documentation/sphinx/<document>/conf.py` of `[sphinx.<document>]` |
+| `.gitignore`, `vscode/tasks.json` | copied as-is |
+
+Templates use the [Jinja2](https://jinja.palletsprojects.com/en/stable/templates/) syntax.
+Undefined variables are an error. The following variables are available in all templates (except
+`sphinx-conf.py.in`, which only has `project_name` and `variables` of them):
+
+| Variable | Content |
+|----------|---------|
+| `project_name` | Name of the package |
+| `user_name`, `user_email` | User of `~/.gitconfig` |
+| `profile` | Name of the selected profile |
+| `platform`, `toolchain_id` | Selected toolchain, e.g., `linux` and `native` |
+| `python_version` | Python version of rbbuild, e.g., `3.14` |
+| `variables` | Entries of `[profile.template-variables]` of the profile (see [rbbconf](rbbconf.md)) |
+
+Some templates have additional variables:
+
+| Template | Variable | Content |
+|----------|----------|---------|
+| `pyproject.toml.in` | `python_sources` | Folders with Python files |
+| `CMakeLists.txt*.in` | `sources`, `include_dir` | C/C++ source files, and `include` if the folder exists |
+| `Dockerfile.in` | `python_packages` | Names of the `type = 'python'` packaging entries |
+| `Dockerfile.in` | `scripts` | Names of the `[project.scripts]` entries |
+| `Dockerfile.in` | `docker_entry` | Name of the `[docker.<name>]` entry (`app`) |
+| `sphinx-conf.py.in` | `document_title`, `author_names`, `version`, `logo` | Title and logo of the document (`logo` is `None` if not set), authors of `[project]`, package version |
+
+Example: a profile whose images are based on Ubuntu, with Python installed from the
+distribution. `profiles/myprofile/myprofile.toml`:
+
+```toml
+[profile.template-variables]
+base-image = 'ubuntu:26.04'
+```
+
+`profiles/myprofile/templates/Dockerfile.in`:
+
+```dockerfile
+FROM {{ variables.base_image }}
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv \
+ && rm -rf /var/lib/apt/lists/*
+{% if python_packages %}
+COPY components/*.whl /tmp/wheels/
+RUN python3 -m venv /opt/{{ project_name }} \
+ && /opt/{{ project_name }}/bin/pip install --no-cache-dir /tmp/wheels/*.whl
+{% endif %}
+```
+
+Without its own `Dockerfile.in`, the profile could also only set `base-image`, which is used by
+the template of rbbuild. Its default is `python:<python_version>-slim`.
 
 
 ## Using rbbuild generated Visual Studio project files

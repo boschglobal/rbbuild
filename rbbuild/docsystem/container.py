@@ -29,6 +29,8 @@ class DocumentationContainer(containers.DeclarativeContainer):
         project_config=config.project,
         paths=core.paths,
         issueman=issuetracker.issueman,
+        template_paths=config.profile.template_paths,
+        template_variables=config.profile.template_variables,
     )
 
     documentation_runner = providers.Singleton(

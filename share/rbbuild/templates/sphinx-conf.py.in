@@ -6,10 +6,10 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = '$_RBB_PROJECT_NAME'
+project = '{{ project_name }}'
 copyright = '2026 rbbuild user'
-author = '$_RBB_AUTHOR_NAMES'
-release = '$_RBB_VERSION'
+author = '{{ author_names | join(", ") }}'
+release = '{{ version }}'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -19,12 +19,12 @@ release = '$_RBB_VERSION'
 rinoh_documents = [
     dict(
         doc='index',
-        target='$_RBB_PROJECT_NAME',
-        title='$_RBB_DOCUMENT_TITLE',
-        author='$_RBB_RINOH_AUTHOR_NAMES',
+        target='{{ project_name }}',
+        title='{{ document_title }}',
+        author='{{ author_names | join("\\n") }}',
         toctree_only=False,
         template='Article',
-        $_RBB_LOGO_LINE,
+        {% if logo %}logo={{ logo | tojson }},{% else %}# logo='logo.png',{% endif %}
     ),
 ]
 

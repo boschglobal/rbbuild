@@ -1,5 +1,5 @@
 [project]
-name            = '$_RBB_PROJECT_NAME'
+name            = '{{ project_name }}'
 version         = '0.0'
 requires-python = '>= 3.14'
 description     = ''
@@ -7,10 +7,10 @@ description     = ''
 # license-file    = 'LICENSE'
 # readme          = 'README.md'
 authors         = [
-    {name = '$_RBB_USER_NAME', email = '$_RBB_USER_EMAIL'},
+    {name = '{{ user_name }}', email = '{{ user_email }}'},
 ]
 maintainers     = [
-    {name = '$_RBB_USER_NAME', email = '$_RBB_USER_EMAIL'},
+    {name = '{{ user_name }}', email = '{{ user_email }}'},
 ]
 
 # Python dependencies
@@ -34,7 +34,7 @@ build-backend = 'rbbuild.buildsystem.build'
 # https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#creating-executable-scripts
 #
 # [project.scripts]
-# $_RBB_PROJECT_NAME = '$_RBB_PROJECT_NAME.<module name>:main'
+# {{ project_name }} = '{{ project_name }}.<module name>:main'
 
 
 # The following configuration items allow manual specification of rbbuild actions.
@@ -63,9 +63,9 @@ build-backend = 'rbbuild.buildsystem.build'
 # rbbuild packaging
 #
 
-[tool.rbbuild.packaging.$_RBB_PROJECT_NAME]
+[tool.rbbuild.packaging.{{ project_name }}]
 type='python'
-files = $_RBB_PYTHON_SOURCES
+files = {{ python_sources }}
 
 
 # In case 'rbbuild' is in the list of packaging-tools, packages can be defined

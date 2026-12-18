@@ -106,9 +106,9 @@ def test_project_section_is_passed_to_sphinx(rbbuild, monkeypatch):
 
     original_init = Sphinx.__init__
 
-    def _capture_init(self, sphinx_config, project_config, paths, issueman):
+    def _capture_init(self, sphinx_config, project_config, paths, issueman, **kwargs):
         received['project_config'] = project_config
-        original_init(self, sphinx_config, project_config, paths, issueman)
+        original_init(self, sphinx_config, project_config, paths, issueman, **kwargs)
 
     monkeypatch.setattr(Sphinx, '__init__', _capture_init)
     monkeypatch.setattr(DocumentationRunner, 'build_documentation', lambda self, mypkg: None)

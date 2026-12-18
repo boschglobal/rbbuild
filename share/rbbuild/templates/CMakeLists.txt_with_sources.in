@@ -4,11 +4,11 @@ project($ENV{RBB_PACKAGE_NAME})
 include(RBBuild)
 
 
-set(SOURCES $_RBB_SOURCES)
+set(SOURCES {{ sources }})
 
-add_executable($_RBB_PROJECT_NAME ${SOURCES})
-target_link_libraries($_RBB_PROJECT_NAME)
-target_include_directories($_RBB_PROJECT_NAME PRIVATE $_RBB_INCLUDE_DIR)
+add_executable({{ project_name }} ${SOURCES})
+target_link_libraries({{ project_name }})
+target_include_directories({{ project_name }} PRIVATE {{ include_dir }})
 
 #### Uncomment
 # add_library(mylib INTERFACE)

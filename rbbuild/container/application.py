@@ -30,7 +30,8 @@ class Application(containers.DeclarativeContainer):
 
     generate = providers.Container(
         Generate,
-        core = core,
+        config = config,
+        core   = core,
     )
 
     package = providers.Container(

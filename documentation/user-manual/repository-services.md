@@ -1,5 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+SPDX-FileCopyrightText: 2026 Tolga Dalman
 SPDX-FileContributor: Tolga Dalman
 
 SPDX-License-Identifier: MIT
@@ -15,6 +16,7 @@ Packages are stored in repositories. rbbuild supports these repository service t
 | `local_file_service` | Folder in the file system | `rbbuild` | `none` | no (download and upload) |
 | `s3` | Amazon S3 and S3-compatible services | `rbbuild`, `plain` | not used (AWS Signature Version 4) | yes |
 | `google_drive` | Google Drive (My Drive, Shared Drive) | `rbbuild`, `plain` | `oauth2` | yes |
+| `ssh` | Folder on a host reached by SSH | `rbbuild`, `plain` | `none` (keys or agent of the SSH client) | yes (same host and user) |
 
 Three parts configure a repository:
 
@@ -73,8 +75,8 @@ types, see [Version folders](../developer-manual/architecture.md#version-folders
 
 [promote](promote.md) copies packages inside the service if the source and destination channel
 use the same service type and the same account: the same URL for Artifactory, additionally the
-same access key, secret key and region for S3, and the same OAuth client, refresh token and
-Shared Drive for Google Drive. Otherwise, each component is downloaded and uploaded to the
+same access key, secret key and region for S3, the same OAuth client, refresh token and
+Shared Drive for Google Drive, and the same URL and user for SSH. Otherwise, each component is downloaded and uploaded to the
 destination.
 
 
@@ -195,6 +197,87 @@ credentials = 'wJalr...'
 
 Requests are always signed with AWS Signature Version 4. Neither `~/.aws` nor the environment
 variables of the AWS tools are read.
+
+
+## SSH
+
+A service of type `ssh` stores packages in a folder of a host that is reached by SSH, e.g., a
+Linux server or a network storage. rbbuild calls the OpenSSH client programs `ssh`, `sftp` and
+`scp` of the system, which must be found in `PATH`. Linux and macOS provide them; on Windows 10
+and 11, the *OpenSSH Client* is an optional feature that is installed by default on current
+versions.
+
+Remote service (profile):
+
+```toml
+[profile.services.my_server]
+type = 'ssh'
+url  = 'ssh://myserver.example.com/srv/rbbuild'
+```
+
+Channel (profile):
+
+```toml
+[profile.channels.myserver]
+type           = 'rbbuild'
+remote_service = 'my_server'
+repository     = 'default'
+root_path      = 'components'
+```
+
+User name (user configuration, optional):
+
+```toml
+[service.my_server]
+user = 'jdoe'
+```
+
+| Entry | Where | Comment |
+|-------|-------|---------|
+| `url` | service | Required. `ssh://[user@]host[:port][/path]`. The host can also be an alias of `~/.ssh/config`. Paths starting with `/~/` are relative to the login folder of the user |
+| `transfer` | service | (Optional) Program used to transfer files: `sftp` (default), `scp` (uses the SCP protocol, `scp -O`) or `cat` (streams the file through `ssh`). Use `scp` or `cat` for hosts without SFTP server, e.g., embedded devices with Dropbear |
+| `ssh-options` | service | (Optional) List of additional options passed to `ssh`, `sftp` and `scp`, e.g., `['-o', 'StrictHostKeyChecking=accept-new']` or `['-J', 'jumphost']` |
+| `repository` | channel | Folder below the path of the URL |
+| `user` | user config | (Optional) User name on the host. Overrides the user of the URL and of `~/.ssh/config` |
+
+With the channel above, a package version is stored in
+`/srv/rbbuild/default/components/<name>/<version>/`. The folders are created on the first
+publish.
+
+### Authentication
+
+rbbuild does not handle any secrets for SSH: `auth-method` must be `none` (the default), and
+`credentials` are ignored. The SSH client authenticates with its own configuration: keys in
+`~/.ssh`, an SSH agent, and the settings of `~/.ssh/config` (user, port, identity file, jump
+host, etc). rbbuild runs the programs in batch mode, i.e., they never ask for a password or
+passphrase, nor to confirm an unknown host key. Before the first use, connect once with
+`ssh <host>` to accept the host key, or set `StrictHostKeyChecking=accept-new` in
+`ssh-options`.
+
+On Windows, the SSH agent is the Windows service *OpenSSH Authentication Agent*, which is
+disabled by default. Enable it once in an administrator PowerShell, then add the key:
+
+```powershell
+Get-Service ssh-agent | Set-Service -StartupType Automatic -PassThru | Start-Service
+ssh-add $env:USERPROFILE\.ssh\id_ed25519
+```
+
+### Requirements of the host
+
+* A POSIX shell (`sh`) and the commands `mkdir`, `cp`, `mv`, `ln`, `rm` and `cat`. BusyBox
+  provides all of them.
+* An SFTP server for `transfer = 'sftp'`, or the `scp` program for `transfer = 'scp'`.
+
+### Behavior
+
+* Each operation starts its own SSH connection; the Windows SSH client cannot share a
+  connection between calls. To make the connection setup faster on Linux and macOS, enable
+  `ControlMaster` for the host in `~/.ssh/config`.
+* Files are uploaded under a temporary name and then renamed. A file of the same name is
+  never replaced: publishing an existing version is a version conflict, also if two publishes
+  run at the same time.
+* [promote](promote.md) copies files on the host (`cp`) if source and destination channel use
+  the same URL and user.
 
 
 ## Google Drive

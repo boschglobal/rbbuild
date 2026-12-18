@@ -11,6 +11,7 @@ from .local_file_storage import LocalFileStorage, LocalFileService
 from .manager import RepositoryManager
 from .plugins import load_repository_plugins
 from .s3 import S3
+from .ssh import SSH
 from .url_service import URLService
 
 
@@ -67,6 +68,13 @@ class RepositoryContainer(containers.DeclarativeContainer):
         op_mode     = config.op_mode,
     )
 
+    ssh = providers.Factory(
+        SSH,
+        manifest    = package.manifest,
+        temp_folder = core.temp_folder,
+        op_mode     = config.op_mode,
+    )
+
     google_drive = providers.Factory(
         GoogleDrive,
         manifest    = package.manifest,
@@ -90,6 +98,7 @@ class RepositoryContainer(containers.DeclarativeContainer):
             'artifactory':        artifactory.provider,
             'local_file_service': local_file_service.provider,
             's3':                 s3.provider,
+            'ssh':                ssh.provider,
             'google_drive':       google_drive.provider,
             'url':                url.provider,
             **_plugin_providers(config, core, package),

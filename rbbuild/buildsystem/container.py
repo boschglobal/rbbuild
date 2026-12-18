@@ -9,6 +9,7 @@ from .cmake import CMake, MakeTool
 from .ctest import CTest
 from .deps_file import DepsFile
 from .npm import NPM
+from .docker import Docker
 from .packaging import Packaging
 from .pypa import PyPA
 from .pytest import PyTest
@@ -109,5 +110,12 @@ class BuildSystemContainer(containers.DeclarativeContainer):
     npm = providers.Singleton(
         NPM,
         paths=core.paths,
+    )
+
+    docker = providers.Singleton(
+        Docker,
+        docker_config = config.docker,
+        paths         = core.paths,
+        packaging     = packaging,
     )
 

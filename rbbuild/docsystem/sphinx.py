@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -6,10 +7,10 @@
 import subprocess
 
 from pathlib import Path
-from string import Template
-from typing import Iterator
+from typing import Iterator, List
 
 from rbbuild.core.paths import Paths
+from rbbuild.core.templates import template_environment, template_search_path
 from rbbuild.librbb.term import term
 from rbbuild.package.package import Package
 from rbbuild.service.issuetracker.issuetracker_manager import IssueTrackerManager
@@ -22,10 +23,13 @@ class Sphinx:
         project_config: dict,
         paths: Paths,
         issueman: IssueTrackerManager,
+        template_paths: List[str] = None,
+        template_variables: dict = None,
     ):
         self.source_path = paths.source
         self.documentation_path = paths.documentation
-        self.templates_path = paths.templates
+        self.template_variables = template_variables or {}
+        self._env = template_environment(template_search_path(template_paths, paths.templates))
         self.project_config = project_config or {}
         self.issueman = issueman
 
@@ -40,27 +44,15 @@ class Sphinx:
             conf_py = self.documentation_path / 'sphinx' / docname / 'conf.py'
             if not conf_py.exists():
                 conf_py.parent.mkdir(parents=True, exist_ok=True)
-                in_file = self.templates_path / 'sphinx-conf.py.in'
-                with open(in_file, 'r') as fd:
-                    conf_py_template_content = fd.read()
-
                 authors = self.project_config.get('authors', {})
-                author_names = [author['name'] for author in authors]
-                template = Template(conf_py_template_content)
-                conf_py_content = template.safe_substitute(
-                    _RBB_PROJECT_NAME=mypkg.name,
-                    _RBB_AUTHOR_NAMES=', '.join(author_names),
-                    _RBB_RINOH_AUTHOR_NAMES=r'\n'.join(author_names),
-                    _RBB_DOCUMENT_TITLE=config.get('title', mypkg.name),
-                    _RBB_VERSION=mypkg.version,
-                )
-
-                logo_line = '# logo = logo.png'
-                if 'logo' in config:
-                    logo_line = f'logo = \'{str(self.source_path / config["logo"])}\''
-
-                conf_py_content = Template(conf_py_content).safe_substitute(
-                    _RBB_LOGO_LINE=logo_line,
+                logo = str(self.source_path / config['logo']) if 'logo' in config else None
+                conf_py_content = self._env.get_template('sphinx-conf.py.in').render(
+                    project_name   = mypkg.name,
+                    author_names   = [author['name'] for author in authors],
+                    document_title = config.get('title', mypkg.name),
+                    version        = mypkg.version,
+                    logo           = logo,
+                    variables      = self.template_variables,
                 )
 
                 with open(conf_py, 'w') as fd:

@@ -1,29 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
 
+import ast
+
+from pathlib import Path
 from types import SimpleNamespace
 
 from rbbuild.docsystem.sphinx import Sphinx
 
 
-def _make_sphinx(tmp_path, sphinx_config=None, project_config=None):
-    # Provide a minimal sphinx-conf.py.in template so _setup can write a conf.py
-    templates_path = tmp_path / 'templates'
-    templates_path.mkdir()
-    (templates_path / 'sphinx-conf.py.in').write_text(
-        'project = "$_RBB_PROJECT_NAME"\n'
-        'author  = "$_RBB_AUTHOR_NAMES"\n'
-        'release = "$_RBB_VERSION"\n'
-        'rinoh_documents = [dict(doc="${_RBB_DOCUMENT_TITLE}")]\n'
-        '$_RBB_LOGO_LINE\n'
-    )
+_BUILTIN_TEMPLATES = Path('share/rbbuild/templates').absolute()
 
+
+def _make_sphinx(tmp_path, sphinx_config=None, project_config=None,
+                 template_paths=None, template_variables=None):
     paths = SimpleNamespace(
         source=tmp_path / 'src',
         documentation=tmp_path / 'doc',
-        templates=templates_path,
+        templates=_BUILTIN_TEMPLATES,
     )
 
     return Sphinx(
@@ -31,7 +28,18 @@ def _make_sphinx(tmp_path, sphinx_config=None, project_config=None):
         project_config=project_config,
         paths=paths,
         issueman=SimpleNamespace(),
+        template_paths=template_paths,
+        template_variables=template_variables,
     )
+
+
+# Executes the generated conf.py and returns its variables
+def _conf_py(tmp_path, docname='manual') -> dict:
+    content = (tmp_path / 'doc' / 'sphinx' / docname / 'conf.py').read_text()
+    ast.parse(content)
+    variables = {}
+    exec(content, variables)
+    return variables
 
 
 def _make_package(name='mypkg', version='1.0.0'):
@@ -87,3 +95,44 @@ def test_setup_skips_existing_conf_py(tmp_path):
     sphinx._setup(_make_package())
 
     assert conf_py.read_text() == '# already here\n'
+
+
+def test_conf_py_of_rbbuild_template(tmp_path):
+    sphinx = _make_sphinx(
+        tmp_path,
+        sphinx_config={'manual': {'sourcedir': 'docs', 'title': 'My Manual', 'logo': 'logo.png'}},
+        project_config={'authors': [{'name': 'Alice'}, {'name': 'Bob'}]},
+    )
+    sphinx._setup(_make_package())
+
+    conf = _conf_py(tmp_path)
+    assert conf['project'] == 'mypkg'
+    assert conf['author'] == 'Alice, Bob'
+    assert conf['release'] == '1.0.0'
+    doc = conf['rinoh_documents'][0]
+    assert doc['title'] == 'My Manual'
+    assert doc['author'] == 'Alice\nBob'
+    assert doc['logo'] == str(tmp_path / 'src' / 'logo.png')
+
+
+def test_conf_py_without_logo(tmp_path):
+    sphinx = _make_sphinx(tmp_path, sphinx_config={'manual': {'sourcedir': 'docs'}})
+    sphinx._setup(_make_package())
+    assert 'logo' not in _conf_py(tmp_path)['rinoh_documents'][0]
+
+
+def test_conf_py_of_profile_template(tmp_path):
+    templates = tmp_path / 'templates'
+    templates.mkdir()
+    (templates / 'sphinx-conf.py.in').write_text(
+        "project = '{{ project_name }}'\ncopyright = '{{ variables.company }}'\n")
+    sphinx = _make_sphinx(
+        tmp_path,
+        sphinx_config={'manual': {'sourcedir': 'docs'}},
+        template_paths=[str(templates)],
+        template_variables={'company': 'Example'},
+    )
+    sphinx._setup(_make_package())
+    conf = _conf_py(tmp_path)
+    assert conf['project'] == 'mypkg'
+    assert conf['copyright'] == 'Example'

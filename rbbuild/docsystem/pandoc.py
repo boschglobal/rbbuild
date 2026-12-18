@@ -71,22 +71,30 @@ class Pandoc:
         for docname, config in self.pandoc_config.items():
             outfile = self.documentation_path / f'{docname}.pdf'
 
-            argv = ['pandoc',
-                    '-o', str(outfile),
-                    '--filter', 'pandoc-plantuml']
+            argv = [
+                'pandoc',
+                '-o', str(outfile),
+                '--filter', 'pandoc-plantuml',
+            ]
 
+            md_files = []
             for md in config['files']:
                 if md == '$GENERATED_DEPS_DIAGRAM':
                     deps_md = self.generate_from_deps(deps_map)
                     if deps_md and deps_md.exists():
-                        argv.append(str(deps_md))
+                        md_files.append(str(deps_md))
                 elif md == '$GENERATED_MANIFEST_DIAGRAM':
                     manifest_md = self.generate_from_manifest(mypkg)
                     if manifest_md and manifest_md.exists():
-                        argv.append(str(manifest_md))
+                        md_files.append(str(manifest_md))
                 else:
                     for p in sorted(self.source_path.glob(md)):
-                        argv.append(str(p))
+                        md_files.append(str(p))
+
+            if not md_files:
+                raise FileNotFoundError(f'No files match the specified pattern {config["files"]}!\nHint: check the pandoc configuration in pyproject.toml or rbbuild.toml.')
+
+            argv.extend(md_files)
 
             proc = subprocess.run(argv)
             if proc.returncode != 0:

@@ -191,7 +191,7 @@ class RBBuildConfiguration(providers.Configuration):
             cfg['rbbuild'] = {}
             for key in rbbuild.keys():
                 # Map items from pyproject_toml[tool.rbbuild.<k>] -> cfg[<k>]
-                if key in ['dependencies', 'packaging', 'oss', 'pandoc', 'sphinx', 'cmake']:
+                if key in ['dependencies', 'packaging', 'oss', 'pandoc', 'sphinx', 'cmake', 'docker']:
                     cfg[key] = rbbuild[key]
 
                 # [tool.rbbuild.version]
@@ -437,6 +437,11 @@ class RBBuildConfiguration(providers.Configuration):
         if ruff_configs:
             self.from_dict({'profile': {'ruff_config': str(ruff_configs[-1])}})
 
+        # Templates of rbbuild -g: the profile first, then the profiles it imports
+        template_paths = [str(path / 'templates') for path in reversed(profile_paths)
+                          if (path / 'templates').is_dir()]
+        self.from_dict({'profile': {'template_paths': template_paths}})
+
         # Remote services
         service_dirs = [
             *(root / 'remote-services' for root in config_roots),
@@ -601,6 +606,10 @@ class RBBuildConfiguration(providers.Configuration):
             cfg.get('settings', {}).pop(legacy_key, None)
         if 'rbbuild' in cfg.get('tool', {}):
             cfg['tool']['rbbuild'] = _normalize_config(cfg['tool']['rbbuild'])
+        # Template variables are used as identifiers in templates (base-image -> base_image)
+        for key in ('template-variables', 'template_variables'):
+            if key in cfg.get('profile', {}):
+                cfg['profile']['template_variables'] = _normalize_config(cfg['profile'].pop(key))
         # The channel of a profile is only the default of the profile
         if profile and 'channel' in cfg.get('settings', {}):
             cfg['settings']['default_channel'] = cfg['settings'].pop('channel')

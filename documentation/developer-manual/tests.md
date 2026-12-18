@@ -37,10 +37,12 @@ The test suite is split into two directories:
 
 | Test file | What it covers |
 |---|---|
+| `test_project_file_generator.py` | `rbbuild -g` — Jinja2 templates of rbbuild and of profiles, template variables, `Dockerfile` and the added `[docker.app]` entry |
 | `test_promote.py` | `parse_command_line`, `PromoteMain.do_promote`, `PromoteMain.main`, `RepositoryManager.promote` |
 | `test_configuration.py` | `RBBuildConfiguration.load_project_configuration` — all `[project]`, `[rbbuild]`, `[cmake]`, `[oss]`, `[packaging]`, `[pandoc]`, `[sphinx]`, `[dependencies]` items via pyproject.toml; same sections via rbbuild.toml alone; merge precedence and key preservation when both files are present; environment variable overrides |
 | `test_core.py` | `Toolchain`, `Channel`, `Paths`, `TempFolder` |
 | `test_deps_parser.py` | `DepsParser` — all input formats, PURL, range syntax |
+| `test_docker.py` | `Docker` build tool — build context, image names and tags, archive formats, configuration errors |
 | `test_documentation_runner.py` | `DocumentationRunner` — dispatches configured documentation backends and skips unconfigured ones |
 | `test_diff.py` | `PackageDiff`, `CompareResult` — compare states, dependency traversal, output text |
 | `test_fossid.py` | `FossID` service |
@@ -53,7 +55,7 @@ The test suite is split into two directories:
 | `test_pypa.py` | `PyPA` — name normalisation, package creation, licence resolution, `_requirements_satisfied`, `_build_only_names`, `build_only` propagation, and `execute_pip()` venv bootstrap path |
 | `test_remote_service.py` | `RemoteService` — all `AuthMethod` variants, `AuthMethod.from_config` |
 | `test_manager_auth_method.py` | `auth-method` of the remote service is passed by the CI, issue tracker, OSS, and SCM managers |
-| `test_config_roots.py` | `load_config_roots` (entry-point group `rbbuild.config`), `load_profile` with configuration roots: sources, precedence, shared remote services, `ruff.toml` of profiles |
+| `test_config_roots.py` | `load_config_roots` (entry-point group `rbbuild.config`), `load_profile` with configuration roots: sources, precedence, shared remote services, `ruff.toml`, templates and template variables of profiles |
 | `test_repository.py` | `Repository.list_versions`, `find_components` component name forwarding |
 | `test_repository_plugins.py` | `load_repository_plugins` — entry-point group lookup, skipping unloadable and non-`Repository` plugins |
 | `test_resolver.py` | `Resolver` — `run()`, `collect()`, `walk_deps_with_parent()`, `walk_deps_with_count()` |
@@ -65,6 +67,7 @@ The test suite is split into two directories:
 | `test_artifactory.py` | `Artifactory.upload_component()` version-conflict detection |
 | `test_s3.py`, `test_sigv4.py` | `S3` repository against a mocked endpoint; AWS Signature Version 4 (documented AWS examples) |
 | `test_google_drive.py`, `test_oauth2.py` | `GoogleDrive` repository against a fake Drive API; OAuth 2.0 refresh-token authentication |
+| `test_ssh.py` | `SSHClient` command lines and `SSH` repository; remote scripts run by a local `sh` that emulates the host (skipped on Windows) |
 | `test_bash_completion.py` | Option lists of the bash completion script match the argparse parsers |
 | `test_build.py` | PEP 517 build backend `rbbuild.buildsystem.build` — wheels, source distributions, entry points |
 | `test_ci_manager.py` | `job_url()` of the CI services (Jenkins, GitHub Actions) |

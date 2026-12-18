@@ -191,7 +191,7 @@ overrides the shared one.
 | Section                      | Entry                        | Value (example)                  | Comment                                                 |
 |------------------------------|------------------------------|----------------------------------|---------------------------------------------------------|
 | `[profile.services.NAME]`    |                              | `[profile.services.git]`         |                                                         |
-|                              | type                         | artifactory                      | Valid values: artifactory, s3, google\_drive, local\_file\_service, github, bitbucket, jira, jenkins, fossid, or a type provided by a plugin package |
+|                              | type                         | artifactory                      | Valid values: artifactory, s3, google\_drive, ssh, local\_file\_service, github, bitbucket, jira, jenkins, fossid, or a type provided by a plugin package |
 |                              | url                          | https://path.to/                 | Service URL                                             |
 |                              | auth-method                  | bearer-token                     | none (default), basic, bearer-token, or oauth2 (google\_drive only). See below |
 |                              | truststore                   | true                             | (Optional) Verify TLS certificates with the operating system trust store. Default: false |
@@ -212,7 +212,7 @@ With `truststore = true`, rbbuild verifies the TLS certificate of the service wi
 store of the operating system (using the Python `truststore` module) instead of the CA bundle
 shipped with Python. Use this for services that rely on corporate CA certificates.
 
-The service types `artifactory`, `local_file_service`, `s3` and `google_drive`, and the settings of
+The service types `artifactory`, `local_file_service`, `s3`, `google_drive` and `ssh`, and the settings of
 channels are described in [Repository services](repository-services.md).
 
 The remote service TOML file name can be freely chosen, however, it is good

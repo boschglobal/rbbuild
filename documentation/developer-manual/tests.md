@@ -42,6 +42,7 @@ The test suite is split into two directories:
 | `test_configuration.py` | `RBBuildConfiguration.load_project_configuration` — all `[project]`, `[rbbuild]`, `[cmake]`, `[oss]`, `[packaging]`, `[pandoc]`, `[sphinx]`, `[dependencies]` items via pyproject.toml; same sections via rbbuild.toml alone; merge precedence and key preservation when both files are present; environment variable overrides |
 | `test_core.py` | `Toolchain`, `Channel`, `Paths`, `TempFolder` |
 | `test_deps_parser.py` | `DepsParser` — all input formats, PURL, range syntax |
+| `test_docker.py` | `Docker` build tool — build context, image names and tags, archive formats, configuration errors |
 | `test_documentation_runner.py` | `DocumentationRunner` — dispatches configured documentation backends and skips unconfigured ones |
 | `test_diff.py` | `PackageDiff`, `CompareResult` — compare states, dependency traversal, output text |
 | `test_fossid.py` | `FossID` service |
@@ -66,6 +67,7 @@ The test suite is split into two directories:
 | `test_artifactory.py` | `Artifactory.upload_component()` version-conflict detection |
 | `test_s3.py`, `test_sigv4.py` | `S3` repository against a mocked endpoint; AWS Signature Version 4 (documented AWS examples) |
 | `test_google_drive.py`, `test_oauth2.py` | `GoogleDrive` repository against a fake Drive API; OAuth 2.0 refresh-token authentication |
+| `test_ssh.py` | `SSHClient` command lines and `SSH` repository; remote scripts run by a local `sh` that emulates the host (skipped on Windows) |
 | `test_bash_completion.py` | Option lists of the bash completion script match the argparse parsers |
 | `test_build.py` | PEP 517 build backend `rbbuild.buildsystem.build` — wheels, source distributions, entry points |
 | `test_ci_manager.py` | `job_url()` of the CI services (Jenkins, GitHub Actions) |

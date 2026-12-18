@@ -84,7 +84,8 @@ the order listed below:
 * **documentation** (`rbbuild -D`): execute the `documentation` action and
   run the configured documentation tools (for example, Pandoc and/or Sphinx)
 * **package** (`rbbuild -p`): create distribution package as
-  configured in CMakeLists.txt
+  configured in CMakeLists.txt, `[packaging]` entries, and container images of
+  `[docker]` entries (see [rbbuild.toml](rbbuild.toml.md))
 * **execute** (`rbbuild -x`): execute a built program with environment
   variables set (PATH, LD_LIBRARY_PATH, etc)
 * **publish** (`rbbuild --publish`): upload package files onto a binary

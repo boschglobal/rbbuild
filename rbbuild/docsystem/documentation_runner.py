@@ -5,6 +5,7 @@
 
 from rbbuild.docsystem.pandoc import Pandoc
 from rbbuild.docsystem.sphinx import Sphinx
+from rbbuild.librbb.term import term
 from rbbuild.package.package import Package
 
 
@@ -20,9 +21,11 @@ class DocumentationRunner:
         doctools = set(self.rbbuild_config.get('documentation_tools', []))
 
         if 'pandoc' in doctools:
-            for _outfile in self.pandoc.build_documentation(deps_map, mypkg):
+            for outfile in self.pandoc.build_documentation(deps_map, mypkg):
+                term.info(f'[{term.bright_white("pandoc")}]', f'generated document {term.cyan(str(outfile))}')
                 pass
 
         if 'sphinx' in doctools:
-            for _outfile in self.sphinx.build_documentation(deps_map, mypkg):
+            for outfile in self.sphinx.build_documentation(deps_map, mypkg):
+                term.info(f'[{term.bright_white("sphinx")}]', f'generated document {term.cyan(str(outfile))}')
                 pass

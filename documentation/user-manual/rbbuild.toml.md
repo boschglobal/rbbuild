@@ -1,5 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+SPDX-FileCopyrightText: 2026 Tolga Dalman
 SPDX-FileContributor: Tolga Dalman
 
 SPDX-License-Identifier: MIT
@@ -73,7 +74,9 @@ This section maps to `[tool.rbbuild]` in pyproject.toml. The following fields ar
 by rbbuild:
 
 * `actions`: list of actions when calling rbbuild. Default: `[setup', 'build']`.
-* `build-tools`: list of build tools. Possible values: `rbbuild`, `cmake`, `pypa`, `npm`.
+* `build-tools`: list of build tools in the order of execution. Possible values: `rbbuild`,
+  `cmake`, `pypa`, `npm`, `docker`. Default: `['rbbuild', 'cmake', 'pypa', 'npm', 'docker']`;
+  tools that are not used by the project (e.g., no `CMakeLists.txt`) are skipped.
 * `documentation-tools`: list of documentation tools. Possible values: `pandoc`, `sphinx`.
 * `test-tools`: list of tools for `rbbuild -T`. Possible values: `ctest`, `pytest`.
   If not present, `ctest` runs for CMake projects and `pytest` for projects built with `pypa`.
@@ -158,6 +161,71 @@ can be specified with the following fields:
 The variables `$OBJ`, `$STAGING`, and `$DOCUMENTATION` may be used as file prefix paths,
 pointing at `obj/<tcid>`, `staging/<tcid>`, and `obj/documentation/`, respectively.
 All paths should be separated with / (also on Windows).
+
+
+## [docker.<name>]
+
+This section maps to `[tool.rbbuild.docker]` in pyproject.toml. Each entry builds a container
+image with Docker (or a compatible engine such as Podman) in the package step (`rbbuild -p`).
+The image is saved as archive, which becomes the component *name* of the package, i.e., it is
+listed in `manifest.json` and published like any other component.
+
+Images are built after the components of the build tools listed before `docker` in
+`build-tools` (default: `['rbbuild', 'cmake', 'pypa', 'npm', 'docker']`). Hence, wheels built by
+`pypa` and archives of `[packaging]` entries can be copied into the image. The build tool is
+active if at least one `[docker.<name>]` entry is defined.
+
+Example (pyproject.toml): an application image with the wheel of the project:
+
+```toml
+[tool.rbbuild.packaging.mywebapp]
+type  = 'python'
+files = ['mywebapp']
+
+[tool.rbbuild.docker.app]
+dockerfile = 'docker/Dockerfile'
+inputs     = ['mywebapp']                  # components copied into the build context
+files      = ['docker/entrypoint.sh']
+build-args = ['BASE_IMAGE=ubuntu:26.04']
+```
+
+`docker/Dockerfile`:
+
+```dockerfile
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY components/*.whl /tmp/
+COPY docker/entrypoint.sh /usr/local/bin/
+...
+```
+
+The build context is a folder that only contains the configured inputs, not the source
+folder. Fields:
+
+* `dockerfile`: path of the Dockerfile, relative to the source folder. Default: `Dockerfile`.
+* `inputs`: names of components of this package that are copied into the folder `components/`
+  of the build context, e.g., the name of a `[packaging]` entry. If a component is not found,
+  its build tool is missing or listed after `docker` in `build-tools`.
+* `files`, `exclude`: files that are copied into the build context, with the same syntax as in
+  `[packaging.<pkgname>]` (`src`, `strip`, `dest`, and the variables `$OBJ`, `$STAGING`
+  and `$DOCUMENTATION`).
+* `image`: image name. Default: `<package name>-<name>`. Names are converted to lowercase.
+* `build-args`: list of `NAME=value` strings passed as `--build-arg`.
+* `target`: build stage of a multi-stage Dockerfile (`--target`).
+* `platform`: target platform, e.g., `linux/arm64` (`--platform`).
+* `suffix`: format of the archive: `tar.gz` (default), `tar.zst`, `tar.xz` or `tar` (not
+  compressed). `docker load` and `podman load` read all of them.
+* `engine`: command of the container engine, e.g., `podman`. Default: `docker`.
+
+The image is tagged `<image>:<version>`, where characters that are not allowed in tags are
+replaced by `-` (e.g., `1.2.3.4.dev1+rbbuild.1234` becomes `1.2.3.4.dev1-rbbuild.1234`). It
+has the labels `org.opencontainers.image.title` (package name) and
+`org.opencontainers.image.version` (package version). The archive is stored as
+`obj/<tcid>/<package>-<version>-<name>.<suffix>`; the image itself also stays in the local
+image store of the engine. It can be loaded on another host with `docker load -i <archive>`.
+
+Several entries build several images, e.g., one per stage of a multi-stage Dockerfile
+(`target`).
 
 
 ## [dependencies] and [[dependencies]]

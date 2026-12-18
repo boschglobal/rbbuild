@@ -19,7 +19,7 @@ def _tool(available=True):
 
 
 def _build_tools(build_tools_config, **available):
-    tools = {name: _tool(available.get(name, True)) for name in ('cmake', 'pypa', 'npm')}
+    tools = {name: _tool(available.get(name, True)) for name in ('cmake', 'pypa', 'npm', 'docker')}
     rbbuild = MagicMock()
     result = RBBuildMain().build_tools(
         build_tools_config=build_tools_config, rbbuild=rbbuild, **tools)
@@ -34,6 +34,16 @@ def test_build_tools_in_configured_order():
 def test_build_tools_skip_unavailable_tools():
     result, tools, _ = _build_tools(['cmake', 'npm'], cmake=False)
     assert result == [tools['npm']]
+
+
+def test_build_tools_docker_after_pypa():
+    result, tools, rbbuild = _build_tools(['rbbuild', 'pypa', 'npm', 'docker'], npm=False)
+    assert result == [rbbuild, tools['pypa'], tools['docker']]
+
+
+def test_build_tools_skip_docker_without_images():
+    result, _, rbbuild = _build_tools(['rbbuild', 'docker'], docker=False)
+    assert result == [rbbuild]
 
 
 def test_build_tools_ignore_test_and_sca_tools():

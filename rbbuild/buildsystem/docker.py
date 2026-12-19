@@ -197,6 +197,7 @@ class Docker:
                 filename  = fpath.name,
                 checksum  = compute_sha1sum(fpath),
                 localpath = str(fpath.parent.relative_to(self.paths.source)),
+                type      = 'docker',
             ))
             term.info(f'docker image {term.bright_white(ref)}:\n  {term.cyan(str(fpath))}')
 

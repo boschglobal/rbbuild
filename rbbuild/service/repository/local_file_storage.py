@@ -20,6 +20,7 @@ from rbbuild.librbb.term import term
 from rbbuild.package.component import Component
 from rbbuild.package.manifest import Manifest
 from rbbuild.package.package import Package
+from rbbuild.service.local_client import LocalClient
 
 from .repository import Repository, VersionConflictError
 
@@ -169,11 +170,18 @@ class LocalFileService(LocalFileStorage, Repository):
 
         self.temp_folder = temp_folder
         self.op_mode = op_mode
+        # Runs the commands of install channels on the local machine
+        self.client = LocalClient()
 
 
     @property
     def tmpdir(self):
         return self.temp_folder.path
+
+
+    # Folder of an install channel: <path of url>/<service>/<repository>/<root_path>
+    def install_folder(self) -> str:
+        return self.base_path.as_posix()
 
 
     def resource_url(self, pkg: Package) -> str:

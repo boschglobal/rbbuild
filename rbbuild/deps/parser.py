@@ -292,7 +292,9 @@ class DepsParser:
         if 'channel' in attrs:
             chname = attrs.pop('channel')
             if chname:
-                pkg.channel = self.channel_factory(name=chname)
+                pkg.channel = self.channel_factory(name=chname, for_dependencies=False)
+                if pkg.channel.is_install:
+                    raise SyntaxError(f'Channel {chname} of {pkg.name} is an install channel and cannot be read')
 
         if 'toolchain' in attrs:
             tcid = attrs.pop('toolchain')

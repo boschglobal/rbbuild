@@ -36,3 +36,8 @@ def test_existing_service_path_does_not_warn(tmp_path):
     with patch('rbbuild.service.repository.local_file_storage.term') as term:
         _make_service(f'file:{tmp_path.as_posix()}')
     term.warning.assert_not_called()
+
+
+def test_install_folder(tmp_path):
+    svc = _make_service(f'file:{tmp_path.as_posix()}')
+    assert svc.install_folder() == f'{tmp_path.as_posix()}/svc/repo/root'

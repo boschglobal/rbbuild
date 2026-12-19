@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -33,11 +34,12 @@ def _op_mode(**kwargs) -> OperationMode:
     return OperationMode(**defaults)
 
 
-def _channel(name: str) -> Channel:
+def _channel(name: str, is_install: bool = False) -> Channel:
     ch = MagicMock(spec=Channel)
     ch.name = name
     ch.repository = 'libs-local'
     ch.root_path = 'components'
+    ch.is_install = is_install
     return ch
 
 
@@ -95,6 +97,42 @@ def test_parse_map_file():
 def test_parse_all_packages():
     args = parse_command_line(['-A', '-m', 'dev:test'])
     assert args.all_packages is True
+
+
+# Dependencies are not installed on hosts of install channels
+def test_do_promote_into_install_channel_without_dependencies():
+    promote = PromoteMain()
+    pkg = _pkg('mypkg', '1.0', 'release')
+    resolver = _resolver({repr(pkg): pkg})
+    repoman = MagicMock()
+    repoman.promote.return_value = iter([])
+
+    with patch('rbbuild.promote.term'):
+        promote.do_promote(
+            ['release:mypkg-1.0'], {'release': _channel('production', is_install=True)}, 0, 1,
+            deps_parser=_deps_parser(pkg),
+            resolver=resolver,
+            repoman=repoman,
+            op_mode=_op_mode(),
+        )
+
+    resolver.run.assert_called_once_with({repr(pkg): pkg}, transitive=False)
+
+
+_INSTALL_CHANNELS = {
+    'release': {'type': 'rbbuild', 'remote_service': 'svc', 'repository': 'r'},
+    'production': {'type': 'install', 'host': 'svc', 'method': 'archive', 'path': '/srv/app'},
+}
+
+
+@pytest.mark.parametrize('cmdline, message', [
+    (['-m', 'release:production', '-A'], '--all-packages'),
+    (['-m', 'production:release', 'mypkg-1.0'], 'cannot be a source'),
+])
+def test_main_refuses_unsupported_install_channel_use(cmdline, message):
+    args = parse_command_line(cmdline)
+    with pytest.raises(RuntimeError, match=message):
+        PromoteMain().main(args, channels_config=_INSTALL_CHANNELS, repoman=MagicMock())
 
 
 # ---------------------------------------------------------------------------

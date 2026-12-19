@@ -18,7 +18,7 @@ from rbbuild.core.runtime_settings import RuntimeSettings
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
-from rbbuild.package.component import Component
+from rbbuild.package.component import Component, archive_type
 from rbbuild.package.metadata import Metadata
 from rbbuild.package.package import Package
 
@@ -343,6 +343,7 @@ class CMake:
                         filename  = filename,
                         checksum  = checksum,
                         localpath = path,
+                        type      = archive_type(filename),
                     )
                 )
 

@@ -10,6 +10,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Iterator, List
 
+from rbbuild.container.config_keys import Options
 from rbbuild.core.channel import Channel
 from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.temp_folder import TempFolder
@@ -80,7 +81,7 @@ class SSH(Repository):
             truststore=truststore,
         )
 
-        options = options or {}
+        options = Options(options or {})
         host, port, url_user, self._root = parse_ssh_url(url)
         self.client = SSHClient(
             host=host,
@@ -105,6 +106,11 @@ class SSH(Repository):
 
     def _path(self, channel: Channel, *parts: str) -> str:
         return build_path(self._root, channel.repository, channel.root_path, *parts)
+
+
+    # Folder of an install channel: <path of url>/<repository>/<root_path>
+    def install_folder(self) -> str:
+        return self._path(self.channel)
 
 
     def _url(self, name: str, version: str) -> str:

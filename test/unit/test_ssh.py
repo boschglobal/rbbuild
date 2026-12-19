@@ -464,3 +464,14 @@ def test_service_from_repository_manager(tmp_path):
     assert isinstance(svc, SSH)
     assert svc.client.transfer == 'cat'
     assert svc.client.user == 'jdoe'
+
+
+# Install channels: <path of url>/<repository>/<root_path>; /~/ is the login folder
+@pytest.mark.parametrize('url, expected', [
+    ('ssh://myserver/srv', '/srv/repo/$PACKAGE'),
+    ('ssh://myserver/~/apps', 'apps/repo/$PACKAGE'),
+    ('ssh://myserver', 'repo/$PACKAGE'),
+])
+def test_install_folder(tmp_path, url, expected):
+    svc = _make_ssh(tmp_path, url=url, root_path='$PACKAGE')
+    assert svc.install_folder() == expected

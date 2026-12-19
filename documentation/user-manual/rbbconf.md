@@ -35,6 +35,10 @@ bundle and are not part of rbbuild itself.
 
 ## File layout of configuration files
 
+Keys in all configuration files are written with dashes, e.g., `remote-service`. The spelling
+with underscores (`remote_service`) is accepted as well. Names of channels, services, and other
+sections are used as written.
+
 The configuration file structure uses the following path layout:
 
 ```
@@ -89,6 +93,18 @@ passed via command-line, all rbbuild tools use the `standalone` profile by
 default.
 It contains a basic set of toolchains and provides the channel `local`, which
 stores packages in `~/.cache/rbbuild/local` (created on the first publish).
+The [install channels](repository-services.md#install-channels)
+`local-install-pip` and `local-install-archive` install a package on the local
+machine (Linux and macOS; not on Windows):
+
+* `local-install-pip`: the wheels in a venv,
+  `~/.cache/rbbuild/local/install/pip/<package>/`
+* `local-install-archive`: the archives, extracted to
+  `~/.cache/rbbuild/local/install/archive/<package>/`
+
+Each channel installs the components that fit its method, e.g., the wheels of
+the package with `local-install-pip` and its archives with
+`local-install-archive`: `rbbuild --publish -C local-install-pip,local-install-archive`.
 
 
 ### Builtin profile "test"
@@ -124,10 +140,10 @@ Application settings for all rbbuild tools are stored here. The file shipped wit
 |                              | toolchain-linux              | linux-yocto-armhf-4.0  | Default toolchain on Linux. Overrides the profile; `-t` and `RBB_TOOLCHAIN_ID` override it |
 |                              | toolchain-win32              | win32-visualstudio-2022 | Default toolchain on Windows. Same rules as `toolchain-linux` |
 | `[paths]`                    |                              |                        |                                                         |
-|                              | user\_config                 | $HOME/.config/rbbuild  | Folder of the user configuration                        |
-|                              | build\_root                  | obj                    | Build folder, relative to the source path               |
-|                              | staging\_root                | staging                | Downloaded dependencies are extracted in this folder    |
-|                              | documentation\_root          | obj                    | Documentation output, relative to the source path       |
+|                              | user-config                  | $HOME/.config/rbbuild  | Folder of the user configuration                        |
+|                              | build-root                   | obj                    | Build folder, relative to the source path               |
+|                              | staging-root                 | staging                | Downloaded dependencies are extracted in this folder    |
+|                              | documentation-root           | obj                    | Documentation output, relative to the source path       |
 |                              | dist                         | $HOME/.cache/rbbuild/dist | Download cache. Override by `RBB_DIST_PATH`          |
 | `[tool.rbbuild]`             |                              |                        |                                                         |
 |                              | actions                      | ['setup', 'build']     | Actions if rbbuild is called without parameters         |
@@ -153,7 +169,7 @@ configuration, see [Managing Project Profiles](#managing-project-profiles).
 |------------------------------|------------------------------|----------------------------------|---------------------------------------------------------|
 | `[settings]`                 |                              |                                  | Top-level settings section                              |
 |                              | channel                      | sample-development               | Default channel for all deps entries for this profile   |
-|                              | profile\_version             | 1.0.0                            | Profile version. Should be bumped on every change       |
+|                              | profile-version              | 1.0.0                            | Profile version. Should be bumped on every change       |
 |                              | toolchain-linux              | linux-native                     | Default toolchain that is used on Linux                 |
 |                              | toolchain-win32              | win32-visualstudio-2017          | Default toolchain that is used on Windows               |
 | `[profile]`                  |                              |                                  | Optional                                                |
@@ -165,19 +181,19 @@ configuration, see [Managing Project Profiles](#managing-project-profiles).
 | `[profile.template-variables]` |                            |                                  | Optional. Variables for the templates of `rbbuild -g` (see [Templates of profiles](rbbuild.md#templates-of-profiles)). Hyphens in names are replaced by underscores, e.g., `base-image` is `variables.base_image` |
 |                              | base-image                   | ubuntu:26.04                     | Base image of the `Dockerfile` template of rbbuild      |
 | `[profile.issuetracker.KEY]` |                              | `[profile.issuetracker.PROJ]`    | Multiple issue tracker services can be configured       |
-|                              | remote\_service              | rb\_jira\_standard               | Reference to remote service name                        |
+|                              | remote-service               | rb\_jira\_standard               | Reference to remote service name                        |
 | `[profile.channels.NAME]`    |                              | `[profile.channels.development]` | See [Repository services](repository-services.md#channels) |
 | `[profile.oss.NAME]`         |                              | `[profile.oss.project]`          | OSS scan service (see [rbfoss](rbfoss.md))              |
 |                              | type                         | fossid                           | Required. Currently only fossid is supported            |
-|                              | remote\_service              | rb\_fossid                       | Reference to remote service name                        |
-|                              | project\_org\_prefix         | EXAMPLE                          | Prefix of the FossID project name                       |
+|                              | remote-service               | rb\_fossid                       | Reference to remote service name                        |
+|                              | project-org-prefix           | EXAMPLE                          | Prefix of the FossID project name                       |
 |                              | users                        | ['jdoe']                         | FossID users that are granted access                    |
-|                              | ignore\_files                | ['.gitignore']                   | Files that are not uploaded for scanning                |
-|                              | ignore\_folders              | ['.git']                         | Folders that are not uploaded for scanning              |
+|                              | ignore-files                 | ['.gitignore']                   | Files that are not uploaded for scanning                |
+|                              | ignore-folders               | ['.git']                         | Folders that are not uploaded for scanning              |
 | `[profile.ci.KEY]`           |                              | `[profile.ci.PROJECT]`           | Multiple CI services can be configured                  |
-|                              | remote\_service              | rb\_jenkins                      | Reference to remote service name                        |
+|                              | remote-service               | rb\_jenkins                      | Reference to remote service name                        |
 | `[profile.licensedb.NAME]`   |                              |                                  | NAME is the name of the profile                         |
-|                              | remote\_service              | rb\_lml                          | Reference to remote service name                        |
+|                              | remote-service               | rb\_lml                          | Reference to remote service name                        |
 
 
 #### *profile*/remote-services folder

@@ -88,9 +88,14 @@ the order listed below:
   `[docker]` entries (see [rbbuild.toml](rbbuild.toml.md))
 * **execute** (`rbbuild -x`): execute a built program with environment
   variables set (PATH, LD_LIBRARY_PATH, etc)
-* **publish** (`rbbuild --publish`): upload package files onto a binary
-  repository (Artifactory). On a version conflict, a 5th version digit is
-  appended/incremented and publish is retried automatically.
+* **publish** (`rbbuild --publish`): upload the package to the selected channel
+  (`-C`, `RBB_CHANNEL`), else to the channel whose `branch-pattern` matches the
+  branch, else to the default channel, and to the channels in its `publish-also`
+  entry (see [Channels](repository-services.md#channels)). `-C a,b` selects several
+  channels. Packages are published complete; install channels install the
+  components that fit them, see [Install channels](repository-services.md#install-channels).
+  On a version conflict, a 5th version digit is appended/incremented and
+  publish is retried automatically.
 * **upload** (`rbbuild --upload`): like publish, but used to upload non-rbbuild files
 * **delete** (`rbbuild --delete`): delete a file from a channel
 * **sca** (`rbbuild --sca`): static code analysis
@@ -425,7 +430,7 @@ interfacing:
 | BUILD_REVISION             | Override revision                              |
 | RBB_DISABLE_FETCH_PROGRESS | Suppress CLI progress output                   |
 | RBB_CREDENTIALS            | Override Artifactory credentials               |
-| RBB_CHANNEL                | Select the channel (`-C` has precedence)       |
+| RBB_CHANNEL                | Select the channel or channels (`-C` has precedence) |
 | RBB_DEFAULT_CHANNEL        | (ignored)                                      |
 | RBB_TOOLCHAIN_ID           | Select the toolchain (`-t` has precedence)     |
 | RELEASE_BUILD              | release modifier for rbbuild --version strings |

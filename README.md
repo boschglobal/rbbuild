@@ -163,6 +163,9 @@ Each use case is available as a ready-to-run project with its own README in
   it into a platform-specific wheel. See
   [python-ctypes-c](documentation/examples/python-ctypes-c/README.md) and
   [python-cext-c](documentation/examples/python-cext-c/README.md).
+* **Installing on hosts:** install a Python web application on a server by
+  SSH. See
+  [webserver-deployment](documentation/examples/webserver-deployment/README.md).
 * **Custom build scripts:** run any script instead of a build system. See
   [custom-build-scripts](documentation/examples/custom-build-scripts/README.md).
 * **Dependencies:** declare packages from channels or plain URLs in

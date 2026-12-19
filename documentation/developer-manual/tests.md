@@ -55,6 +55,7 @@ The test suite is split into two directories:
 | `test_pypa.py` | `PyPA` — name normalisation, package creation, licence resolution, `_requirements_satisfied`, `_build_only_names`, `build_only` propagation, and `execute_pip()` venv bootstrap path |
 | `test_remote_service.py` | `RemoteService` — all `AuthMethod` variants, `AuthMethod.from_config` |
 | `test_manager_auth_method.py` | `auth-method` of the remote service is passed by the CI, issue tracker, OSS, and SCM managers |
+| `test_config_keys.py` | Keys of configuration files with dashes or underscores; names of channels and services are kept |
 | `test_config_roots.py` | `load_config_roots` (entry-point group `rbbuild.config`), `load_profile` with configuration roots: sources, precedence, shared remote services, `ruff.toml`, templates and template variables of profiles |
 | `test_repository.py` | `Repository.list_versions`, `find_components` component name forwarding |
 | `test_repository_plugins.py` | `load_repository_plugins` — entry-point group lookup, skipping unloadable and non-`Repository` plugins |
@@ -75,8 +76,11 @@ The test suite is split into two directories:
 | `test_data_path.py` | `rbbuild.data_path()` for installed and editable installations |
 | `test_deps_editor_control.py` | Controller of the dependency editor (GUI) |
 | `test_deps_patcher.py`, `test_deps_serializer.py` | Rewriting and serializing the `[dependencies]` table of `rbbuild.toml` and `pyproject.toml` |
+| `test_install_channels.py` | Selection of publish and dependency channels (`-C a,b`, `branch-pattern`, `BRANCH_NAME`), `publish-also` (one level, no cycles), reads of install channels; `RepositoryManager` upload, promote, and delete with install channels |
+| `test_installer.py` | `Installer` — methods, commands, fit of components by suffix and type of packaging, folders, and rollback; the scripts run in a local `sh` that emulates the host, with stubs of package managers, docker and sudo (skipped on Windows) |
 | `test_local_file_service.py` | Local file repository service |
-| `test_main_publish.py` | `RBBuildMain.publish()` version-conflict retry loop |
+| `test_local_client.py` | `LocalClient` — local commands and files of install channels |
+| `test_main_publish.py` | `RBBuildMain.publish()` — version-conflict retry loop, several channels, `publish-also`, complete packages |
 | `test_main_tools.py` | `RBBuildMain` — selection of build, test and SCA tools (`build-tools`, `test-tools`, `sca-tools`) |
 | `test_package_toolchain.py` | Packages without toolchain (`none-any`) and their names |
 | `test_packaging.py` | `[packaging]` entries — file resolution, `strip` and `dest` |

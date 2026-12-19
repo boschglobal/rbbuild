@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name            = 'mywebapp'
+version         = '1.0'
+requires-python = '>= 3.14'
+description     = 'Minimal web application, installed on a server'
+dependencies    = []
+
+[project.scripts]
+mywebapp = 'mywebapp.server:main'
+
+
+[build-system]
+requires      = ['rbbuild']
+build-backend = 'rbbuild.buildsystem.build'
+
+
+# Component "mywebapp": wheel of the application, installed with method pip
+[tool.rbbuild.packaging.mywebapp]
+type  = 'python'
+files = ['mywebapp']
+
+# Component "site": archive of the static files, installed with method archive
+[tool.rbbuild.packaging.site]
+type  = 'archive'
+files = [
+    { src = 'site', strip = 'site' },
+]

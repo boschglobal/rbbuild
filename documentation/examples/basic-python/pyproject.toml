@@ -66,7 +66,7 @@ files = ['mypython-rbbuild']
 # files = ['$STAGING/some_archive.tar.xz']   # This file is taken as-is (no new compression)
 # suffix = 'tar.xz'                          # Otherwise, 'xz' is detected as suffix
 # traverse = 0                               # rbbuild component flag
-# build_only = 1                             # rbbuild component flag
+# build-only = 1                             # rbbuild component flag
 
 # [tool.rbbuild.packaging.mypkg_example2]
 # files = [                               # multiple files will be put into a tar.xz archive

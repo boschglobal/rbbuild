@@ -11,6 +11,7 @@ from typing import Iterator, List, Optional
 
 import requests
 
+from rbbuild.container.config_keys import Options
 from rbbuild.core.channel import Channel
 from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.temp_folder import TempFolder
@@ -59,14 +60,14 @@ class GoogleDrive(Repository):
         options: dict = None,
         user_options: dict = None,
     ):
-        options = options or {}
+        options = Options(options or {})
         service = channel.remote_service
         if auth_method != AuthMethod.OAUTH2:
             raise SyntaxError(
                 f'[profile.services.{service}]: type google_drive requires auth-method "oauth2"'
             )
         # user is the OAuth client ID, credentials the client secret
-        refresh_token = (user_options or {}).get('refresh-token')
+        refresh_token = Options(user_options or {}).get('refresh-token')
         if not (user and credentials and refresh_token):
             raise RuntimeError(
                 f'{term.bright_white("GoogleDrive")}: user (client ID), credentials '

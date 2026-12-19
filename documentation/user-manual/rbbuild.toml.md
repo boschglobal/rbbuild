@@ -12,7 +12,8 @@ With rbbuild 6, this file has been introduced to configure a repository (or proj
 centrally.
 
 The file format is TOML 1.0 compatible, which allows great flexibility in defining
-project configuration.
+project configuration. Keys are written with dashes, e.g., `build-only`; the spelling with
+underscores (`build_only`) is accepted as well.
 
 Furthermore, there is a close relation to `pyproject.toml` files:
 * Entries from the `[project]` section are inherited without change
@@ -37,10 +38,10 @@ The following fields in the project section are read by rbbuild:
   Note: in pyproject.toml, the entry `dynamic = ['version']` is specified to allow the dynamic
   generation of version information. Using rbbuild itself, this is not necessary with rbbuild.toml.
   If version field not present, "0.0" will be set.
-* `version_major`: major version digit (has higher precedence than version)
-* `version_minor`: minor version digit (has higher precedence than version)
-* `version_revision`: revision version digit (has higher precedence than version)
-* `version_build`: build version digit (has higher precedence than version)
+* `version-major`: major version digit (has higher precedence than version)
+* `version-minor`: minor version digit (has higher precedence than version)
+* `version-revision`: revision version digit (has higher precedence than version)
+* `version-build`: build version digit (has higher precedence than version)
 * `authors` and `maintainers`: List of dicts with name and email fields (same as pyproject.toml)
 * `license`: License dict (same as pyproject.toml)
 * `scripts`: Dict mapping command names to Python entry-point references of the form
@@ -237,13 +238,13 @@ Accepted fields are:
 * `deps`: list of deps entry strings (PEP 508 compatible, with space-separated attributes).
   This is the only mandatory field.
 * `namespace`: Installation namespace (sub-path in staging).
-* `restrict_platform`: Only apply if the platform matches (e.g., 'linux' or 'win32')
-* `restrict_toolchain`: Only apply if the toolchain matches, can be a wilcard (example: 'visualstudio-????')
+* `restrict-platform`: Only apply if the platform matches (e.g., 'linux' or 'win32')
+* `restrict-toolchain`: Only apply if the toolchain matches, can be a wilcard (example: 'visualstudio-????')
 
 
 Section parameters apply to each component in the deps list
 * `components`: list component names
-* `build_only`: build-only flag
+* `build-only`: build-only flag
 * `traverse`: traverse flag (default true; `traverse = false` stops the traversal of dependencies, `no_traverse` is accepted as alias)
 * `package_install_action`: Default action for install (valid values: 'COPY').
 
@@ -257,7 +258,7 @@ ignored.
 
 ### Examples
 
-Basic example with section parameters components and build_only set:
+Basic example with section parameters components and build-only set:
 
 ```
 [dependencies]
@@ -267,7 +268,7 @@ deps = [
     'pkg3 components=prod',
 ]
 components = "prod licences"
-build_only = 1
+build-only = 1
 ```
 
 Double-bracket example with different namespaces:
@@ -286,11 +287,11 @@ Double-bracket example with different platforms and toolchains:
 ```
 [[dependencies]]
 deps = [...]
-restrict_platform = 'linux'
+restrict-platform = 'linux'
 
 [[dependencies]]
 deps = [...]
-restrict_toolchain = 'visualstudio-2022'
+restrict-toolchain = 'visualstudio-2022'
 ```
 
 
@@ -420,10 +421,10 @@ Example: `mydep-$PACKAGE_VERSION` resolves to the same version as the current pa
 Settings to configure rbfoss. The following fields are parsed:
 
 * `users`: List of assigned owners
-* `exclude_dependencies`: List of packages that will be excluded from dependency check
-* `ignore_files`: List of files that will be excluded from scanning
-* `ignore_folders`: List of folders that will be excluded from scanning
-* `ignore_extensions`: List of files with specified extensions that will be excluded from scanning
+* `exclude-dependencies`: List of packages that will be excluded from dependency check
+* `ignore-files`: List of files that will be excluded from scanning
+* `ignore-folders`: List of folders that will be excluded from scanning
+* `ignore-extensions`: List of files with specified extensions that will be excluded from scanning
 
 As of now, all fields are specific for FossID.
 
@@ -433,17 +434,17 @@ As of now, all fields are specific for FossID.
 ```
 [oss]
 users = ['jdoe']
-exclude_dependencies = ['build_tools', 'sign_supplicant-1.2.3.4']
-ignore_extensions = ['ism']
-ignore_folders = ['unit_test', 'component_test', '.git']
-ignore_files = ['.gitignore']
+exclude-dependencies = ['build_tools', 'sign_supplicant-1.2.3.4']
+ignore-extensions = ['ism']
+ignore-folders = ['unit_test', 'component_test', '.git']
+ignore-files = ['.gitignore']
 ```
 
 ## [cmake]
 
 CMake-specific parameters are configured in this section.
 
-* `cmake_defines`: List of key-value parameters that are passed as `cmake -D key=value`
+* `cmake-defines`: List of key-value parameters that are passed as `cmake -D key=value`
 
 
 ## [pandoc.<document-name>]

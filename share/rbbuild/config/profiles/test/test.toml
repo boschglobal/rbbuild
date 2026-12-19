@@ -7,7 +7,7 @@
 channel         = 'example-development'
 toolchain-linux = 'linux-native'
 toolchain-win32 = 'win32-mingw'
-profile_version = '1.0.0'
+profile-version = '1.0.0'
 
 
 [profile.supplier]
@@ -18,67 +18,67 @@ url   = 'https://example.com/'
 
 [profile.oss.project]
 type               = 'fossid'
-project_org_prefix = 'EXAMPLE'
-remote_service     = 'fossid_service'
+project-org-prefix = 'EXAMPLE'
+remote-service     = 'fossid_service'
 users              = ['testuser']
-ignore_files       = ['.gitignore', 'Jenkinsfile']
-ignore_folders     = ['.git']
+ignore-files       = ['.gitignore', 'Jenkinsfile']
+ignore-folders     = ['.git']
 
 
 [profile.issuetracker.PROJECT]
-remote_service = 'jira_service'
+remote-service = 'jira_service'
 
 
 [profile.sonar.example]
-host_url       = 'https://sonar.example.com/'
-project_key    = 'com.example.demo'
-project_prefix = 'EXAMPLE'
+host-url       = 'https://sonar.example.com/'
+project-key    = 'com.example.demo'
+project-prefix = 'EXAMPLE'
 
 
 [profile.channels.example-development]
 type           = 'rbbuild'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'example-development-local'
-root_path      = 'components'
+root-path      = 'components'
 
 
 [profile.channels.example-sources]
 type           = 'plain'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'example-source-local'
-root_path      = 'sources'
+root-path      = 'sources'
 
 
 [profile.channels.example-stable]
 type           = 'rbbuild'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'example-stable-local'
-root_path      = 'components'
+root-path      = 'components'
 
 
 [profile.channels.sample-development]
 type           = 'rbbuild'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'sample-development-local'
-root_path      = 'components'
+root-path      = 'components'
 
 
 [profile.channels.sample-release]
 type           = 'rbbuild'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'sample-development-local'
-root_path      = 'components'
+root-path      = 'components'
 
 
 [profile.channels.sample-sources]
 type           = 'plain'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'sample-source-local'
-root_path      = 'sources'
+root-path      = 'sources'
 
 
 [profile.channels.rbbuild-test]
 type           = 'rbbuild'
-remote_service = 'fake_artifactory'
+remote-service = 'fake_artifactory'
 repository     = 'sample-development-local'
-root_path      = 'rbbuild-test'
+root-path      = 'rbbuild-test'

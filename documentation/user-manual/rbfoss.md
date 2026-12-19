@@ -23,7 +23,7 @@ rbbconf -s service.<service-id>.user=<user ID>
 rbbconf -s service.<service-id>.credentials=<API-KEY>
 ```
 
-The `<service-id>` is the `remote_service` entry of the `[profile.oss.*]` section
+The `<service-id>` is the `remote-service` entry of the `[profile.oss.*]` section
 (see below). For details on user credentials, see [rbbconf](rbbconf.md).
 
 Do NOT share the API KEY with anyone!
@@ -185,14 +185,14 @@ that selects the backend scanner (currently only `'fossid'` is supported):
 ```toml
 [profile.oss.project]
 type               = 'fossid'
-project_org_prefix = 'MYORG'
-remote_service     = 'fossid_service'
+project-org-prefix = 'MYORG'
+remote-service     = 'fossid_service'
 users              = ['jdoe', 'asmith']
-ignore_files       = ['.gitignore', 'Jenkinsfile']
-ignore_folders     = ['.git']
+ignore-files       = ['.gitignore', 'Jenkinsfile']
+ignore-folders     = ['.git']
 ```
 
-The `remote_service` value refers to a matching file `remote-services/fossid_service.toml`:
+The `remote-service` value refers to a matching file `remote-services/fossid_service.toml`:
 
 ```toml
 [profile.services.fossid_service]
@@ -200,7 +200,7 @@ type = 'fossid'
 url  = 'https://fossid.service/'
 ```
 
-Profile-level `ignore_files`, `ignore_folders`, and `ignore_extensions` are merged with
+Profile-level `ignore-files`, `ignore-folders`, and `ignore-extensions` are merged with
 repository-level settings from `pyproject.toml`.
 
 
@@ -208,17 +208,17 @@ repository-level settings from `pyproject.toml`.
 
 | option                  |  type  | description                                                      |
 |-------------------------|--------|------------------------------------------------------------------|
-| exclude\_dependencies   |  list  | Packages will be excluded from dependency check.                 |
-| ignore\_files           |  list  | Exclude files from scanning.                                     |
-| ignore\_folders         |  list  | Exclude folders from scanning.                                   |
+| exclude-dependencies    |  list  | Packages will be excluded from dependency check.                 |
+| ignore-files            |  list  | Exclude files from scanning.                                     |
+| ignore-folders          |  list  | Exclude folders from scanning.                                   |
 
 
 Example:
 ```
 [tool.rbfoss]
-exclude_dependencies = ['build_tools', 'sign_supplicant-1.2.3.4']
-ignore_extensions = ['ism']
-ignore_folders = ['unit_test', 'component_test', '.git']
-ignore_files = ['.gitignore']
+exclude-dependencies = ['build_tools', 'sign_supplicant-1.2.3.4']
+ignore-extensions = ['ism']
+ignore-folders = ['unit_test', 'component_test', '.git']
+ignore-files = ['.gitignore']
 ```
 

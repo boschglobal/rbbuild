@@ -8,14 +8,14 @@ profile = 'standalone'
 
 
 [paths]
-user_config = '$HOME/.config/rbbuild'
+user-config = '$HOME/.config/rbbuild'
 source = '.'
 # temp =   # auto-generated in /tmp/ or C:\temp\ if not defined
 
 # Relative to source path
-build_root = 'obj'
-staging_root = 'staging'
-documentation_root = 'obj'
+build-root = 'obj'
+staging-root = 'staging'
+documentation-root = 'obj'
 
 # Downloaded files will be cached in this folder.
 dist = '${RBB_DIST_PATH:$HOME/.cache/rbbuild/dist}'

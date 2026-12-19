@@ -110,7 +110,7 @@ sca-tools = ['ruff', 'reuse']
 
 
 [tool.rbbuild.oss]
-ignore_folders = ['test', '.git']
+ignore-folders = ['test', '.git']
 
 
 [tool.ruff.lint]

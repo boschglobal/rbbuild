@@ -10,4 +10,5 @@ staging
 .coverage
 .scannerwork
 .vscode
+.*.swp
 uv.lock

@@ -82,6 +82,20 @@ def test_str_dashed_name_round_trips_through_deps_parser(deps_parser):
     assert reparsed.version == '1.0.0'
 
 
+# A dashed name without a version still needs the '@', otherwise the parser
+# reads the name back as a name-version pair ("my" + "package").
+def test_str_dashed_name_without_version_uses_at_separator():
+    pkg = Package('my-package')
+    assert str(pkg) == 'my-package@'
+
+
+def test_str_dashed_name_without_version_round_trips_through_deps_parser(deps_parser):
+    pkg = Package('my-package')
+    reparsed = deps_parser.parse_item(str(pkg))
+    assert reparsed.name == 'my-package'
+    assert reparsed.version is None
+
+
 _EXAMPLE_COMPONENTS = Path('test/data/fake_artifactory/example-development-local/components')
 
 

@@ -21,6 +21,9 @@ SPDX-License-Identifier: MIT
 - `rbbuild -p` can build container images, e.g., with the project's wheels installed
 - Added the remote service type `ssh`: channels in a folder of a host reached by SSH, using
   the OpenSSH client of the system (also on Windows)
+- Fix the string form of a package with a dash in its name and no version: it keeps the
+  trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
+  package after it is written out by `rbbuild` again
 
 
 # Version 6.0 (released 2026-10-28)

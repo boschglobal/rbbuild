@@ -251,14 +251,17 @@ class Package:
         if self.name:
             pkgstr = self.name
 
-        if self.version:
-            # '@' disambiguates the version from a name that itself
-            # contains dashes (e.g. "my-package@1.0.0") - DepsParser.
-            # parse_item() only splits plain "name-version" strings on
-            # their first dash, so a dashed name would otherwise be
-            # mis-parsed on the next round-trip.
-            separator = '@' if '-' in (self.name or '') else '-'
-            pkgstr += separator + self.version
+        # '@' disambiguates the version from a name that itself contains
+        # dashes (e.g. "my-package@1.0.0") - DepsParser.parse_item() only
+        # splits plain "name-version" strings on their first dash, so a
+        # dashed name would otherwise be mis-parsed on the next round-trip.
+        # The separator is needed even without a version, otherwise a dashed
+        # name is read back as a name-version pair; the parser accepts the
+        # bare trailing '@' for that case ("my-package@").
+        if '-' in (self.name or ''):
+            pkgstr += '@' + (self.version or '')
+        elif self.version:
+            pkgstr += '-' + self.version
 
         return pkgstr
 

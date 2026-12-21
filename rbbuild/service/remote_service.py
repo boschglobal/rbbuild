@@ -14,6 +14,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from truststore import SSLContext as TruststoreContext
 
+from rbbuild.container.config_keys import Options
 from rbbuild.librbb.term import term
 
 
@@ -24,10 +25,10 @@ class AuthMethod(Enum):
     OAUTH2 = 3
 
 
-    # Reads 'auth-method' of a [profile.services.<name>] table; none if undefined.
+    # Reads auth-method of a [profile.services.<name>] table; none if undefined.
     @classmethod
     def from_config(cls, service_config: dict, service_name: str) -> 'AuthMethod':
-        value = service_config.get('auth-method', 'none')
+        value = Options(service_config or {}).get('auth-method', 'none')
         try:
             return cls[str(value).upper().replace('-', '_')]
         except KeyError:

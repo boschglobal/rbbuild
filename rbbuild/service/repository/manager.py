@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -12,6 +13,7 @@ from pathlib import Path
 from packaging.version import Version, InvalidVersion
 from typing import Callable, Iterator, Optional
 
+from rbbuild.container.config_keys import Options
 from rbbuild.core.channel import Channel
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.deps.parser import DepsParser
@@ -20,6 +22,7 @@ from rbbuild.librbb.term import term
 from rbbuild.package.component import Component
 from rbbuild.package.package import Package
 
+from rbbuild.service.installer import Installer
 from rbbuild.service.remote_service import AuthMethod, truststore_from_config
 from rbbuild.service.utility import matches_localversion, version_sort_function
 
@@ -107,13 +110,14 @@ class RepositoryManager:
 
         # Types only get 'options' (profile settings of the service) and
         # 'user_options' (user config entries) if they declare them, so that
-        # plugins written without them keep working.
+        # plugins written without them keep working. Keys can be looked up
+        # with dashes or underscores.
         cls = getattr(provider, 'cls', None)
         parameters = inspect.signature(cls).parameters if isinstance(cls, type) else {}
         if 'options' in parameters:
-            kwargs['options'] = config
+            kwargs['options'] = Options(config)
         if 'user_options' in parameters:
-            kwargs['user_options'] = user
+            kwargs['user_options'] = Options(user)
 
         return provider(**kwargs)
 
@@ -220,7 +224,11 @@ class RepositoryManager:
                 # A pinned version is unique: stop at the first channel with a hit
                 if pkg.version and packages:
                     break
-                ch = self.deps_parser.channel_factory(name=chname)
+                ch = self.deps_parser.channel_factory(name=chname, for_dependencies=False)
+                if ch.is_install:
+                    raise SyntaxError(
+                        f'[profile.channels.{channel.name}]: redirect-repos names the install channel {chname}, which cannot be read'
+                    )
                 if ch:
                     packages.extend(list(self._search_in_channel(pkg, ch, light=light)))
 
@@ -366,6 +374,9 @@ class RepositoryManager:
         if pkg.channel.publish is False and self.op_mode.force is not True:
             term.info(f'[{term.yellow("skipped")}]', 'Upload is disabled in profile configuration')
             return
+        if pkg.channel.is_install:
+            yield from self.deploy(pkg, pkg.channel, pkg.components)
+            return
         service = self.service(pkg.channel)
         all_components = [*pkg.components]
         if pkg.manifest:
@@ -379,7 +390,34 @@ class RepositoryManager:
             yield component
 
 
+    # Installs the components (with localpath) of pkg on the host of an
+    # install channel. A dry run only lists the components that fit.
+    def deploy(
+        self,
+        pkg: Package,
+        channel: Channel,
+        components: list,
+    ) -> Iterator[Component]:
+        service = self.service(channel)
+        client = getattr(service, 'client', None)
+        if client is None or not hasattr(service, 'install_folder'):
+            raise SyntaxError(
+                f'[profile.channels.{channel.name}]: install channels need a remote service of type ssh or local_file_service'
+            )
+        installer = Installer(channel, client, service.install_folder())
+        if not installer.fits(pkg.toolchain):
+            term.info(f'[{term.yellow("skipped")}]', f'Toolchain {pkg.toolchain} does not fit {channel.name}')
+            return
+        if self.op_mode.dry_run is True:
+            for component in installer.files(components):
+                term.info(f'[{term.yellow("x")}] {component.filename} \u2192 {channel.name} ({term.cyan("dry run")})')
+            return
+        yield from installer.install(pkg.name, pkg.version, components)
+
+
     def delete(self, pkg: Package):
+        if pkg.channel.is_install:
+            raise SyntaxError(f'Channel {pkg.channel.name} is an install channel: packages cannot be deleted from it')
         if pkg.channel.permissions != 'delete':
             raise PermissionError(f'No permission to delete from {term.bright_white(pkg.channel.name)}: maximum permission level is set to {term.red(pkg.channel.permissions)}')
 
@@ -395,6 +433,15 @@ class RepositoryManager:
         pkg: Package,
         destination_channel: Channel,
     ) -> Iterator[Optional[Component]]:
+        if destination_channel.is_install:
+            if destination_channel.permissions not in ('delete', 'overwrite', 'upload'):
+                raise PermissionError(
+                    f'No permission to install on {term.bright_white(destination_channel.name)}: '
+                    f'maximum permission level is set to {term.red(destination_channel.permissions)}'
+                )
+            yield from self.deploy(pkg, destination_channel, list(self.download(pkg)))
+            return
+
         src_service = self.service(pkg.channel)
         dst_service = self.service(destination_channel)
 

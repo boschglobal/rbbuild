@@ -39,14 +39,15 @@ A channel selects a location in a remote service. Its entries in `[profile.chann
 | Entry | Comment |
 |-------|---------|
 | `type` | Content of the channel (see below) |
-| `remote_service` | Reference to the remote service |
+| `remote-service` | Reference to the remote service. `host` is an alias |
 | `repository` | Container of the packages, e.g., a repository or bucket. See the service types below |
-| `root_path` | (Optional) Path in the repository. Packages are stored in `<root_path>/<name>/<version>/` |
-| `redirect_repos` | (Optional, type `rbbuild`) Names of channels that are searched if a package is not found |
-| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite` or `delete` (default). Publishing needs at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
+| `root-path` | (Optional) Path in the repository. Packages are stored in `<root-path>/<name>/<version>/` |
+| `redirect-repos` | (Optional, type `rbbuild`) Names of channels that are searched if a package is not found (reading). Install channels are not allowed. The redirect channels' own `redirect-repos` are not followed |
+| `publish-also` | (Optional) Names of channels that `rbbuild --publish` publishes to together with this channel (writing), e.g., an install channel of a staging host. Each gets the complete package. A channel listed here must not have `publish-also` itself. All repository channels of a publish must have the same `development` value |
+| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing needs at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
 | `publish` | (Optional) `false` disables publishing to the channel, unless `--force` is used. Default: true |
 | `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix. Default: false |
-| `branch_pattern` | (Optional) List of patterns, e.g., `['develop', 'feature/*']`. If no channel is selected, the channel whose pattern matches the current git branch is used instead of the default channel |
+| `branch-pattern` | (Optional) List of patterns, e.g., `['develop', 'release/*']`. If no channel is selected (`-C`, `RBB_CHANNEL`), the channel whose pattern matches the branch is selected, else the default channel. The branch is `BRANCH_NAME` (set by CI, also to the tag of tag builds), else the branch of the git checkout. At most one channel may match a branch |
 
 The channel types are:
 
@@ -55,6 +56,8 @@ The channel types are:
   [Versioning and Artifactory Mapping](../developer-manual/architecture.md).
 * `plain`: arbitrary files. The manifest is generated from the files of the version folder.
 * `pypi`: PyPI repository (Artifactory only). Like `plain`, the manifest is generated.
+* `install`: installs packages on a host instead of storing them, see
+  [Install channels](#install-channels).
 * A type provided by a plugin package.
 
 ### Authentication
@@ -98,9 +101,9 @@ Channel (profile):
 ```toml
 [profile.channels.sample-development]
 type           = 'rbbuild'
-remote_service = 'rb_artifactory'
+remote-service = 'rb_artifactory'
 repository     = 'sample-development-local'
-root_path      = 'components'
+root-path      = 'components'
 ```
 
 Credentials (user configuration):
@@ -139,9 +142,9 @@ Channel (profile):
 ```toml
 [profile.channels.local]
 type           = 'rbbuild'
-remote_service = 'local'
+remote-service = 'local'
 repository     = 'default'
-root_path      = 'components'
+root-path      = 'components'
 ```
 
 | Entry | Where | Comment |
@@ -151,7 +154,7 @@ root_path      = 'components'
 
 The packages of the channel above are stored in
 `$HOME/.cache/rbbuild/local/default/components/<name>/<version>/`, i.e., the folder is
-`<path of url>/<name of remote service>/<repository>/<root_path>`. It is created on the first
+`<path of url>/<name of remote service>/<repository>/<root-path>`. It is created on the first
 publish. No credentials are needed.
 
 
@@ -174,9 +177,9 @@ Channel (profile):
 ```toml
 [profile.channels.mys3]
 type           = 'rbbuild'
-remote_service = 'my_s3'
+remote-service = 'my_s3'
 repository     = 'my-bucket'
-root_path      = 'rbbuild/components'
+root-path      = 'rbbuild/components'
 ```
 
 Credentials (user configuration):
@@ -220,9 +223,9 @@ Channel (profile):
 ```toml
 [profile.channels.myserver]
 type           = 'rbbuild'
-remote_service = 'my_server'
+remote-service = 'my_server'
 repository     = 'default'
-root_path      = 'components'
+root-path      = 'components'
 ```
 
 User name (user configuration, optional):
@@ -280,6 +283,163 @@ ssh-add $env:USERPROFILE\.ssh\id_ed25519
   the same URL and user.
 
 
+## Install channels
+
+A channel of type `install` installs packages on a host, e.g., a web server or an embedded
+Linux device. Publishing to it (`rbbuild --publish`) or promoting into it (`promote`) installs
+the package. Its remote service must be of type [`ssh`](#ssh), or
+[`local_file_service`](#local-file-service) to install on the local machine (Linux and macOS;
+not on Windows). The host needs a POSIX shell (`sh`) and the programs of the method.
+
+Install channels can only be written: fetching dependencies, `pkq`, `--delete`, `redirect-repos`,
+and the source of `promote` cannot use them. They are usually listed in `publish-also` of a
+repository channel, so that a build publishes to the repository and installs on the host:
+
+```toml
+[profile.services.webhost]
+type = 'ssh'
+url  = 'ssh://web.example.com/srv/www'
+
+[profile.channels.test]
+type           = 'rbbuild'
+remote-service = 'artifactory'
+repository     = 'test'
+branch-pattern = ['develop']
+publish-also   = ['docs-staging', 'app-staging']
+
+[profile.channels.docs-staging]
+type       = 'install'
+host       = 'webhost'
+method     = 'archive'
+repository = 'mywebapp'
+root-path  = 'docs'
+rollback   = 'copy'
+
+[profile.channels.app-staging]
+type         = 'install'
+host         = 'webhost'
+method       = 'docker'
+repository   = 'mywebapp'
+root-path    = 'app'
+post-install = ['docker compose -f /srv/mywebapp/compose.yaml up -d']
+verify       = ['curl -fsS http://localhost:8000/health']
+```
+
+| Entry | Comment |
+|-------|---------|
+| `host` | Remote service of the host (alias of `remote-service`) |
+| `method` | `archive`, `docker`, `dpkg`, `opkg`, `pip`, or `rpm`, see below |
+| `repository`, `root-path` | Folder of the installation, built like the folder of other channels of the service (see below). `$PACKAGE` in `root-path` is replaced by the package name (like `$OBJ` in `[packaging]`), which gives each package its own folder. Without it, the packages share the folder |
+| `rollback` | (Optional) `never` (default): no rollback. `copy`: the folder is copied before the installation and restored on failure (`archive` and `pip`) |
+| `toolchains` | (Optional) Toolchains whose packages fit the host, e.g., `['linux-aarch64-gcc-13']`. Packages of other toolchains are skipped |
+| `sudo` | (Optional) Run the commands on the host with `sudo -n`. Default: false |
+| `pre-install`, `post-install`, `verify` | (Optional) Lists of commands run in this order on the host. The first error stops the installation |
+| `permissions` | Installing the version that is already installed needs `overwrite` or `delete` (default). With `upload`, it is an error |
+| `publish` | As for other channels. With `publish = false`, the channel is only used with `--force` |
+
+`redirect-repos`, `publish-also`, and `development` are not used.
+
+The folder is `<path of url>/<repository>/<root-path>` for `ssh` (relative to the login folder
+for URLs without path or with `/~/`) and `<path of url>/<name of service>/<repository>/<root-path>`
+for `local_file_service`. The channel above installs the docs in `/srv/www/mywebapp/docs`. The
+folder must not be the root or home folder. rbbuild records the installed version of each
+package in `<folder>/.rbbuild/<package>`; for `docker`, `dpkg`, `opkg`, and `rpm`, the folder
+only holds these records.
+
+### Components
+
+An install channel tries all components of the package and installs those that fit its method.
+The others are skipped, and a package without a fitting component is skipped without error.
+A component fits by its suffix and by its type of packaging, which rbbuild records in the
+manifest:
+
+| Method | Suffixes | Types of packaging |
+|--------|----------|--------------------|
+| `archive` | `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.xz`, `.txz`, `.tar.zst`, `.tzst`, `.zip` | `archive`, `plain` |
+| `docker` | `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.xz`, `.txz`, `.tar.zst`, `.tzst` | `docker`, `plain` |
+| `pip` | `.whl` | `python`, `plain` |
+| `dpkg`, `opkg`, `rpm` | `.deb`, `.ipk`, `.rpm` | any |
+
+The type of packaging says how a file is consumed: `archive` (to extract), `plain` (as is),
+`docker` (image), or `python` (wheel or source distribution). The build tool that creates a
+component sets it. CMake cannot tell what CPack produced: archives get the type `archive`, other
+files (DEB, RPM, custom artifacts) no type. Thus, the `archive` method does not extract the
+source distribution of a Python package or a Docker image. Components without type fit by suffix
+only, as do those of packages published by earlier versions of rbbuild.
+
+### Sequence
+
+1. The component files are transferred to the host.
+2. `pre-install` runs. If it fails, nothing has changed.
+3. With `rollback = 'copy'`, the folder is copied to `<folder>.tmp`.
+4. The package is installed with the method.
+5. `post-install` runs, then `verify`.
+6. If step 4 or 5 fails, rbbuild reports the error. With `rollback = 'copy'`, it first restores
+   the folder from `<folder>.tmp` (or removes it after a first installation) and runs
+   `post-install` again for the previous version. Otherwise, the failed installation stays.
+   After a successful installation, `<folder>.tmp` is removed.
+
+A dry run (`rbbuild --publish -n`) only lists the components that fit the channel; nothing
+runs on the host.
+
+The commands get the environment variables `RBB_PACKAGE`, `RBB_VERSION`,
+`RBB_PREVIOUS_VERSION` (empty for a first installation), `RBB_DIR` (folder of the installation
+on the host), and, for `post-install` and `verify` with `docker`, `RBB_IMAGE`.
+
+| Method | Installation |
+|--------|--------------|
+| `archive` | Extracts the archives into the folder. Files of a previous version that are not in the new one stay |
+| `docker` | `docker load` of the image files and `docker tag` as `<image>:installed` (`RBB_IMAGE`) |
+| `dpkg` | `dpkg -i` of the `.deb` files |
+| `opkg` | `opkg install --force-reinstall --force-downgrade` of the `.ipk` files |
+| `pip` | Creates a venv in the folder on the first installation and installs the `.whl` files with pip, which replaces the files of the installed version (dependencies from the index configured for pip on the host) |
+| `rpm` | `rpm -U --replacepkgs --oldpackage` of the `.rpm` files |
+
+rbbuild does not start containers: use `post-install`, e.g., with Docker Compose that refers to
+`<image>:installed`.
+
+### Channel commands and package scriptlets
+
+The commands of an install channel only run for installations done by rbbuild. They describe
+the host, e.g., restarting a service. Scriptlets of RPM, IPK, or DEB packages (e.g., set with
+CPack) belong to the package and run whenever it is installed, also by other means. Hence,
+put what the package needs into scriptlets and what the host needs into the channel.
+
+### Devices of developers
+
+Install channels are defined in profiles. To install on an own device, e.g., with another IP
+address, create a profile in `~/.config/rbbuild/profiles/` that imports the profile of the
+product, and select it with `rbbconf -s settings.profile=my-device`:
+
+```toml
+# ~/.config/rbbuild/profiles/my-device/my-device.toml
+[profile]
+import = 'myproduct'
+
+[profile.services.mydevice]
+type     = 'ssh'
+url      = 'ssh://root@192.168.1.50'
+transfer = 'cat'                      # Dropbear without SFTP
+
+[profile.channels.mydevice]
+type         = 'install'
+host         = 'mydevice'
+method       = 'opkg'
+repository   = 'rbbuild'              # records in ~/rbbuild/.rbbuild
+post-install = ['systemctl restart myapp']
+
+# Also install on the device when publishing to the default channel
+[profile.channels.development]
+publish-also = ['mydevice']
+```
+
+Profiles merge tables, so the imported channel `development` only gets the entry `publish-also`.
+On a branch without matching `branch-pattern`, `rbbuild --publish` publishes to `development`
+and installs on the device. `rbbuild --publish -C mydevice` (or `RBB_CHANNEL=mydevice`) only
+installs on the device, also the same version again; dependencies then come from the default
+channel.
+
+
 ## Google Drive
 
 A service of type `google_drive` stores packages in folders of My Drive or of a Shared
@@ -300,9 +460,9 @@ Channel (profile):
 ```toml
 [profile.channels.mydrive]
 type           = 'rbbuild'
-remote_service = 'google_mydrive'
+remote-service = 'google_mydrive'
 repository     = '1AbCdEfGhIjKlMnOpQrStUvWxYz'
-root_path      = 'rbbuild/components'
+root-path      = 'rbbuild/components'
 ```
 
 Credentials (user configuration):
@@ -319,7 +479,7 @@ refresh-token = '1//0g...'
 | `url` | service | (Optional) Drive API endpoint. Default: `https://www.googleapis.com/` |
 | `drive-id` | service | (Optional) ID of the Shared Drive that contains the channel folders. Restricts searches to it |
 | `repository` | channel | ID of the root folder (see below) |
-| `root_path` | channel | (Optional) Folders below the root folder. They are created on the first upload |
+| `root-path` | channel | (Optional) Folders below the root folder. They are created on the first upload |
 | `user` | user config | OAuth client ID. Required |
 | `credentials` | user config | OAuth client secret. Required |
 | `refresh-token` | user config | OAuth refresh token. Required |
@@ -375,9 +535,9 @@ channel = 'gdrive'
 
 [profile.channels.gdrive]
 type           = 'rbbuild'
-remote_service = 'google_mydrive'
+remote-service = 'google_mydrive'
 repository     = '<ID of the folder>'
-root_path      = 'rbbuild/components'
+root-path      = 'rbbuild/components'
 ```
 
 `~/.config/rbbuild/profiles/gdrive/remote-services/google_mydrive.toml`:

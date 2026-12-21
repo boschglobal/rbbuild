@@ -117,7 +117,7 @@ class Manifest:
                     'filename': component.filename,
                 }
                 # Only set these fields if they are defined
-                for field in ['checksum', 'build_only']:
+                for field in ['checksum', 'build_only', 'type']:
                     attr = getattr(component, field)
                     if attr:
                         comp[field] = attr

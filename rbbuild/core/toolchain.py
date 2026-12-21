@@ -17,7 +17,7 @@ _PATH_VARIABLES = ('PATH', 'PYTHONPATH')
 
 # Toolchain ID that the profile defines as default for the platform
 def default_tcid(settings: dict, platform: str) -> Optional[str]:
-    return (settings or {}).get(f'toolchain-{platform}')
+    return (settings or {}).get(f'toolchain_{platform}')
 
 
 # Translates a default toolchain setting of rbbconf into its canonical form

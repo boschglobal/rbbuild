@@ -44,7 +44,8 @@ def _script_words():
     }
 
 
-# The parsers are built inside parse_command_line(), so grab them on parse
+# The parsers are built inside parse_command_line(), so grab them on parse.
+# Deprecated options are not completed.
 def _parser_options(module, monkeypatch):
     parsers = []
 
@@ -58,6 +59,7 @@ def _parser_options(module, monkeypatch):
     return {
         option
         for action in parsers[0]._actions
+        if not isinstance(action, rbbuild_mod._DeprecatedAppendConst)
         for option in action.option_strings
         if option not in ('-', '--')
     }

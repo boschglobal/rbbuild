@@ -333,7 +333,7 @@ def _core(tmp_path, **settings):
         'settings': {
             'platform': 'linux',
             'default_channel': 'sample-development',
-            'toolchain-linux': 'linux-native',
+            'toolchain_linux': 'linux-native',
             **settings,
         },
         'profile': {

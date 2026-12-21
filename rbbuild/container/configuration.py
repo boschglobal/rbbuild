@@ -12,6 +12,7 @@ from dependency_injector import providers
 from pathlib import Path
 from typing import List
 
+from rbbuild.container.config_keys import internal_keys
 from rbbuild.container.config_roots import load_config_roots
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
 from rbbuild.core.cache import CacheMode
@@ -24,6 +25,10 @@ from rbbuild.sourcedir.jenkinsfile import Jenkinsfile
 _TOOLCHAIN_BUILD_TOOLS = {
     'cmake': 'CMakeLists.txt',
 }
+
+# Variables that rbbuild replaces itself ($OBJ in [packaging], $PACKAGE in
+# install channels, ...): kept when environment variables are expanded
+_RBBUILD_VARIABLES = ('OBJ', 'STAGING', 'DOCUMENTATION', 'PACKAGE')
 
 
 # Normalize sub-section keys so that 'build-tools', 'build_tools', and
@@ -72,7 +77,7 @@ class RBBuildConfiguration(providers.Configuration):
             self._load_toml_file(user_config, profile=False)
             self._user_toolchain_defaults = {
                 key: value for key, value in (self.settings() or {}).items()
-                if key.startswith('toolchain-')
+                if key.startswith('toolchain_')
             }
 
             # Load user credentials from environment variable (RBB_CREDENTIALS)
@@ -453,7 +458,7 @@ class RBBuildConfiguration(providers.Configuration):
 
         self.profile.services.url.from_dict({
             'type': 'url',
-            'auth-method': 'none',
+            'auth_method': 'none',
         })
 
         # Toolchains
@@ -516,7 +521,8 @@ class RBBuildConfiguration(providers.Configuration):
                 'native': data.get('toolchain', {}).get('native', False),
             }
             python_sections[name] = data.get('python', {})
-            platform_tag = data.get('wheel', {}).get('platform-tag')
+            wheel = data.get('wheel', {})
+            platform_tag = wheel.get('platform-tag', wheel.get('platform_tag'))
             if platform_tag:
                 toolchains[name]['wheel_platform_tag'] = platform_tag
 
@@ -577,7 +583,8 @@ class RBBuildConfiguration(providers.Configuration):
                             default = mm.group(2)
                         else:
                             pattern =  r'\${(\w+)}'
-                    value = re.sub(pattern, lambda m: self._lookup_var(m.group(1), default), value)
+                    value = re.sub(pattern, lambda m: m.group(0) if m.group(1) in _RBBUILD_VARIABLES
+                                   else self._lookup_var(m.group(1), default), value)
                 parent[key] = value
 
 
@@ -601,6 +608,7 @@ class RBBuildConfiguration(providers.Configuration):
             raise
 
         self._expand_vars(cfg)
+        cfg = internal_keys(cfg)
         # The explicit toolchain only comes from -t or RBB_TOOLCHAIN_ID; rbbuild 5 keys are ignored
         for legacy_key in ('toolchain', 'toolchains'):
             cfg.get('settings', {}).pop(legacy_key, None)

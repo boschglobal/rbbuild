@@ -186,6 +186,15 @@ def test_default_config_tool_keys_are_normalized(tmp_path):
     assert cfg.tool.rbbuild.sca_tools() == ['ruff']
 
 
+# Variables that rbbuild replaces itself are kept; others are environment variables
+def test_expand_vars_keeps_rbbuild_variables(monkeypatch):
+    monkeypatch.setenv('HOME', '/home/me')
+    monkeypatch.setenv('PACKAGE', 'wrong')
+    cfg = {'channel': {'path': '$HOME/install/$PACKAGE', 'dockerfile': '$OBJ/Dockerfile'}}
+    RBBuildConfiguration()._expand_vars(cfg)
+    assert cfg == {'channel': {'path': '/home/me/install/$PACKAGE', 'dockerfile': '$OBJ/Dockerfile'}}
+
+
 def test_shipped_default_config_tools():
     cfg = RBBuildConfiguration()
     cfg.load_configuration(Path('rbbuild'), Path('share/rbbuild/config'))
@@ -700,7 +709,7 @@ def _default_toolchain(tmp_path, rbbuild_text='[project]\nname = "x"\n', files=(
     else:
         cfg = RBBuildConfiguration()
     cfg.paths.source.from_value(str(tmp_path))
-    cfg.from_dict({'settings': {'toolchain-linux': 'linux-native'}})
+    cfg.from_dict({'settings': {'toolchain_linux': 'linux-native'}})
     cfg.load_cli(platform='linux', **cli)
     return selected_tcid(
         cfg.settings.toolchain(), default_tcid(cfg.settings(), 'linux'), cfg.settings.toolchain_required())
@@ -791,7 +800,7 @@ def _load_with_user_config(tmp_path, user_settings, profile_settings=''):
 
 def test_profile_default_toolchain_without_user_default(tmp_path):
     cfg = _load_with_user_config(tmp_path, '', 'toolchain-linux = "linux-a"\n')
-    assert cfg.settings()['toolchain-linux'] == 'linux-a'
+    assert cfg.settings()['toolchain_linux'] == 'linux-a'
 
 
 def test_user_default_toolchain_overrides_profile(tmp_path):
@@ -799,8 +808,8 @@ def test_user_default_toolchain_overrides_profile(tmp_path):
         tmp_path,
         'toolchain-linux = "linux-b"\n',
         'toolchain-linux = "linux-a"\ntoolchain-win32 = "win32-a"\n')
-    assert cfg.settings()['toolchain-linux'] == 'linux-b'
-    assert cfg.settings()['toolchain-win32'] == 'win32-a'
+    assert cfg.settings()['toolchain_linux'] == 'linux-b'
+    assert cfg.settings()['toolchain_win32'] == 'win32-a'
 
 
 # rbbuild 5 entries must not select a toolchain explicitly
@@ -809,7 +818,7 @@ def test_legacy_toolchain_settings_are_ignored(tmp_path):
         tmp_path, 'toolchain = "linux-native"\ntoolchains = "linux-native"\n', 'toolchain-linux = "linux-a"\n')
     assert cfg.settings.toolchain() is None
     assert 'toolchains' not in cfg.settings()
-    assert cfg.settings()['toolchain-linux'] == 'linux-a'
+    assert cfg.settings()['toolchain_linux'] == 'linux-a'
 
 
 # The build tools of the project configuration decide which files matter.

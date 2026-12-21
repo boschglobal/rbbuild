@@ -549,3 +549,11 @@ def test_parse_deps_range_legacy_invalid_rhs(deps_parser):
     with pytest.raises(SyntaxError, match='Invalid version input'):
         deps_parser.parse_deps_range('nng-1.2.3-master.4..!!invalid!!')
 
+
+
+# Install channels are sinks: a dependency cannot be read from one
+def test_parse_item_install_channel_raises(deps_parser, monkeypatch):
+    from unittest.mock import MagicMock
+    monkeypatch.setattr(deps_parser, 'channel_factory', lambda name, **kwargs: MagicMock(is_install=True))
+    with pytest.raises(SyntaxError, match='mydevice of mypkg is an install channel'):
+        deps_parser.parse_item('mydevice:mypkg-1.0.0')

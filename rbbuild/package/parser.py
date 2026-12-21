@@ -174,6 +174,7 @@ class ManifestJSONParser:
                 checksum   = comp_node.get('checksum') or comp_node.get('sha1sum'),
                 localpath  = localfile,
                 build_only = comp_node.get('build_only', False),
+                type       = comp_node.get('type'),
             )
             components.append(component)
 

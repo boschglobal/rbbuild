@@ -75,7 +75,9 @@ class PromoteMain:
                             term.info(f'Promoting [{term.magenta(str(n))}] {term.bright_white(qpkg)} {term.cyan(src_name)} \u2192 {term.cyan(dst_ch.name)} (dry run)')
                     continue
 
-                result = resolver.run({repr(pkg): pkg}, transitive=op_mode.transitive)
+                # Dependencies are not installed on hosts of install channels
+                transitive = op_mode.transitive and not any(ch.is_install for ch in channel_map.values())
+                result = resolver.run({repr(pkg): pkg}, transitive=transitive)
                 if result.problems:
                     raise LookupError('\n'.join(result.problems))
 
@@ -169,17 +171,21 @@ class PromoteMain:
         source_channels = {}     # source channel name → source Channel object
         for chin, chout in channel_map_str.items():
             try:
-                source_channel = Channel(name=chin, default_channel=chin, channels_config=channels_config, source_path='')
+                source_channel = Channel(name=chin, default_channel=chin, channels_config=channels_config, source_path='', for_dependencies=False)
             except LookupError:
                 raise RuntimeError(f'Failed to resolve channel {chin}')
 
             try:
-                target_channel = Channel(name=chout, default_channel=chout, channels_config=channels_config, source_path='')
+                target_channel = Channel(name=chout, default_channel=chout, channels_config=channels_config, source_path='', for_dependencies=False)
             except LookupError:
                 raise RuntimeError(f'Failed to resolve channel {chout}')
 
             if source_channel.name == target_channel.name:
                 raise RuntimeError('Source and destination channels are the same')
+            if source_channel.is_install:
+                raise RuntimeError(f'Install channel {chin} cannot be a source of promote')
+            if target_channel.is_install and args.all_packages:
+                raise RuntimeError(f'Install channel {chout}: --all-packages is not supported')
 
             channel_map[source_channel.name] = target_channel
             source_channels[source_channel.name] = source_channel

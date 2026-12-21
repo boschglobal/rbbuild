@@ -29,11 +29,11 @@ deps = [
 # sca-tools = ['ruff']
 
 # [cmake]
-# cmake_defines = []
+# cmake-defines = []
 
 # [oss]
 # users = []
-# ignore_files = []
-# ignore_folders = []
-# ignore_extensions = []
+# ignore-files = []
+# ignore-folders = []
+# ignore-extensions = []
 

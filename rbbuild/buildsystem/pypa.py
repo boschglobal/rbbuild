@@ -269,7 +269,7 @@ class PyPA:
             pkg.copyright = '; '.join(contacts)
 
         pkg.components = [
-            Component(name='wheel', suffix='whl', filename=f'{pkg.name}-{pkg.version}-py3-none-any.whl'),
+            Component(name='wheel', suffix='whl', filename=f'{pkg.name}-{pkg.version}-py3-none-any.whl', type='python'),
         ]
 
         for rs in self.build_requirements:
@@ -434,6 +434,7 @@ class PyPA:
                 filename  = sdist_filename,
                 checksum  = compute_sha1sum(fpath),
                 localpath = str(fpath.parent.relative_to(self.paths.source)),
+                type      = 'python',
             ))
             whl_filename = build_wheel(wheel_directory=self.paths.build, config_settings=config_settings)
             fpath = self.paths.build / whl_filename
@@ -443,6 +444,7 @@ class PyPA:
                 filename  = whl_filename,
                 checksum  = compute_sha1sum(fpath),
                 localpath = str(fpath.parent.relative_to(self.paths.source)),
+                type      = 'python',
             ))
 
         # Load runtime dependencies from the installed venv into the manifest.
@@ -480,6 +482,7 @@ class PyPA:
                 filename  = fpath.name,
                 checksum  = compute_sha1sum(fpath),
                 localpath = str(fpath.parent.relative_to(self.paths.source)),
+                type      = 'python',
             ))
             term.info(f'[{term.green("*")}]', term.cyan(fpath.name))
 

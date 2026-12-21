@@ -464,3 +464,18 @@ def test_parse_package_without_toolchain(manifest_parser):
 def test_manifest_from_pkg_without_toolchain_omits_toolchain(manifest):
     pkg = Package(name='pure', version='1.0.0')
     assert 'toolchain' not in manifest.from_package(pkg)['package']
+
+
+# The type of packaging of a component is kept in the manifest
+def test_component_type_round_trip(manifest):
+    from rbbuild.package.component import Component
+    pkg = Package(name='mypkg', version='1.0.0')
+    pkg.components = [
+        Component(name='site', suffix='tar.xz', filename='mypkg-1.0.0-site.tar.xz', type='archive'),
+        Component(name='legacy', suffix='tar.gz', filename='mypkg-1.0.0-legacy.tar.gz'),
+    ]
+    data = manifest.from_package(pkg)
+    assert data['package']['components'][0]['type'] == 'archive'
+    assert 'type' not in data['package']['components'][1]
+    parsed = manifest.manifest_parser.parse(data)
+    assert [c.type for c in parsed.components] == ['archive', None]

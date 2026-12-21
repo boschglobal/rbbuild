@@ -230,6 +230,7 @@ class Packaging:
                 localpath   = str(fpath.parent.relative_to(self.paths.source)),
                 build_only  = build_only,
                 traverse    = traverse,
+                type        = 'plain' if use_plain else 'archive',
             )
 
             term.info(f'rbbuild component {term.bright_white(cname)}:\n  {term.cyan(str(fpath))}')

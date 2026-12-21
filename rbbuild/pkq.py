@@ -13,9 +13,9 @@ import sys
 from copy import copy
 from dependency_injector.wiring import Provide, inject
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
-from rbbuild.core.channel import Channel
+from rbbuild.core.channel import Channel, check_readable
 from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import Toolchain
 from rbbuild import data_path
@@ -426,6 +426,18 @@ class PackageQueryMain:
             raise RuntimeError('One or more parent packages could not be found')
 
 
+    # Install channels are sinks: they cannot be queried
+    @inject
+    def _check_selected_channels(
+        self,
+        selection: Optional[str] = Provide[Application.config.settings.channel],
+        channels_config: dict = Provide[Application.config.profile.channels],
+    ):
+        for name in (selection or '').split(','):
+            if name.strip():
+                check_readable(name.strip(), channels_config or {}, 'pkq')
+
+
     def main(
         self,
         args,
@@ -435,6 +447,8 @@ class PackageQueryMain:
             from rbbuild.version import __version__
             term.info(__version__)
             return
+
+        self._check_selected_channels()
 
         changes_range = None
 

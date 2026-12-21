@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
 # SPDX-FileContributor: Tolga Dalman
 #
 # SPDX-License-Identifier: MIT
@@ -28,6 +29,7 @@ def _make_channel(chtype='rbbuild', redirect_repos=None):
     channel = MagicMock()
     channel.type = chtype
     channel.redirect_repos = redirect_repos or []
+    channel.is_install = chtype == 'install'
     return channel
 
 
@@ -347,12 +349,13 @@ class _FakeManifest:
         return Package(name='mypkg', version=Path(path).read_text())
 
 
-def _make_channel_by_name(name, tmp_path):
+def _make_channel_by_name(name, tmp_path, **kwargs):
     return Channel(
         name=name,
         default_channel='dev',
         channels_config=_REDIRECT_CHANNELS,
         source_path=str(tmp_path),
+        **kwargs,
     )
 
 
@@ -366,7 +369,7 @@ def redirect_repoman(tmp_path, requests_mock):
     manifest = _FakeManifest()
     deps_parser = MagicMock()
     deps_parser.channel_factory = (
-        lambda name: _make_channel_by_name(name, tmp_path))
+        lambda name, **kwargs: _make_channel_by_name(name, tmp_path, **kwargs))
 
     for repository in ('dev-local', 'rel-local'):
         requests_mock.get(re.compile(f'/{repository}/'), status_code=404)
@@ -549,7 +552,7 @@ def test_service_dispatches_to_provider_by_type():
         {'svc': {'type': 'plugintype', 'url': 'https://x/'}},
         plugintype=provider,
     )
-    channel = MagicMock(remote_service='svc')
+    channel = MagicMock(remote_service='svc', is_install=False)
 
     result = repoman.service(channel)
 
@@ -565,7 +568,7 @@ def test_service_passes_auth_method_from_config():
         {'svc': {'type': 'plugintype', 'url': 'https://x/', 'auth-method': 'bearer-token'}},
         plugintype=provider,
     )
-    repoman.service(MagicMock(remote_service='svc'))
+    repoman.service(MagicMock(remote_service='svc', is_install=False))
     assert provider.call_args.kwargs['auth_method'] == AuthMethod.BEARER_TOKEN
 
 
@@ -575,7 +578,7 @@ def test_service_auth_method_undefined_is_none():
         {'svc': {'type': 'plugintype', 'url': 'https://x/'}},
         plugintype=provider,
     )
-    repoman.service(MagicMock(remote_service='svc'))
+    repoman.service(MagicMock(remote_service='svc', is_install=False))
     assert provider.call_args.kwargs['auth_method'] == AuthMethod.NONE
 
 
@@ -585,7 +588,7 @@ def test_service_truststore_undefined_is_false():
         {'svc': {'type': 'plugintype', 'url': 'https://x/'}},
         plugintype=provider,
     )
-    repoman.service(MagicMock(remote_service='svc'))
+    repoman.service(MagicMock(remote_service='svc', is_install=False))
     assert provider.call_args.kwargs['truststore'] is False
 
 
@@ -595,13 +598,13 @@ def test_service_passes_truststore_from_config():
         {'svc': {'type': 'plugintype', 'url': 'https://x/', 'truststore': True}},
         plugintype=provider,
     )
-    repoman.service(MagicMock(remote_service='svc'))
+    repoman.service(MagicMock(remote_service='svc', is_install=False))
     assert provider.call_args.kwargs['truststore'] is True
 
 
 def test_service_unavailable_type_raises_lookup_error():
     repoman = _make_repoman_for_service({'svc': {'type': 'csi', 'url': 'https://x/'}})
-    channel = MagicMock(remote_service='svc')
+    channel = MagicMock(remote_service='svc', is_install=False)
 
     with pytest.raises(LookupError, match='"csi".*not available'):
         repoman.service(channel)
@@ -641,7 +644,7 @@ def test_service_passes_options_to_types_declaring_them():
         withopts=providers.Factory(_WithOptions),
     )
 
-    result = repoman.service(MagicMock(remote_service='svc'))
+    result = repoman.service(MagicMock(remote_service='svc', is_install=False))
 
     assert result.options['region'] == 'eu'
     assert 'refresh-token' not in result.options
@@ -656,7 +659,7 @@ def test_service_does_not_pass_options_to_other_types():
         plain=providers.Factory(_WithoutOptions),
     )
 
-    result = repoman.service(MagicMock(remote_service='svc'))
+    result = repoman.service(MagicMock(remote_service='svc', is_install=False))
 
     assert 'options' not in result.kwargs
     assert 'user_options' not in result.kwargs
@@ -678,6 +681,7 @@ def _make_repoman_for_upload(service, force=False):
 def _make_pkg_with_manifest(n_components=2):
     channel = MagicMock()
     channel.publish = True
+    channel.is_install = False
     pkg = Package(name='mypkg', version='1.0')
     pkg.channel = channel
     pkg.components = [
@@ -714,3 +718,10 @@ def test_upload_propagates_version_conflict():
         list(repoman.upload(pkg))
 
 
+
+
+# Install channels are sinks: redirect-repos cannot name one
+def test_redirect_to_install_channel_is_an_error(redirect_repoman, tmp_path, monkeypatch):
+    monkeypatch.setitem(_REDIRECT_CHANNELS, 'rel', {'type': 'install', 'host': 'svc', 'method': 'archive'})
+    with pytest.raises(SyntaxError, match='install channel rel, which cannot be read'):
+        _search_pinned(redirect_repoman, tmp_path, version='9.9')

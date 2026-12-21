@@ -7,7 +7,7 @@
 channel         = 'local'
 toolchain-linux = 'linux-native'
 toolchain-win32 = 'win32-mingw'
-profile_version = '1.0.0'
+profile-version = '1.0.0'
 
 
 [profile.supplier]
@@ -16,6 +16,25 @@ name = 'rbbuild user'
 
 [profile.channels.local]
 type           = 'rbbuild'
-remote_service = 'local'
+remote-service = 'local'
 repository     = 'default'
-root_path      = 'components'
+root-path      = 'components'
+
+# Install channels for this machine (Linux and macOS). Folder:
+# <path of the service local>/local/<repository>/<root-path>
+
+# Wheels of a package in a venv, e.g., ~/.cache/rbbuild/local/install/pip/mypkg/bin/python
+[profile.channels.local-install-pip]
+type       = 'install'
+host       = 'local'
+method     = 'pip'
+repository = 'install'
+root-path  = 'pip/$PACKAGE'
+
+# Archives of a package, extracted to ~/.cache/rbbuild/local/install/archive/mypkg
+[profile.channels.local-install-archive]
+type       = 'install'
+host       = 'local'
+method     = 'archive'
+repository = 'install'
+root-path  = 'archive/$PACKAGE'

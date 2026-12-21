@@ -69,31 +69,43 @@ The functions **rbbuild** provides are called *actions* and they can be
 combined in a single rbbuild call. The order of execution corresponds to
 the order listed below:
 
+* **clean** (`rbbuild -c`): delete obj folder.
+** If combined with `-f`, the staging folder will be cleaned as well.
+** If combined with `-t <tcid>`, only the selected toolchain folder will be deleted.
 * **fetch** (`rbbuild -F`): download dependencies that are specified in a file
   called [deps.json](deps.json.md).
 * **install-deps** (`rbbuild -I`): install downloaded dependencies into a
   staging folder (under `staging/<tcid>` relative to the deps.json file)
 * **setup** (`rbbuild -s`): setup and generate the build files
 * **build** (`rbbuild -b`): build project
-* **install** (`rbbuild -i`): install built artifacts into the staging folder
-* **clean** (`rbbuild -c`): delete obj folder.
-** If combined with `-f`, the staging folder will be cleaned as well.
-** If combined with `-t <tcid>`, only the selected toolchain folder will be deleted.
+* **sca** (`rbbuild --sca`): static code analysis
+* **stage** (`rbbuild --stage`): install the build artifacts of CMake into the
+  staging folder (`staging/<tcid>`, or the path of `-S`), e.g., for `-x` or for
+  `$STAGING/` in `[packaging]`. `-i` and `--install` are deprecated names. To
+  install a package on a host, publish it to an
+  [install channel](repository-services.md#install-channels) instead.
 * **test** (`rbbuild -T`): if available and configured, execute CTest
   and then PyTest
+* **execute** (`rbbuild -x`): execute a built program with environment
+  variables set (PATH, LD_LIBRARY_PATH, etc)
 * **documentation** (`rbbuild -D`): execute the `documentation` action and
   run the configured documentation tools (for example, Pandoc and/or Sphinx)
 * **package** (`rbbuild -p`): create distribution package as
   configured in CMakeLists.txt, `[packaging]` entries, and container images of
   `[docker]` entries (see [rbbuild.toml](rbbuild.toml.md))
-* **execute** (`rbbuild -x`): execute a built program with environment
-  variables set (PATH, LD_LIBRARY_PATH, etc)
-* **publish** (`rbbuild --publish`): upload package files onto a binary
-  repository (Artifactory). On a version conflict, a 5th version digit is
-  appended/incremented and publish is retried automatically.
+* **publish** (`rbbuild --publish`): upload the package to the selected channel
+  (`-C`, `RBB_CHANNEL`), else to the channel whose `branch-pattern` matches the
+  branch, else to the default channel, and to the channels in its `publish-also`
+  entry (see [Channels](repository-services.md#channels)). `-C a,b` selects several
+  channels. Packages are published complete; install channels install the
+  components that fit them, see [Install channels](repository-services.md#install-channels).
+  On a version conflict, a 5th version digit is appended/incremented and
+  publish is retried automatically.
+
+`rbbuild --upload` and `rbbuild --delete` run alone, without the actions above:
+
 * **upload** (`rbbuild --upload`): like publish, but used to upload non-rbbuild files
 * **delete** (`rbbuild --delete`): delete a file from a channel
-* **sca** (`rbbuild --sca`): static code analysis
 
 For CMake/pypa/npm-based packages, a version-conflict retry repackages using
 the bumped (5-digit) version, but component filenames and any version baked
@@ -425,7 +437,7 @@ interfacing:
 | BUILD_REVISION             | Override revision                              |
 | RBB_DISABLE_FETCH_PROGRESS | Suppress CLI progress output                   |
 | RBB_CREDENTIALS            | Override Artifactory credentials               |
-| RBB_CHANNEL                | Select the channel (`-C` has precedence)       |
+| RBB_CHANNEL                | Select the channel or channels (`-C` has precedence) |
 | RBB_DEFAULT_CHANNEL        | (ignored)                                      |
 | RBB_TOOLCHAIN_ID           | Select the toolchain (`-t` has precedence)     |
 | RELEASE_BUILD              | release modifier for rbbuild --version strings |
@@ -501,7 +513,7 @@ install(
 RBPackage()
 ```
 
-In this case, `rbbuild -i` will install all files as specified by `install()`,
+In this case, `rbbuild --stage` will install all files as specified by `install()`,
 however, only targets belonging to COMPONENT "prod" will be packaged in the
 final package.
 

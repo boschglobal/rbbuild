@@ -1,5 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Robert Bosch GmbH
+SPDX-FileCopyrightText: 2026 Tolga Dalman
 SPDX-FileContributor: Tolga Dalman
 
 SPDX-License-Identifier: MIT
@@ -134,6 +135,14 @@ Because this approach is very generic and flexible, it allows packages to be
 transferred from one channel type to another (e.g., from Bitbucket to
 Artifactory).
 
+
+## Installing on hosts
+
+If the destination is an [install channel](repository-services.md#install-channels),
+*promote* installs the package on its host, e.g.,
+`promote -m release:production mywebapp-1.2.3`. Dependencies are not installed
+(as with `--no-traverse`), `--all-packages` is refused, and an install channel
+cannot be a source channel.
 
 ## Advanced package filtering
 

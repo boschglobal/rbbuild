@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Tolga Dalman
+SPDX-FileContributor: Tolga Dalman
+
+SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>mywebapp</title>
+</head>
+<body>
+  <h1>mywebapp</h1>
+  <p id="message"></p>
+  <script>
+    fetch('/api/hello')
+      .then(response => response.json())
+      .then(data => { document.getElementById('message').textContent = data.message; });
+  </script>
+</body>
+</html>

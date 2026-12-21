@@ -18,6 +18,7 @@ from typing import List
 
 from rbbuild import data_path
 from rbbuild.container.application import Application
+from rbbuild.container.config_keys import file_keys
 from rbbuild.container.configuration import RBBuildConfiguration
 
 from rbbuild.core.runtime_settings import OperationMode
@@ -65,7 +66,7 @@ class RBBConfMain:
 
     # Avoid displaying sensitive information such as user credentials
     def _safe_value(self, key: str, value: str) -> str:
-        if key in ['login', 'credentials', 'password']:
+        if key in ['login', 'credentials', 'password', 'refresh-token']:
             return '*' * 8
         return value
 
@@ -86,7 +87,7 @@ class RBBConfMain:
                 new_data = {}
 
             for sec, child in data.items():
-                if fnmatch(sec, tokens[0]):
+                if fnmatch(sec.replace('_', '-'), tokens[0].replace('_', '-')):
                     if len(tokens) > 1 and type(child) is dict:
                         new_data[sec] = _make_filtered_tree(child, tokens[1:], new_data.get(sec))
                     elif type(child) is dict:
@@ -96,7 +97,8 @@ class RBBConfMain:
 
             return new_data
 
-        data = _make_filtered_tree(config, filterstr.split('.'))
+        # Keys are shown as written in configuration files (with dashes)
+        data = _make_filtered_tree(file_keys(config), filterstr.split('.'))
 
         def _post_process_tree_data(data):
             for key, value in data.items():
@@ -227,10 +229,10 @@ class RBBConfMain:
         self,
         channels: dict = Provide[Application.config.profile.channels],
     ):
-        term.info(term.bright_white(f'{"Channel Name":<25}{"Type":<15}{"Service":<20}{"repository":<30}root_path'))
+        term.info(term.bright_white(f'{"Channel Name":<25}{"Type":<15}{"Service":<20}{"repository":<30}root-path'))
         term.print_line()
         for chname, channel in channels.items():
-            term.info(f'{chname:<25}{channel["type"]:<15}{channel.get("remote_service", ""):<20}{channel.get("repository", ""):<30}{term.cyan(channel.get("root_path", ""))}')
+            term.info(f'{chname:<25}{channel["type"]:<15}{channel.get("remote_service") or channel.get("host", ""):<20}{channel.get("repository", ""):<30}{term.cyan(channel.get("root_path", ""))}')
         term.print_line()
 
 

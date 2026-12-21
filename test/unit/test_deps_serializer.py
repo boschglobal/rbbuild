@@ -44,6 +44,13 @@ def test_package_to_deps_item_with_channel(deps_parser, serializer):
     assert serializer.package_to_deps_item(pkg) == 'sample-sources:mypkg-1.0.0'
 
 
+# A dashed name without a version must keep the trailing '@', otherwise the
+# entry no longer parses back to the same package.
+def test_package_to_deps_item_dashed_name_without_version(deps_parser, serializer):
+    pkg = parse_first(deps_parser, [{'deps': ['my-package@']}])
+    assert serializer.package_to_deps_item(pkg) == 'my-package@'
+
+
 # A bare 'build_only' flag round-trips to a line-format string, not a dict -
 # flags alone (no SBOM data) stay in the more readable line form.
 def test_package_to_deps_item_build_only_flag(deps_parser, serializer):

@@ -37,6 +37,9 @@ SPDX-License-Identifier: MIT
   unknown actions in `actions` are an error
 - `rbbuild --publish` runs after all other actions: `rbbuild -p --publish` publishes the new
   package, and `-x`, `-D` and `-p` are no longer skipped when combined with `--publish`
+- Fix the string form of a package with a dash in its name and no version: it keeps the
+  trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
+  package after it is written out by `rbbuild` again
 
 
 # Version 6.0 (released 2026-10-28)

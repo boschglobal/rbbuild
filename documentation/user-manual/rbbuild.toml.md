@@ -74,7 +74,10 @@ The following fields in the project section are read by rbbuild:
 This section maps to `[tool.rbbuild]` in pyproject.toml. The following fields are understood
 by rbbuild:
 
-* `actions`: list of actions when calling rbbuild. Default: `[setup', 'build']`.
+* `actions`: list of actions when calling rbbuild. Default: `['setup', 'build']`.
+  Possible values: `clean`, `fetch`, `install_deps`, `setup`, `build`,
+  `static_code_analysis`, `stage`, `run_tests`, `publish`, `documentation`, `package`.
+  Unknown actions are an error.
 * `build-tools`: list of build tools in the order of execution. Possible values: `rbbuild`,
   `cmake`, `pypa`, `npm`, `docker`. Default: `['rbbuild', 'cmake', 'pypa', 'npm', 'docker']`;
   tools that are not used by the project (e.g., no `CMakeLists.txt`) are skipped.

@@ -352,9 +352,9 @@ it in here.
 ### The action model
 
 `rbbuild`'s CLI (`RBBuildMain.run()` in `__main__.py`) is a single ordered
-chain of *actions* selected by flags (`-F` fetch, `-I` install-deps, `-s`
-setup, `-b` build, `--sca`, `-i` install, `-T` run_tests, `--publish`, `-x`
-execute, `-D` documentation, `-p` package), plus two standalone ones not
+chain of *actions* selected by flags (`-c` clean, `-F` fetch, `-I`
+install-deps, `-s` setup, `-b` build, `--sca`, `--stage` stage, `-T` run_tests,
+`-x` execute, `-D` documentation, `-p` package, `--publish`), plus two standalone ones not
 part of the chain (`--upload`, `--delete`). Every action is just a plain
 method on `RBBuildMain` (`self.build(...)`, `self.publish(chname)`, ...)
 that pulls its dependencies from `Application` via `@inject`/`Provide[...]`

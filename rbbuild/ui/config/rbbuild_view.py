@@ -26,7 +26,7 @@ class RbbuildSettingsView(QWidget):
     # Excludes 'execute', which takes an argument rather than being a
     # simple on/off toggle (see parse_command_line() in __main__.py).
     _ACTIONS = (
-        'setup', 'build', 'install', 'package', 'clean', 'fetch',
+        'setup', 'build', 'stage', 'package', 'clean', 'fetch',
         'install_deps', 'run_tests', 'static_code_analysis',
         'documentation', 'publish')
     _BUILD_TOOLS = ('rbbuild', 'cmake', 'pypa', 'npm')

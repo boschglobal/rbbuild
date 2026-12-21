@@ -32,6 +32,11 @@ SPDX-License-Identifier: MIT
 - `rbbuild -p` can build container images, e.g., with the project's wheels installed
 - Added the remote service type `ssh`: channels in a folder of a host reached by SSH, using
   the OpenSSH client of the system (also on Windows)
+- Added `rbbuild --stage`, which installs build artifacts into the staging folder. `-i` and
+  `--install` are deprecated names of it. The action `install` in `actions` is now `stage`;
+  unknown actions in `actions` are an error
+- `rbbuild --publish` runs after all other actions: `rbbuild -p --publish` publishes the new
+  package, and `-x`, `-D` and `-p` are no longer skipped when combined with `--publish`
 
 
 # Version 6.0 (released 2026-10-28)

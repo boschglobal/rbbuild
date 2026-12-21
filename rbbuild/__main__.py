@@ -57,6 +57,24 @@ from rbbuild.service.utility import bump_conflict_version
 from rbbuild.sourcedir.staging_folder import StagingFolder
 
 
+# append_const for a deprecated option: records the option and its
+# replacement in deprecated_options, which run() reports with term
+class _DeprecatedAppendConst(argparse.Action):
+    def __init__(self, option_strings, dest, const, replacement, **kwargs):
+        super().__init__(option_strings, dest, nargs=0, const=const, **kwargs)
+        self.replacement = replacement
+
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, [*(getattr(namespace, self.dest) or []), self.const])
+        namespace.deprecated_options = [*namespace.deprecated_options, (option_string, self.replacement)]
+
+
+def _warn_deprecated_options(args):
+    for option, replacement in args.deprecated_options:
+        term.warning('deprecated', f'{option}: use {replacement}')
+
+
 class RBBuildMain:
     def __init__(self):
         self._mypkg: Package = None
@@ -412,8 +430,8 @@ class RBBuildMain:
         #    sonar.run(package_source_paths)
 
 
-    def install(self):
-        term.debug('action', 'install')
+    def stage(self):
+        term.debug('action', 'stage')
         for pkgman in self.build_tools():
             if hasattr(pkgman, 'install'):
                 term.debug(f'Installing packages into local staging folder ... ({type(pkgman).__name__})')
@@ -761,20 +779,15 @@ class RBBuildMain:
             self.static_code_analysis()
             actions.remove('static_code_analysis')
 
-        # rbbuild -i
-        if 'install' in actions:
-            self.install()
-            actions.remove('install')
+        # rbbuild --stage
+        if 'stage' in actions:
+            self.stage()
+            actions.remove('stage')
 
         # rbbuild -T
         if 'run_tests' in actions:
             self.run_tests()
             actions.remove('run_tests')
-
-        # rbbuild --publish
-        if 'publish' in actions:
-            self.publish()
-            return
 
         # rbbuild -x
         if 'execute' in actions:
@@ -791,15 +804,26 @@ class RBBuildMain:
             self.package()
             actions.remove('package')
 
+        # rbbuild --publish: last, to publish what -p packaged
+        if 'publish' in actions:
+            self.publish()
+            actions.remove('publish')
+
+        # Left over: names in the "actions" configuration key that are unknown
+        if actions:
+            raise SyntaxError(f'Unknown actions in "actions": {", ".join(sorted(actions))}')
+
 
 def parse_command_line():
     parser = argparse.ArgumentParser(prog='rbbuild', description='rbbuild -- Robert Bosch tool for CMake-based projects')
+    parser.set_defaults(deprecated_options=[])
 
     # Build actions
     parser.add_argument( '-s', '--setup',          action='append_const', dest='action', const='setup',         help='Setup' )
     parser.add_argument( '-S', '--setup-install-path', action='store',    dest='install_prefix',                help='Like --setup but with a custom install path (for NFS).' )
     parser.add_argument( '-b', '--build',          action='append_const', dest='action', const='build',         help='Build' )
-    parser.add_argument( '-i', '--install',        action='append_const', dest='action', const='install',       help='Install compiled artifacts' )
+    parser.add_argument(       '--stage',          action='append_const', dest='action', const='stage',         help='Install build artifacts into the staging folder (CMake)' )
+    parser.add_argument( '-i', '--install',        action=_DeprecatedAppendConst, dest='action', const='stage', replacement='--stage', help='Deprecated: use --stage' )
     parser.add_argument( '-p', '--package',        action='append_const', dest='action', const='package',       help='Create artifact packages' )
     parser.add_argument( '-c', '--clean',          action='append_const', dest='action', const='clean',         help='Clean build directories' )
     parser.add_argument( '-F', '--fetch',          action='append_const', dest='action', const='fetch',         help='Fetch dependency packaged' )
@@ -870,6 +894,7 @@ def run():
 
     # --log-level
     term.log_level = args.log_level
+    _warn_deprecated_options(args)
 
     rbbuild_root_path = Path(
         os.environ.get('RBB_ROOT') or

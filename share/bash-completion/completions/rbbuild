@@ -14,7 +14,7 @@
 # Option lists. Keep them in sync with the argument parsers of the tools
 # (checked by test/unit/test_bash_completion.py).
 _rbb_opts_rbbuild='
-  -h --help -s --setup -S --setup-install-path -b --build -i --install
+  -h --help -s --setup -S --setup-install-path -b --build --stage
   -p --package -c --clean -F --fetch -I --install-deps -T --run-tests
   -D --documentation --publish --upload --delete --sca --licenses
   -l --list -g --generate --generate-files -x --execute -d --debug

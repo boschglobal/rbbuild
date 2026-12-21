@@ -221,3 +221,29 @@ def test_publish_checks_permissions_of_all_channels_first(tmp_path):
     with pytest.raises(PermissionError):
         _publish_to_channels(tmp_path, _pkg_with_components('app'), pkgman, channels, 'release,mirror')
     pkgman.publish.assert_not_called()
+
+
+# --- order of the action chain ---
+
+def _run_actions(actions):
+    main = RBBuildMain()
+    calls = []
+    for name in ('clean', 'fetch', 'install_deps', 'setup', 'build', 'static_code_analysis',
+                 'stage', 'run_tests', 'run_executable', 'documentation', 'package', 'publish'):
+        setattr(main, name, lambda *args, name=name, **kwargs: calls.append(name))
+    args = MagicMock(list=False, generate_path=None, version=False, upload=None, delete=None,
+                     licenses=False, verbose=False, execute='app')
+    main.main(args, settings=MagicMock(), rbbuild_config={'actions': list(actions)},
+              toolchain='none-any')
+    return calls
+
+
+# rbbuild -p --publish publishes what it packaged
+def test_publish_runs_last():
+    assert _run_actions(['publish', 'package', 'execute', 'documentation', 'build']) == [
+        'build', 'run_executable', 'documentation', 'package', 'publish']
+
+
+def test_unknown_action_is_reported_also_with_publish():
+    with pytest.raises(SyntaxError, match='Unknown actions in "actions": install'):
+        _run_actions(['publish', 'install'])

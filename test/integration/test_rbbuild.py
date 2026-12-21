@@ -69,6 +69,16 @@ def test_empty_project_dir(rbbuild):
     assert len([*rbbuild.workdir.iterdir()]) == 0
 
 
+# install is the former name of the action stage
+def test_unknown_action_in_configuration(rbbuild):
+    (rbbuild.workdir / 'pyproject.toml').write_text(
+        '[tool.rbbuild]\n'
+        'actions = ["setup", "install"]\n'
+    )
+    with pytest.raises(SyntaxError, match='Unknown actions in "actions": install'):
+        rbbuild.run([])
+
+
 def test_documentation_action_dispatches_builder(rbbuild, monkeypatch):
     called = {'count': 0}
 

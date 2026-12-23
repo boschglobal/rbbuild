@@ -94,6 +94,20 @@ def test_command_with_pytest_in_venv(tmp_path, monkeypatch):
     assert 'takes precedence' in warnings[0][1]
 
 
+# A venv with pytest and pytest-cov, e.g., from the dev group, runs its own
+# pytest, also with another Python version than rbbuild.
+def test_command_with_pytest_and_pytest_cov_in_venv(tmp_path, monkeypatch):
+    warnings = []
+    monkeypatch.setattr('rbbuild.buildsystem.pytest.term.warning', lambda *args: warnings.append(args))
+    monkeypatch.setenv('PYTHONPATH', '/existing')
+    pytest_tool = _pytest_tool(tmp_path, ['pytest', 'pytest_cov'], 'version_info = 2.7\n')
+    argv, environ = pytest_tool.command()
+    assert argv == [str(pytest_tool.venv_python), '-m', 'pytest']
+    assert environ['PYTHONPATH'] == '/existing'
+    assert environ['VIRTUAL_ENV'] == str(tmp_path / '.venv')
+    assert warnings == []
+
+
 # uv writes version_info, the venv module of Python writes version.
 @pytest.mark.parametrize('pyvenv_cfg', [
     'home = /usr/bin\nversion_info = 2.7\n',

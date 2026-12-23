@@ -83,14 +83,23 @@ class PyTest:
         return '.'.join(version.split('.')[:2])
 
 
-    # Tests of PyPA projects need the dependencies of the project venv: the
-    # pytest of rbbuild runs with the venv's packages on PYTHONPATH. Packages
-    # built for another Python version cannot be loaded.
+    # Tests of PyPA projects need the dependencies of the project venv. A venv
+    # with pytest and pytest-cov, e.g., from the dev group, runs its own pytest.
+    # Otherwise, the pytest of rbbuild runs with the venv's packages on
+    # PYTHONPATH, which does not process .pth files (editable installs), and
+    # packages built for another Python version cannot be loaded.
     def command(self) -> Tuple[List[str], dict]:
         environ = dict(self.environ)
         site_packages = self.venv_site_packages
         if site_packages is None:
             return [self.pytest_executable], environ
+
+        path_key = next((key for key in environ if key.upper() == 'PATH'), 'PATH')
+        environ[path_key] = os.pathsep.join(filter(None, [str(self.venv_python.parent),
+                                                          environ.get(path_key)]))
+        environ['VIRTUAL_ENV'] = str(self.venv_path)
+        if (site_packages / 'pytest').is_dir() and (site_packages / 'pytest_cov').is_dir():
+            return [str(self.venv_python), '-m', 'pytest'], environ
 
         python_version = f'{sys.version_info.major}.{sys.version_info.minor}'
         venv_version = self.venv_python_version
@@ -99,12 +108,8 @@ class PyTest:
                                f'rbbuild uses Python {python_version}')
         if (site_packages / 'pytest').is_dir():
             term.warning(str(site_packages / 'pytest'),
-                         'pytest of the project venv takes precedence over the pytest of rbbuild')
+                         'pytest of the project venv without pytest-cov takes precedence over the pytest of rbbuild')
 
-        path_key = next((key for key in environ if key.upper() == 'PATH'), 'PATH')
-        environ[path_key] = os.pathsep.join(filter(None, [str(self.venv_python.parent),
-                                                          environ.get(path_key)]))
-        environ['VIRTUAL_ENV'] = str(self.venv_path)
         environ['PYTHONPATH'] = os.pathsep.join(filter(None, [str(site_packages),
                                                               environ.get('PYTHONPATH')]))
         return [self.pytest_executable], environ

@@ -1195,6 +1195,18 @@ def test_build_editable_contains_metadata_with_name_and_version(tmp_path, monkey
     assert 'Version: 1.2.3' in metadata
 
 
+# rbbuild -FI passes its PyPA instance, which provides the package version.
+def test_build_editable_uses_version_of_rbbuild_backend(tmp_path, monkeypatch):
+    _write_pyproject(tmp_path, monkeypatch)
+    pypa = MagicMock()
+    pypa.metadata.version = '1.2.3.42.0'
+    name = build_editable(wheel_directory=tmp_path, config_settings={'rbbuild_python_backend': pypa})
+    assert name == 'mypkg-1.2.3.42.0-py3-none-any.whl'
+    with zipfile.ZipFile(tmp_path / name) as zf:
+        metadata = zf.read('mypkg-1.2.3.42.0.dist-info/METADATA').decode()
+    assert 'Version: 1.2.3.42.0' in metadata
+
+
 def test_build_editable_no_entry_points_txt_when_no_scripts(tmp_path, monkeypatch):
     _write_pyproject(tmp_path, monkeypatch)
     name = build_editable(wheel_directory=tmp_path)

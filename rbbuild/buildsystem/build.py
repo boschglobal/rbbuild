@@ -276,7 +276,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
 # there is no rich PyPA instance available in config_settings - only plain,
 # JSON-serializable data (here: none at all). It therefore reads
 # pyproject.toml directly from the current directory, which PEP 517
-# guarantees is the project root, and produces the simplest valid editable
+# guarantees is the project root. rbbuild -FI passes its PyPA instance, which
+# provides the package version. It produces the simplest valid editable
 # wheel: a .pth file that adds the project root to sys.path, so `import
 # rbbuild` resolves to this checkout (same mechanism already relied on by
 # [tool.pytest.ini_options] pythonpath = '.').
@@ -295,7 +296,10 @@ def build_editable(wheel_directory, config_settings=None, metadata_directory=Non
     project = pyproject_toml.get('project', {})
 
     name      = project['name']
-    version   = str(project.get('version', '0.0.0'))
+    if config_settings and 'rbbuild_python_backend' in config_settings:
+        version = str(config_settings['rbbuild_python_backend'].metadata.version)
+    else:
+        version = str(project.get('version', '0.0.0'))
     dist_info = f'{name}-{version}.dist-info'
     whl_path  = wheel_directory / f'{name}-{version}-py3-none-any.whl'
 

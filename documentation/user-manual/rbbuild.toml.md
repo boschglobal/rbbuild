@@ -454,6 +454,13 @@ CMake-specific parameters are configured in this section.
 
 This section contains pandoc-specific settings for a document. Accepted fields:
 * `files`: List of files (Python globs are allowed)
+* `lang`: main language of the document as BCP 47 tag, e.g., `en-US` or `de`;
+  passed as `-M lang=<lang>`
+* `metadata`: table of further pandoc metadata, passed as `-M key=value`, e.g.,
+  `metadata = {title = 'User Manual', author = 'Jane Doe'}`
+
+The PDF engine and fonts are the same for all documents, see "Pandoc documents"
+in [rbbuild.md](rbbuild.md#pandoc-documents).
 
 
 ## [sphinx.<document-name>]

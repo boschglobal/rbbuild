@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+# Defaults of rbbuild for all pandoc documents. rbbuild adds the PDF engine
+# and the font fallbacks that are installed.
+
+include-in-header:
+  - ${.}/rtl.tex
+
+# The font fallbacks of pandoc's template only apply to fonts that are set.
+variables:
+  mainfont: Latin Modern Roman
+  sansfont: Latin Modern Sans
+  monofont: Latin Modern Mono

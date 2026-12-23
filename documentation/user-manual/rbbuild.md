@@ -581,6 +581,68 @@ files = ['$OBJ/my_component']
 ```
 
 
+# Pandoc documents
+
+`rbbuild -D` builds a PDF file for every `[pandoc.<document-name>]` section
+(see [rbbuild.toml.md](rbbuild.toml.md#pandocdocument-name)) if `pandoc` is
+listed in `documentation-tools`. The output is in the documentation folder,
+e.g., `obj/any/documentation/<document-name>.pdf`.
+
+All documents are built with the same settings, which rbbuild provides in
+`share/rbbuild/pandoc/defaults.yaml`:
+
+* The PDF engine is `lualatex`, which supports Unicode and OpenType fonts.
+* The fonts are Latin Modern. For other scripts, rbbuild adds the installed
+  Noto fonts as fallbacks: Greek and Cyrillic (Noto Serif, Noto Sans, Noto
+  Sans Mono), Arabic, Hebrew, and Chinese, Japanese and Korean (Noto CJK).
+  Fonts that are not installed are left out: a document in a Latin script
+  needs no Noto font at all.
+* Text in another language is marked in Markdown, e.g.,
+  `[العربية]{lang=ar dir=rtl}`. Right-to-left text is set right to left.
+
+Set the main language of a document with `lang`, e.g., `lang = 'de'`, to get
+the hyphenation and typography of that language.
+
+
+## Installation of the tools
+
+The tools are not installed with rbbuild. On Debian and Ubuntu:
+
+```bash
+sudo apt install pandoc pandoc-plantuml-filter librsvg2-bin \
+    texlive-luatex texlive-latex-recommended texlive-latex-extra \
+    fonts-noto-core fonts-noto-mono fonts-noto-cjk
+```
+
+Add the TeX Live language packages of the document languages that are
+selected with `lang` or a `lang` attribute, e.g., `texlive-lang-german`,
+`texlive-lang-french`, or `texlive-lang-european` (e.g., Turkish, Dutch).
+Without it, pandoc stops with `Package babel Error: Unknown option`. English,
+Arabic, Hebrew, Chinese, Japanese and Korean need no language package with
+lualatex. `texlive-full` contains all language packages, but needs several
+gigabytes and does not contain the Noto fonts.
+
+`pandoc-plantuml-filter` and `librsvg2-bin` are needed for PlantUML diagrams
+and SVG images only.
+
+On Windows (not tested):
+
+```powershell
+winget install JohnMacFarlane.Pandoc
+winget install MiKTeX.MiKTeX
+```
+
+* In the MiKTeX Console, set "Install missing packages on-the-fly" to "Yes".
+  MiKTeX then installs the language packages when a document needs them.
+* Install the Noto fonts from [Google Fonts](https://fonts.google.com/noto)
+  for all users, and run `luaotfload-tool --update` afterwards.
+* For PlantUML diagrams, install PlantUML and the filter with
+  `uv pip install pandoc-plantuml-filter`.
+
+rbbuild stops with an error if `lualatex` is not found. It looks up the fonts
+with `luaotfload-tool`, which is part of TeX Live and MiKTeX.
+
+
 # Doxygen integration
 
 **rbbuild** provides a facility to generate Doxygen HTML output:

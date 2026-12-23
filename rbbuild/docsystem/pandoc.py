@@ -3,13 +3,70 @@
 #
 # SPDX-License-Identifier: MIT
 
+import functools
+import shutil
 import subprocess
 
 from pathlib import Path
 from typing import Iterator
 
+from rbbuild import data_path
 from rbbuild.core.paths import Paths
 from rbbuild.package.package import Package
+
+
+PDF_ENGINE = 'lualatex'
+
+# Candidates per pandoc variable, in order of preference. A fallback font that
+# is not installed is a fatal error of lualatex, so only installed fonts are
+# passed.
+FONT_FALLBACKS = {
+    'mainfontfallback': [
+        'Noto Serif', 'Noto Naskh Arabic', 'Noto Serif Hebrew',
+        'Noto Serif CJK SC',
+    ],
+    'sansfontfallback': [
+        'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Hebrew',
+        'Noto Sans CJK SC',
+    ],
+    'monofontfallback': [
+        'Noto Sans Mono', 'Noto Sans Arabic', 'Noto Sans Hebrew',
+        'Noto Sans Mono CJK SC',
+    ],
+}
+
+INSTALL_HINT = ('Hint: see "Pandoc documents" in the user manual of rbbuild '
+                'for the packages to install.')
+
+
+# luaotfload-tool ends with 0 even if a font is not found.
+@functools.cache
+def font_installed(name: str) -> bool:
+    tool = shutil.which('luaotfload-tool')
+    if not tool:
+        return False
+    proc = subprocess.run([tool, f'--find={name}'], capture_output=True,
+                          text=True)
+    return f'"{name}" found!' in proc.stdout + proc.stderr
+
+
+def font_fallback_args() -> list[str]:
+    args = []
+    for variable, fonts in FONT_FALLBACKS.items():
+        for font in fonts:
+            if font_installed(font):
+                args.extend(['-V', f'{variable}={font}:mode=harf'])
+    return args
+
+
+def metadata_args(config: dict) -> list[str]:
+    metadata = dict(config.get('metadata', {}))
+    if 'lang' in config:
+        metadata['lang'] = config['lang']
+    args = []
+    for key, value in metadata.items():
+        args.extend(['-M', f'{key}={value}'])
+    return args
 
 
 class Pandoc:
@@ -65,7 +122,20 @@ class Pandoc:
         return manifest_md
 
 
+    def options(self, config: dict) -> list[str]:
+        return [
+            '--defaults', str(data_path() / 'pandoc' / 'defaults.yaml'),
+            '--pdf-engine', PDF_ENGINE,
+            *font_fallback_args(),
+            *metadata_args(config),
+        ]
+
+
     def build_documentation(self, deps_map: dict, mypkg: Package) -> Iterator[Path]:
+        if self.pandoc_config and not shutil.which(PDF_ENGINE):
+            raise FileNotFoundError(
+                f'PDF engine {PDF_ENGINE} of pandoc not found!\n{INSTALL_HINT}')
+
         self.documentation_path.mkdir(parents=True, exist_ok=True)
 
         for docname, config in self.pandoc_config.items():
@@ -75,6 +145,7 @@ class Pandoc:
                 'pandoc',
                 '-o', str(outfile),
                 '--filter', 'pandoc-plantuml',
+                *self.options(config),
             ]
 
             md_files = []

@@ -40,6 +40,9 @@ SPDX-License-Identifier: MIT
 - Fix the string form of a package with a dash in its name and no version: it keeps the
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
+- `rbbuild -T` runs pytest with the packages of the project venv
+- `rbbuild -FI` sets up the project venv like `uv sync`: with all dependency groups and the
+  project in edit mode. The manifest lists only the runtime and build-only dependencies
 
 
 # Version 6.0 (released 2026-10-28)

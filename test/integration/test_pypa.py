@@ -248,6 +248,34 @@ def test_pypa_manifest_contains_runtime_deps(pypa_mocked, rbbuild):
     )
 
 
+# manifest.json lists the runtime and the build-only dependencies, each with
+# the packages they need, but no other dependency group, e.g., dev.
+def test_pypa_manifest_contains_build_only_deps(pypa_mocked, rbbuild, monkeypatch):
+    from rbbuild.buildsystem import pypa as pypa_mod
+
+    with open(rbbuild.workdir / 'pyproject.toml', 'a') as fd:
+        fd.write('\n[dependency-groups]\nbuild-only = ["setuptools>=61.0"]\ndev = ["wheel>=0.43"]\n')
+
+    def installed_from_venv(self):
+        installed = _mock_installed_from_venv(self)
+        installed['setuptools'] = {**installed['setuptools'], 'requires_dist': ['build>=1.0']}
+        return installed
+
+    monkeypatch.setattr(pypa_mod.PyPA, '_installed_from_venv', installed_from_venv)
+    rbbuild.run(['-I'])
+    rbbuild.run(['-sb'])
+    rbbuild.run(['-p'])
+
+    with open(rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json') as f:
+        deps = json.load(f)['dependencies']
+    build_only = {
+        key.split('@')[0].removeprefix('pkg:pypi/'):
+            all(comp.get('build_only', False) for comp in item['package']['components'])
+        for key, item in deps.items()
+    }
+    assert build_only == {'packaging': False, 'setuptools': True, 'build': True}
+
+
 # License entries in manifest.json must prefer SPDX over raw classifier strings.
 # When a package supplies a License-Expression metadata field, that expression
 # must be used rather than the raw PyPI classifier string. Packages that have no

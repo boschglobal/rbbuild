@@ -77,7 +77,7 @@ def _test_tools(config, build_tools=(), ctest_available=True):
     main.tool_list = lambda key: None
     ctest = _tool(ctest_available)
     pytest = MagicMock()
-    return main.test_tools(config, ctest=ctest, pytest=pytest), ctest, pytest
+    return main.test_tools(config, ctest=ctest, pytest=pytest, trace=MagicMock()), ctest, pytest
 
 
 def test_test_tools_default_to_the_tests_of_the_build_tools():
@@ -101,6 +101,13 @@ def test_test_tools_configured_pytest_runs_without_pypa():
 
 def test_test_tools_configured_ctest_needs_cmake_project():
     assert _test_tools(['ctest'], ctest_available=False)[0] == []
+
+
+def test_test_tools_configured_trace():
+    main = RBBuildMain()
+    trace = MagicMock()
+    result = main.test_tools(['pytest', 'trace'], ctest=_tool(), pytest=MagicMock(), trace=trace)
+    assert result[1] is trace
 
 
 def test_test_tools_empty_list_runs_nothing():

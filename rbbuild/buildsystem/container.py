@@ -16,6 +16,7 @@ from .pytest import PyTest
 from .rbbuild_class import RBBuild
 from .reuse import Reuse
 from .ruff import Ruff
+from .trace import Trace
 
 
 class BuildSystemContainer(containers.DeclarativeContainer):
@@ -88,6 +89,13 @@ class BuildSystemContainer(containers.DeclarativeContainer):
     reuse = providers.Singleton(
         Reuse,
         paths = core.paths,
+    )
+
+    trace = providers.Singleton(
+        Trace,
+        trace_config = config.trace,
+        paths        = core.paths,
+        metadata     = package.metadata,
     )
 
     ruff = providers.Singleton(

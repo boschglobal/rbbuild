@@ -592,6 +592,7 @@ All documents are built with the same settings, which rbbuild provides in
 `share/rbbuild/pandoc/defaults.yaml`:
 
 * The PDF engine is `lualatex`, which supports Unicode and OpenType fonts.
+* The paper size is A4.
 * The fonts are Latin Modern. For other scripts, rbbuild adds the installed
   Noto fonts as fallbacks: Greek and Cyrillic (Noto Serif, Noto Sans, Noto
   Sans Mono), Arabic, Hebrew, and Chinese, Japanese, and Korean (Noto CJK).

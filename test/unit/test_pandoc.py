@@ -82,6 +82,7 @@ def test_defaults_file_and_header_exist(tmp_path, monkeypatch):
     defaults = Path(options[options.index('--defaults') + 1])
     assert defaults.is_file()
     assert '${.}/rtl.tex' in defaults.read_text(encoding='utf-8')
+    assert '  papersize: a4\n' in defaults.read_text(encoding='utf-8')
     assert (defaults.parent / 'rtl.tex').is_file()
     assert options[options.index('--pdf-engine') + 1] == 'lualatex'
 

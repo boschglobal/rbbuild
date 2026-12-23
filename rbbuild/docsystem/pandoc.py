@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 import functools
+import re
 import shutil
 import subprocess
 
@@ -57,6 +58,27 @@ def font_fallback_args() -> list[str]:
             if font_installed(font):
                 args.extend(['-V', f'{variable}={font}:mode=harf'])
     return args
+
+
+def latex_escape(text: str) -> str:
+    return re.sub(r'([\\#$%&_{}~^])', lambda m: {
+        '\\': r'\textbackslash{}', '~': r'\textasciitilde{}',
+        '^': r'\textasciicircum{}',
+    }.get(m.group(1), '\\' + m.group(1)), text)
+
+
+# LaTeX header with a page footer that names the document and its version,
+# so that reviewers can tell which version of a document they read.
+def version_footer(docname: str, version: str) -> str:
+    text = latex_escape(f'{docname} {version}')
+    return (
+        '\\usepackage{fancyhdr}\n'
+        '\\fancypagestyle{plain}{\\fancyhf{}'
+        '\\renewcommand{\\headrulewidth}{0pt}'
+        f'\\fancyfoot[L]{{\\small {text}}}'
+        '\\fancyfoot[R]{\\small\\thepage}}\n'
+        '\\pagestyle{plain}\n'
+    )
 
 
 def metadata_args(config: dict) -> list[str]:
@@ -131,6 +153,15 @@ class Pandoc:
         ]
 
 
+    def version_options(self, docname: str, mypkg: Package) -> list[str]:
+        if mypkg is None:
+            return []
+        header = self.documentation_path / f'{docname}-version.tex'
+        header.write_text(version_footer(docname, str(mypkg.version)),
+                          encoding='utf-8')
+        return ['--include-in-header', str(header)]
+
+
     def build_documentation(self, deps_map: dict, mypkg: Package) -> Iterator[Path]:
         if self.pandoc_config and not shutil.which(PDF_ENGINE):
             raise FileNotFoundError(
@@ -146,6 +177,7 @@ class Pandoc:
                 '-o', str(outfile),
                 '--filter', 'pandoc-plantuml',
                 *self.options(config),
+                *self.version_options(docname, mypkg),
             ]
 
             md_files = []

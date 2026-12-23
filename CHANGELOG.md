@@ -40,10 +40,9 @@ SPDX-License-Identifier: MIT
 - Fix the string form of a package with a dash in its name and no version: it keeps the
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
-- `rbbuild -D` builds pandoc documents with lualatex and font fallbacks, so documents may
-  contain any script with an installed font, e.g., Greek, Cyrillic, Arabic, Hebrew, Chinese,
-  Japanese, or Korean, also right to left. Requires `lualatex`, see "Pandoc documents" in the
-  user manual. `[pandoc.<document-name>]` accepts `lang` and `metadata`
+- `rbbuild -D` uses lualatex for pandoc documents, which may contain any script, e.g., Arabic
+  or Chinese, and shows the package version in their footer. `[pandoc.<document-name>]`
+  accepts `lang` and `metadata`
 
 
 # Version 6.0 (released 2026-10-28)

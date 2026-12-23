@@ -594,11 +594,14 @@ All documents are built with the same settings, which rbbuild provides in
 * The PDF engine is `lualatex`, which supports Unicode and OpenType fonts.
 * The fonts are Latin Modern. For other scripts, rbbuild adds the installed
   Noto fonts as fallbacks: Greek and Cyrillic (Noto Serif, Noto Sans, Noto
-  Sans Mono), Arabic, Hebrew, and Chinese, Japanese and Korean (Noto CJK).
+  Sans Mono), Arabic, Hebrew, and Chinese, Japanese, and Korean (Noto CJK).
   Fonts that are not installed are left out: a document in a Latin script
   needs no Noto font at all.
 * Text in another language is marked in Markdown, e.g.,
   `[العربية]{lang=ar dir=rtl}`. Right-to-left text is set right to left.
+* The footer of each page shows the document name and the package version,
+  e.g., `user-manual 6.1.1234.0`, so that reviewers know which version they
+  read.
 
 Set the main language of a document with `lang`, e.g., `lang = 'de'`, to get
 the hyphenation and typography of that language.
@@ -618,7 +621,7 @@ Add the TeX Live language packages of the document languages that are
 selected with `lang` or a `lang` attribute, e.g., `texlive-lang-german`,
 `texlive-lang-french`, or `texlive-lang-european` (e.g., Turkish, Dutch).
 Without it, pandoc stops with `Package babel Error: Unknown option`. English,
-Arabic, Hebrew, Chinese, Japanese and Korean need no language package with
+Arabic, Hebrew, Chinese, Japanese, and Korean need no language package with
 lualatex. `texlive-full` contains all language packages, but needs several
 gigabytes and does not contain the Noto fonts.
 

@@ -121,3 +121,38 @@ def test_build_documentation_passes_options(tmp_path, monkeypatch):
     assert 'mainfontfallback=Noto Serif:mode=harf' in argv
     assert 'lang=de' in argv
     assert argv[-1] == str(tmp_path / 'doc.md')
+
+
+def test_latex_escape():
+    assert pandoc.latex_escape('my_doc 1.0 & 50% #1') == (
+        r'my\_doc 1.0 \& 50\% \#1')
+    assert pandoc.latex_escape('a~b^c\\') == (
+        r'a\textasciitilde{}b\textasciicircum{}c\textbackslash{}')
+
+
+def test_version_footer():
+    footer = pandoc.version_footer('user_manual', '1.2.3.4')
+    assert r'\fancyfoot[L]{\small user\_manual 1.2.3.4}' in footer
+    assert r'\pagestyle{plain}' in footer
+
+
+def test_build_documentation_with_version(tmp_path, monkeypatch):
+    _luaotfload_tool(monkeypatch, [])
+    calls = []
+    font_lookup = subprocess.run
+
+    def run(argv, **kwargs):
+        if argv[0] != 'pandoc':
+            return font_lookup(argv, **kwargs)
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, 'run', run)
+    docs = _pandoc(tmp_path, {'manual': {'files': ['doc.md']}})
+    mypkg = SimpleNamespace(version='1.2.3.4')
+    list(docs.build_documentation({}, mypkg))
+
+    argv = calls[0]
+    header = Path(argv[argv.index('--include-in-header') + 1])
+    assert header == tmp_path / 'doc' / 'manual-version.tex'
+    assert 'manual 1.2.3.4' in header.read_text(encoding='utf-8')

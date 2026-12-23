@@ -43,6 +43,9 @@ We recommend the use of uv.
 If your organization provides package mirrors or a dedicated rbbuild installation
 guide, follow those instructions to configure your package installer.
 
+Documentation tools are not installed with rbbuild. For PDF documents built with
+pandoc, see [Pandoc documents](documentation/user-manual/rbbuild.md#pandoc-documents).
+
 
 ### Install rbbuild
 

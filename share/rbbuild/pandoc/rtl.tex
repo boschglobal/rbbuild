@@ -1,0 +1,10 @@
+% SPDX-FileCopyrightText: 2026 Tolga Dalman
+% SPDX-FileContributor: Tolga Dalman
+%
+% SPDX-License-Identifier: MIT
+%
+% pandoc writes [text]{dir=rtl} as \RL{text}, but its template defines \RL
+% and \LR for pdflatex only. With lualatex, babel sets the direction of the
+% language.
+\providecommand{\RL}[1]{#1}
+\providecommand{\LR}[1]{#1}

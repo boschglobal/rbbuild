@@ -13,6 +13,15 @@ import zipfile
 
 from pathlib import Path
 
+from packaging.licenses import (
+    InvalidLicenseExpression,
+    canonicalize_license_expression,
+)
+
+
+# Used if [project] has no license-files (PEP 639).
+DEFAULT_LICENSE_FILES = ['LICEN[CS]E*', 'COPYING*', 'NOTICE*', 'AUTHORS*']
+
 
 # Tarfile filter that removes __pycache__ directories and their contents.
 def _pycache_filter(tarinfo):
@@ -147,6 +156,40 @@ def _wheel_requirements(pypa, cname: str, comp: dict, version: str) -> list:
     return [*pypa.requirements, *pins]
 
 
+# License files of the project, relative to source_dir (PEP 639). A pattern
+# of license-files that matches no file is an error; the default patterns
+# may match nothing.
+def _license_files(project: dict, source_dir) -> list[str]:
+    patterns = project.get('license-files')
+    explicit = patterns is not None
+    root = Path(source_dir) if source_dir else Path.cwd()
+    found = []
+    for pattern in patterns if explicit else DEFAULT_LICENSE_FILES:
+        if Path(pattern).is_absolute() or '..' in Path(pattern).parts:
+            raise ValueError(
+                f'license-files: {pattern} must be relative to the project '
+                'root and must not contain ..')
+        matches = sorted(p for p in root.glob(pattern) if p.is_file())
+        if explicit and not matches:
+            raise FileNotFoundError(f'license-files: {pattern} matches no file')
+        for match in matches:
+            rel = match.relative_to(root).as_posix()
+            if rel not in found:
+                found.append(rel)
+    return found
+
+
+# Writes the license files of a wheel into <dist_info>/licenses/ (PEP 639).
+def _write_license_files(zf, dist_info: str, source_dir, license_files: list,
+                         record_rows: list):
+    root = Path(source_dir) if source_dir else Path.cwd()
+    for rel in license_files:
+        data = (root / rel).read_bytes()
+        arcname = f'{dist_info}/licenses/{rel}'
+        zf.writestr(arcname, data)
+        record_rows.append(f'{arcname},sha256={_sha256_digest(data)},{len(data)}')
+
+
 # Minimal metadata adapter matching the interface _generate_pkg_info()
 # expects from a rich Metadata object, built from a plain [project] table.
 # Used by build_editable(), which - unlike build_wheel()/build_sdist() -
@@ -173,10 +216,11 @@ def build_sdist(sdist_directory, config_settings=None):
     files       = pypa.packaging.resolve_files(cname, comp)
     shared_data = pypa.packaging.resolve_shared_data(cname, comp)
 
+    project       = pypa.pyproject_toml.get('project', {})
+    license_files = _license_files(project, pypa.paths.source)
     pkg_info_bytes = _generate_pkg_info(
         name, version, pypa.metadata, _wheel_requirements(pypa, cname, comp, version),
-        pypa.optional_requirements,
-        pypa.pyproject_toml.get('project', {}), pypa.paths.source,
+        pypa.optional_requirements, project, pypa.paths.source, license_files,
     ).encode('utf-8')
 
     with tarfile.open(sdist_path, 'w:gz') as tar:
@@ -189,6 +233,12 @@ def build_sdist(sdist_directory, config_settings=None):
         # resolve the same src patterns when building a wheel from the sdist
         for fname, _strip, _dest in [*files, *shared_data]:
             tar.add(fname, arcname=str(Path(archive_prefix) / fname), filter=_pycache_filter)
+
+        added = [Path(fname) for fname, _strip, _dest in [*files, *shared_data]]
+        for rel in license_files:
+            if not any(Path(rel).is_relative_to(path) for path in added):
+                tar.add(Path(pypa.paths.source) / rel,
+                        arcname=str(Path(archive_prefix) / rel))
 
     return sdist_path.name
 
@@ -220,10 +270,11 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         cname, comp, config_settings.get('toolchain'), [arcname for _, arcname in entries])
     whl_path  = wheel_directory / f'{name}-{version}-{wheel_tag}.whl'
 
+    project       = pypa.pyproject_toml.get('project', {})
+    license_files = _license_files(project, pypa.paths.source)
     metadata_bytes = _generate_pkg_info(
         name, version, pypa.metadata, _wheel_requirements(pypa, cname, comp, version),
-        pypa.optional_requirements,
-        pypa.pyproject_toml.get('project', {}), pypa.paths.source,
+        pypa.optional_requirements, project, pypa.paths.source, license_files,
     ).encode('utf-8')
     wheel_bytes = (
         'Wheel-Version: 1.0\n'
@@ -254,6 +305,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         ]:
             zf.writestr(arcname, data)
             record_rows.append(f'{arcname},sha256={_sha256_digest(data)},{len(data)}')
+        _write_license_files(zf, dist_info, pypa.paths.source, license_files,
+                             record_rows)
 
         # entry_points.txt (PEP 427 / entry-points spec)
         ep_bytes = _build_entry_points_txt(pypa.pyproject_toml, comp)
@@ -299,9 +352,11 @@ def build_editable(wheel_directory, config_settings=None, metadata_directory=Non
     dist_info = f'{name}-{version}.dist-info'
     whl_path  = wheel_directory / f'{name}-{version}-py3-none-any.whl'
 
+    license_files = _license_files(project, project_root)
     metadata_bytes = _generate_pkg_info(
         name, version, _ProjectMetadata(project), project.get('dependencies'),
         project.get('optional-dependencies'), project, project_root,
+        license_files,
     ).encode('utf-8')
     wheel_bytes = (
         'Wheel-Version: 1.0\n'
@@ -321,6 +376,8 @@ def build_editable(wheel_directory, config_settings=None, metadata_directory=Non
         ]:
             zf.writestr(arcname, data)
             record_rows.append(f'{arcname},sha256={_sha256_digest(data)},{len(data)}')
+        _write_license_files(zf, dist_info, project_root, license_files,
+                             record_rows)
 
         # An editable install is one distribution for all wheels of a
         # multi-wheel project, hence, it registers the entry points of all.
@@ -398,13 +455,15 @@ def _read_readme(readme, source_dir):
 # project: raw [project] table (PEP 621) for readme, keywords, classifiers,
 # urls and requires-python; its keys must keep their hyphens and labels.
 # source_dir: directory against which project.readme is resolved.
+# license_files: paths relative to source_dir, written as License-File.
 def _generate_pkg_info(
     name: str, version: str, metadata, requirements=None,
     optional_requirements=None, project=None, source_dir=None,
+    license_files=None,
 ) -> str:
     project = project or {}
     lines = [
-        'Metadata-Version: 2.1',
+        'Metadata-Version: 2.4',
         f'Name: {name}',
         f'Version: {version}',
     ]
@@ -450,10 +509,19 @@ def _generate_pkg_info(
             lines.append(f'Maintainer: {mname}')
 
     lic = metadata.license
-    if lic:
+    if isinstance(lic, str) and lic.strip():
+        try:
+            lines.append(f'License-Expression: {canonicalize_license_expression(lic)}')
+        except InvalidLicenseExpression as e:
+            raise ValueError(f'license: {e}') from e
+    elif lic:
+        # Deprecated table form of PEP 621
         lic_text = lic.get('text') or lic.get('file', '') if isinstance(lic, dict) else str(lic)
         if lic_text:
             lines.append(f'License: {lic_text}')
+
+    for rel in (license_files or []):
+        lines.append(f'License-File: {rel}')
 
     for req in (requirements or []):
         lines.append(f'Requires-Dist: {req}')

@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from rbbuild.buildsystem.build import _generate_pkg_info, build_editable, build_sdist, build_wheel
+from rbbuild.buildsystem.build import _generate_pkg_info, _license_files, build_editable, build_sdist, build_wheel
 
 
 # ---------------------------------------------------------------------------
@@ -37,6 +37,7 @@ def _make_metadata(name='mypkg', version='1.2.3.4', description='A package',
 # shared_data: optional list of (path, strip, dest) triplets for .data section
 def _make_config_settings(tmp_path, files=None, shared_data=None, metadata=None, scripts=None, gui_scripts=None, optional_requirements=None):
     pypa = MagicMock()
+    pypa.paths.source = tmp_path
     pypa.metadata = metadata if metadata is not None else _make_metadata()
     pypa.optional_requirements = optional_requirements or {}
     project = {}
@@ -78,7 +79,7 @@ def _setup_build(tmp_path, monkeypatch, optional_requirements=None):
 def test_pkg_info_has_metadata_version():
     m = _make_metadata()
     result = _generate_pkg_info(m.name, m.version, m)
-    assert 'Metadata-Version: 2.1' in result
+    assert 'Metadata-Version: 2.4' in result
 
 
 def test_pkg_info_has_name():
@@ -1261,3 +1262,141 @@ def test_build_editable_contains_record(tmp_path, monkeypatch):
         names = zf.namelist()
     assert 'mypkg-1.2.3.dist-info/RECORD' in names
 
+
+# ---------------------------------------------------------------------------
+# License metadata and license files (PEP 639)
+# ---------------------------------------------------------------------------
+
+def _metadata(license):
+    m = _make_metadata()
+    m.license = license
+    return m
+
+
+def test_license_expression_is_canonical():
+    m = _metadata('mit OR apache-2.0')
+    result = _generate_pkg_info(m.name, m.version, m)
+    assert 'License-Expression: MIT OR Apache-2.0' in result
+    assert 'License:' not in result
+
+
+def test_license_ref_expression():
+    m = _metadata('LicenseRef-Proprietary')
+    result = _generate_pkg_info(m.name, m.version, m)
+    assert 'License-Expression: LicenseRef-Proprietary' in result
+
+
+def test_invalid_license_expression():
+    m = _metadata('MIT OR')
+    with pytest.raises(ValueError, match='license'):
+        _generate_pkg_info(m.name, m.version, m)
+
+
+def test_license_table_keeps_license_field():
+    m = _metadata({'text': 'Some license'})
+    result = _generate_pkg_info(m.name, m.version, m)
+    assert 'License: Some license' in result
+    assert 'License-Expression' not in result
+
+
+def test_license_file_fields():
+    m = _metadata('MIT')
+    result = _generate_pkg_info(m.name, m.version, m,
+                                license_files=['LICENSE', 'licenses/NOTICE'])
+    assert 'License-File: LICENSE\nLicense-File: licenses/NOTICE\n' in result
+
+
+def test_license_files_from_patterns(tmp_path):
+    (tmp_path / 'LICENSE').write_text('MIT')
+    (tmp_path / 'licenses').mkdir()
+    (tmp_path / 'licenses' / 'b.txt').write_text('b')
+    (tmp_path / 'licenses' / 'a.txt').write_text('a')
+    project = {'license-files': ['LICENSE', 'licenses/*.txt', 'LICEN?E']}
+    assert _license_files(project, tmp_path) == [
+        'LICENSE', 'licenses/a.txt', 'licenses/b.txt',
+    ]
+
+
+def test_license_files_pattern_without_match(tmp_path):
+    with pytest.raises(FileNotFoundError, match='COPYING'):
+        _license_files({'license-files': ['COPYING']}, tmp_path)
+
+
+@pytest.mark.parametrize('pattern', ['../LICENSE', '/LICENSE'])
+def test_license_files_outside_project(tmp_path, pattern):
+    with pytest.raises(ValueError, match='relative'):
+        _license_files({'license-files': [pattern]}, tmp_path)
+
+
+def test_license_files_default_patterns(tmp_path):
+    for name in ('LICENSE.txt', 'COPYING', 'NOTICE', 'AUTHORS.md', 'README'):
+        (tmp_path / name).write_text(name)
+    assert _license_files({}, tmp_path) == [
+        'LICENSE.txt', 'COPYING', 'NOTICE', 'AUTHORS.md',
+    ]
+
+
+def test_license_files_default_without_match(tmp_path):
+    assert _license_files({}, tmp_path) == []
+
+
+def test_license_files_empty_list_disables_default(tmp_path):
+    (tmp_path / 'LICENSE').write_text('MIT')
+    assert _license_files({'license-files': []}, tmp_path) == []
+
+
+def _license_build(tmp_path, monkeypatch):
+    sdist_dir, cs = _setup_build(tmp_path, monkeypatch)
+    (tmp_path / 'LICENSE').write_text('MIT license text', encoding='utf-8')
+    pypa = cs['rbbuild_python_backend']
+    pypa.metadata.license = 'MIT'
+    pypa.pyproject_toml = {'project': {'license-files': ['LICENSE']}}
+    return sdist_dir, cs
+
+
+def test_build_wheel_contains_license_files(tmp_path, monkeypatch):
+    sdist_dir, cs = _license_build(tmp_path, monkeypatch)
+    name = build_wheel(wheel_directory=sdist_dir, config_settings=cs)
+    dist_info = 'mypkg-1.2.3.4.dist-info'
+    with zipfile.ZipFile(sdist_dir / name) as zf:
+        metadata = zf.read(f'{dist_info}/METADATA').decode()
+        license_text = zf.read(f'{dist_info}/licenses/LICENSE').decode()
+        record = zf.read(f'{dist_info}/RECORD').decode()
+    assert 'License-Expression: MIT' in metadata
+    assert 'License-File: LICENSE' in metadata
+    assert license_text == 'MIT license text'
+    assert f'{dist_info}/licenses/LICENSE,sha256=' in record
+
+
+def test_build_sdist_contains_license_files(tmp_path, monkeypatch):
+    sdist_dir, cs = _license_build(tmp_path, monkeypatch)
+    name = build_sdist(sdist_directory=sdist_dir, config_settings=cs)
+    with tarfile.open(sdist_dir / name) as tar:
+        names = tar.getnames()
+        pkg_info = tar.extractfile('mypkg-1.2.3.4/PKG-INFO').read().decode()
+    assert 'mypkg-1.2.3.4/LICENSE' in names
+    assert 'License-File: LICENSE' in pkg_info
+
+
+def test_build_sdist_adds_license_file_once(tmp_path, monkeypatch):
+    sdist_dir, cs = _license_build(tmp_path, monkeypatch)
+    pypa = cs['rbbuild_python_backend']
+    files = pypa.packaging.resolve_files.return_value
+    pypa.packaging.resolve_files.return_value = [*files, ('LICENSE', None, '')]
+    name = build_sdist(sdist_directory=sdist_dir, config_settings=cs)
+    with tarfile.open(sdist_dir / name) as tar:
+        assert tar.getnames().count('mypkg-1.2.3.4/LICENSE') == 1
+
+
+def test_build_editable_contains_license_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'LICENSE').write_text('MIT license text', encoding='utf-8')
+    (tmp_path / 'pyproject.toml').write_text(
+        "[project]\nname = 'mypkg'\nversion = '1.2.3'\nlicense = 'MIT'\n"
+        "license-files = ['LICENSE']\n", encoding='utf-8')
+    name = build_editable(wheel_directory=tmp_path)
+    with zipfile.ZipFile(tmp_path / name) as zf:
+        metadata = zf.read('mypkg-1.2.3.dist-info/METADATA').decode()
+        assert 'mypkg-1.2.3.dist-info/licenses/LICENSE' in zf.namelist()
+    assert 'License-Expression: MIT' in metadata
+    assert 'License-File: LICENSE' in metadata

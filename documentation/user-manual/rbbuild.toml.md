@@ -43,7 +43,9 @@ The following fields in the project section are read by rbbuild:
 * `version-revision`: revision version digit (has higher precedence than version)
 * `version-build`: build version digit (has higher precedence than version)
 * `authors` and `maintainers`: List of dicts with name and email fields (same as pyproject.toml)
-* `license`: License dict (same as pyproject.toml)
+* `license` and `license-files`: same as pyproject.toml (PEP 639). Without
+  `license-files`, rbbuild includes the files that match `LICEN[CS]E*`,
+  `COPYING*`, `NOTICE*`, and `AUTHORS*`.
 * `scripts`: Dict mapping command names to Python entry-point references of the form
   `module:function`. Each entry causes the installer (pip / uv) to create a
   platform-specific script wrapper in the environment's `bin` (or `Scripts` on Windows)

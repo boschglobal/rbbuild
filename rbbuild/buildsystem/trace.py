@@ -1,0 +1,364 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+# Traceability of documents and tests (#25). The rules are described in
+# documentation/user-manual/traceability.md.
+
+import json
+import re
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from rbbuild.core.paths import Paths
+from rbbuild.librbb.term import term
+
+
+# Folder of the reports, relative to obj/<tcid>
+REPORT_DIR = Path('Testing', 'trace')
+
+DIR_RE    = re.compile(r'(\d{2})-[a-z-]+')
+FILE_RE   = re.compile(r'(\d{4})-[a-z-]+\.md')
+STRING_RE = re.compile(r'''['"]([^'"]*)['"]''')
+FENCE_RE  = re.compile(r'^\s*(```|~~~)')
+
+# Lines that end the text of the current item
+ITEM_END_RE = re.compile(r'^\s*($|#|[*+-]\s|\d+\.\s)')
+
+
+# Document names are keys of the configuration, which rbbuild stores with
+# underscores; they are shown as written in configuration files, with dashes.
+def _normalize(name: str) -> str:
+    return re.sub(r'[_.]+', '-', name).lower()
+
+
+@dataclass
+class Document:
+    name: str
+    path: Path
+    prefix: str
+    refines: list[str] = field(default_factory=list)
+    tested: bool = False
+    retired: set[str] = field(default_factory=set)
+
+
+@dataclass
+class Item:
+    id: str
+    document: Document
+    path: Path
+    line: int
+    refs: set[str] = field(default_factory=set)
+
+
+@dataclass
+class TraceResult:
+    documents: list[Document]
+    items: dict[str, Item] = field(default_factory=dict)
+    # Item ID -> test locations (path:line)
+    tests: dict[str, list[str]] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+
+
+    # Items of documents that refine the document of item_id and reference it
+    def refined_by(self, item_id: str) -> list[str]:
+        doc = self.items[item_id].document
+        return sorted(
+            i.id for i in self.items.values()
+            if item_id in i.refs and doc.name in i.document.refines)
+
+
+    def is_refined(self, doc: Document) -> bool:
+        return any(doc.name in d.refines for d in self.documents)
+
+
+    def items_of(self, doc: Document) -> list[Item]:
+        return sorted((i for i in self.items.values() if i.document is doc),
+                      key=lambda i: i.id)
+
+
+    def coverage(self) -> list[str]:
+        lines = []
+        for doc in self.documents:
+            items = self.items_of(doc)
+            if self.is_refined(doc):
+                refined = sum(1 for i in items if self.refined_by(i.id))
+                lines.append(f'{doc.name} refined: {refined}/{len(items)}')
+            if doc.tested:
+                tested = sum(1 for i in items if i.id in self.tests)
+                lines.append(f'{doc.name} referenced by tests: {tested}/{len(items)}')
+        return lines
+
+
+def load_documents(trace_config: dict, root: Path) -> list[Document]:
+    documents = []
+    for name, cfg in (trace_config.get('documents') or {}).items():
+        for key in ('path', 'prefix'):
+            if not cfg.get(key):
+                raise ValueError(f'[trace.documents.{name}]: {key} is missing')
+        if not re.fullmatch(r'[A-Z][A-Z0-9]*', cfg['prefix']):
+            raise ValueError(f'[trace.documents.{name}]: prefix must consist '
+                             'of upper-case letters and digits')
+        documents.append(Document(
+            name    = _normalize(name),
+            path    = root / cfg['path'],
+            prefix  = cfg['prefix'],
+            refines = [_normalize(r) for r in cfg.get('refines', [])],
+            tested  = bool(cfg.get('tested', False)),
+            retired = set(cfg.get('retired', [])),
+        ))
+
+    names = {d.name for d in documents}
+    prefixes = [d.prefix for d in documents]
+    for doc in documents:
+        if prefixes.count(doc.prefix) > 1:
+            raise ValueError(f'[trace.documents]: prefix {doc.prefix} is used '
+                             'by more than one document')
+        for ref in doc.refines:
+            if ref not in names or ref == doc.name:
+                raise ValueError(f'[trace.documents.{doc.name}]: refines '
+                                 f'unknown document {ref}')
+    return documents
+
+
+class _Checker:
+    def __init__(self, trace_config: dict, root: Path):
+        self.root = root
+        self.marker = trace_config.get('marker', 'trace')
+        self.test_dirs = [root / t for t in trace_config.get('tests', ['test'])]
+        self.result = TraceResult(load_documents(trace_config, root))
+        self.by_prefix = {d.prefix: d for d in self.result.documents}
+
+        prefixes = '|'.join(re.escape(p) for p in self.by_prefix)
+        self.id_re     = re.compile(rf'\b({prefixes})-(\d{{2}})(\d{{2}})\b(?!-\d)')
+        self.any_id_re = re.compile(rf'\b({prefixes})-[\d-]*\d')
+        self.marker_re = re.compile(
+            rf'\bmark\.{re.escape(self.marker)}\(([^)]*)\)')
+
+
+    def error(self, path: Path, line: int, text: str):
+        where = path.relative_to(self.root)
+        self.result.errors.append(f'{where}:{line}: {text}' if line else f'{where}: {text}')
+
+
+    def retired_doc(self, item_id: str) -> Document | None:
+        prefix = item_id.split('-', 1)[0]
+        doc = self.by_prefix.get(prefix)
+        return doc if doc and item_id in doc.retired else None
+
+
+    def check_names(self, doc: Document):
+        for path in sorted(doc.path.rglob('*')):
+            rel = path.relative_to(doc.path)
+            if path.is_dir():
+                if len(rel.parts) > 1:
+                    self.error(path, 0, 'more than one subfolder level')
+                elif not DIR_RE.fullmatch(path.name):
+                    self.error(path, 0, 'folder name must match NN-category')
+                continue
+            if path.suffix != '.md':
+                continue
+            match = FILE_RE.fullmatch(path.name)
+            if not match:
+                self.error(path, 0, 'file name must match NNNN-description.md')
+            elif len(rel.parts) == 2 and not match.group(1).startswith(rel.parts[0][:2]):
+                self.error(path, 0, 'file number must start with the folder number')
+
+
+    def parse_document(self, doc: Document, path: Path):
+        file_match = FILE_RE.fullmatch(path.name)
+        current = None
+        in_fence = False
+        for lineno, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if FENCE_RE.match(line):
+                in_fence = not in_fence
+                current = None
+                continue
+            if in_fence:
+                continue
+            if ITEM_END_RE.match(line):
+                current = None
+            for match in self.any_id_re.finditer(line):
+                if not self.id_re.fullmatch(match.group(0)):
+                    self.error(path, lineno, f'malformed identifier {match.group(0)}')
+            for match in self.id_re.finditer(line):
+                item_id = match.group(0)
+                bracketed = (line[match.start() - 1:match.start()] == '['
+                             and line[match.end():match.end() + 1] == ']')
+                if not bracketed:
+                    if current:
+                        current.refs.add(item_id)
+                    continue
+                current = self.define(doc, path, lineno, item_id, match, file_match)
+
+
+    def define(self, doc, path, lineno, item_id, match, file_match) -> Item | None:
+        if match.group(1) != doc.prefix:
+            self.error(path, lineno, f'{item_id}: prefix must be {doc.prefix}')
+        if file_match and match.group(2) != file_match.group(1)[:2]:
+            self.error(path, lineno, f'{item_id}: must start with '
+                       f'{file_match.group(1)[:2]} (file number)')
+        if match.group(3) == '00':
+            self.error(path, lineno, f'{item_id}: item numbers start with 01')
+        if item_id in doc.retired:
+            self.error(path, lineno, f'{item_id}: is retired')
+        if item_id in self.result.items:
+            first = self.result.items[item_id]
+            self.error(path, lineno, f'{item_id}: already defined at '
+                       f'{first.path.relative_to(self.root)}:{first.line}')
+            return None
+        item = Item(item_id, doc, path, lineno)
+        self.result.items[item_id] = item
+        return item
+
+
+    def check_refs(self):
+        for item in self.result.items.values():
+            doc = item.document
+            for ref in sorted(item.refs):
+                target = self.result.items.get(ref)
+                if self.retired_doc(ref):
+                    self.error(item.path, item.line, f'{item.id} references retired item {ref}')
+                elif target is None:
+                    self.error(item.path, item.line, f'{item.id} references unknown item {ref}')
+                elif target.document is not doc and target.document.name not in doc.refines:
+                    self.error(item.path, item.line, f'{item.id}: {doc.name} does not '
+                               f'refine {target.document.name} ({ref})')
+
+
+    def parse_tests(self):
+        for test_dir in self.test_dirs:
+            if not test_dir.is_dir():
+                continue
+            for path in sorted(test_dir.rglob('*.py')):
+                text = path.read_text(encoding='utf-8')
+                for marker in self.marker_re.finditer(text):
+                    lineno = text.count('\n', 0, marker.start()) + 1
+                    for item_id in STRING_RE.findall(marker.group(1)):
+                        self.test_reference(path, lineno, item_id)
+
+
+    def test_reference(self, path: Path, lineno: int, item_id: str):
+        item = self.result.items.get(item_id)
+        if self.retired_doc(item_id):
+            self.error(path, lineno, f'test references retired item {item_id}')
+        elif item is None:
+            self.error(path, lineno, f'test references unknown item {item_id}')
+        elif not item.document.tested:
+            self.error(path, lineno, f'test references {item_id}, but '
+                       f'{item.document.name} is not tested')
+        else:
+            where = f'{path.relative_to(self.root)}:{lineno}'
+            self.result.tests.setdefault(item_id, []).append(where)
+
+
+    def run(self) -> TraceResult:
+        for doc in self.result.documents:
+            for item_id in sorted(doc.retired):
+                if not self.id_re.fullmatch(item_id) or not item_id.startswith(f'{doc.prefix}-'):
+                    raise ValueError(f'[trace.documents.{doc.name}]: retired '
+                                     f'identifier {item_id} is malformed')
+            if not doc.path.is_dir():
+                self.error(doc.path, 0, f'folder of document {doc.name} not found')
+                continue
+            self.check_names(doc)
+            for path in sorted(doc.path.rglob('*.md')):
+                self.parse_document(doc, path)
+        self.check_refs()
+        self.parse_tests()
+        return self.result
+
+
+def check(trace_config: dict, root: Path) -> TraceResult:
+    return _Checker(trace_config or {}, Path(root)).run()
+
+
+def report_markdown(result: TraceResult, version: str) -> str:
+    lines = ['# Trace report', '', f'Version: {version}', '',
+             'Tests: the tests that reference an item. Whether they pass is '
+             'checked by `rbbuild -T`; a package is only published after '
+             '`rbbuild -T` passed.', '']
+    lines.extend(f'* {line}' for line in result.coverage())
+    for doc in result.documents:
+        columns = ['Item']
+        if result.is_refined(doc):
+            columns.append('Refined by')
+        if doc.tested:
+            columns.append('Tests')
+        lines.extend(['', f'## {doc.name}', '',
+                      '| ' + ' | '.join(columns) + ' |',
+                      '|' + '---|' * len(columns)])
+        for item in result.items_of(doc):
+            row = [item.id]
+            if result.is_refined(doc):
+                row.append(', '.join(result.refined_by(item.id)) or '(not refined)')
+            if doc.tested:
+                row.append(', '.join(result.tests.get(item.id, [])) or '(no test)')
+            lines.append('| ' + ' | '.join(row) + ' |')
+    if result.errors:
+        lines.extend(['', '## Findings', ''])
+        lines.extend(f'* {e}' for e in result.errors)
+    return '\n'.join(lines) + '\n'
+
+
+def report_json(result: TraceResult, version: str) -> str:
+    data = {
+        'version': version,
+        'documents': {
+            doc.name: {
+                'prefix': doc.prefix,
+                'refines': doc.refines,
+                'tested': doc.tested,
+                'items': {
+                    item.id: {
+                        'location': f'{item.path.relative_to(doc.path.parent)}:{item.line}',
+                        'references': sorted(item.refs),
+                        'refined_by': result.refined_by(item.id),
+                        'tests': result.tests.get(item.id, []),
+                    }
+                    for item in result.items_of(doc)
+                },
+            }
+            for doc in result.documents
+        },
+        'errors': result.errors,
+    }
+    return json.dumps(data, indent=2) + '\n'
+
+
+# Checks and writes the reports to obj/<tcid>/Testing/trace. Used by
+# rbbuild -T and rbbuild -D, in either order, so that the reports always
+# match the sources.
+def write_reports(trace_config: dict, paths: Paths, version: str) -> TraceResult:
+    if not (trace_config or {}).get('documents'):
+        raise RuntimeError('trace needs [trace.documents.<name>] in the configuration')
+    result = check(trace_config, paths.source)
+    outdir = paths.build / REPORT_DIR
+    outdir.mkdir(parents=True, exist_ok=True)
+    (outdir / 'trace.md').write_text(report_markdown(result, version), encoding='utf-8')
+    (outdir / 'trace.json').write_text(report_json(result, version), encoding='utf-8')
+    return result
+
+
+class Trace:
+    def __init__(self, trace_config: dict, paths: Paths, metadata):
+        self.trace_config = trace_config or {}
+        self.paths = paths
+        self.metadata = metadata
+
+
+    def run_tests(self) -> bool:
+        result = write_reports(self.trace_config, self.paths, str(self.metadata.version))
+        outdir = self.paths.build / REPORT_DIR
+
+        for line in result.coverage():
+            term.info(f'[{term.bright_white("trace")}]', line)
+        term.info(f'[{term.bright_white("trace")}]', f'report: {term.cyan(str(outdir / "trace.md"))}')
+
+        if result.errors:
+            for error in result.errors:
+                term.error(error)
+            raise RuntimeError(f'trace: {len(result.errors)} finding(s)')
+        return True

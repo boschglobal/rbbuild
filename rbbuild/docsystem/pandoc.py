@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Iterator
 
+from rbbuild.buildsystem import trace
 from rbbuild.core.paths import Paths
 from rbbuild.package.package import Package
 
@@ -18,10 +19,13 @@ class Pandoc:
         pandoc_config: dict,
         project_config: dict,
         paths: Paths,
+        trace_config: dict,
     ):
+        self.paths = paths
         self.source_path = paths.source
         self.documentation_path = paths.documentation
         self.pandoc_config = pandoc_config if pandoc_config else {}
+        self.trace_config = trace_config if trace_config else {}
 
 
     def generate_from_deps(self, deps_map: dict) -> Path:
@@ -83,6 +87,11 @@ class Pandoc:
                     deps_md = self.generate_from_deps(deps_map)
                     if deps_md and deps_md.exists():
                         md_files.append(str(deps_md))
+                elif md == '$GENERATED_TRACE_REPORT':
+                    # Findings are listed in the report; rbbuild -T fails on them
+                    version = str(mypkg.version) if mypkg else ''
+                    trace.write_reports(self.trace_config, self.paths, version)
+                    md_files.append(str(self.paths.build / trace.REPORT_DIR / 'trace.md'))
                 elif md == '$GENERATED_MANIFEST_DIAGRAM':
                     manifest_md = self.generate_from_manifest(mypkg)
                     if manifest_md and manifest_md.exists():

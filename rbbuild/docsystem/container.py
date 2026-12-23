@@ -21,6 +21,7 @@ class DocumentationContainer(containers.DeclarativeContainer):
         pandoc_config=config.pandoc,
         project_config=config.project,
         paths=core.paths,
+        trace_config=config.trace,
     )
 
     sphinx = providers.Singleton(

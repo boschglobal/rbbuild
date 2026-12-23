@@ -40,6 +40,7 @@ SPDX-License-Identifier: MIT
 - Fix the string form of a package with a dash in its name and no version: it keeps the
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
+- Generated wheels and sdists comply with PEP 639 (Metadata 2.4)
 
 
 # Version 6.0 (released 2026-10-28)

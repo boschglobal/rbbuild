@@ -652,6 +652,15 @@ considered:
   defined in the Jenkinsfile, the environment variable `RBB_TOOLCHAIN_ID` is
   made available for the tests. This variable contains the toolchain string,
   e.g., "visualstudio-2017" or "yocto-armhf-2.2".
+* For Python projects with a venv (`staging/<tcid>/.venv/`, created by
+  `rbbuild -FI`), the tests can import the packages installed in it:
+  * The `pytest` of rbbuild runs with the packages of the venv on
+    `PYTHONPATH`. This requires the same Python version for rbbuild and the
+    venv.
+  * `VIRTUAL_ENV` names the venv and its `bin` folder comes first in `PATH`,
+    so tests that start `python` get the Python of the venv.
+  * pytest need not be installed in the venv. If it is, rbbuild warns: the
+    pytest of the venv then takes precedence over the pytest of rbbuild.
 Blackbox tests should be separated from the normal source code in a dedicated
 folder with CMakeLists.txt.
 The folder should be named `component_tests` (again, this is not a must, but

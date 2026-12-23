@@ -40,6 +40,8 @@ SPDX-License-Identifier: MIT
 - Fix the string form of a package with a dash in its name and no version: it keeps the
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
+- `rbbuild -T` makes the packages of the project venv (`staging/<tcid>/.venv/`) available to
+  the tests: pytest runs with the venv's packages on `PYTHONPATH`
 
 
 # Version 6.0 (released 2026-10-28)

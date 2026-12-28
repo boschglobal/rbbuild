@@ -33,7 +33,8 @@ def test_document_with_several_scripts(tmp_path):
     (tmp_path / 'doc.md').write_text(DOCUMENT, encoding='utf-8')
     paths = SimpleNamespace(source=tmp_path, documentation=tmp_path / 'doc')
     config = {'manual': {'files': ['doc.md'], 'lang': 'en'}}
-    docs = Pandoc(pandoc_config=config, project_config={}, paths=paths)
+    docs = Pandoc(pandoc_config=config, project_config={}, paths=paths,
+                  trace_config={})
 
     outfiles = list(docs.build_documentation({}, None))
 

@@ -25,7 +25,8 @@ def clear_font_cache():
 def _pandoc(tmp_path, config):
     (tmp_path / 'doc.md').write_text('# Title\n', encoding='utf-8')
     paths = SimpleNamespace(source=tmp_path, documentation=tmp_path / 'doc')
-    return Pandoc(pandoc_config=config, project_config={}, paths=paths)
+    return Pandoc(pandoc_config=config, project_config={}, paths=paths,
+                  trace_config={})
 
 
 def _luaotfload_tool(monkeypatch, installed):

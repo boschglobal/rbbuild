@@ -260,6 +260,8 @@ def _pandoc(tmp_path, documents):
 
 def _pandoc_inputs(monkeypatch, docs) -> list[str]:
     calls = []
+    monkeypatch.setattr('rbbuild.docsystem.pandoc.font_fallback_args',
+                        lambda: [])
     monkeypatch.setattr('subprocess.run', lambda argv, **kw: calls.append(argv)
                         or SimpleNamespace(returncode=0, stderr=None))
     list(docs.build_documentation({}, SimpleNamespace(version='1.2.3.4')))

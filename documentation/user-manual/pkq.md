@@ -134,7 +134,11 @@ is in the namespace `FW/Level 0`.
 # Show package version differences
 
 **pkq** allows to compare two versions of a package. By default, the merges relative to the previous version will be shown.
-This option uses Bitbucket as primary input source. Hence, access to Bitbucket needs to be configured first.
+The commits come from the git repository that the manifest of each version
+names, on Bitbucket or GitHub. The profile needs a remote service of the type
+`bitbucket` or `github` for its server. The `standalone` profile has the
+service `github` for public repositories on GitHub; for private repositories,
+set `auth-method` and the credentials of the service.
 
 Example:
 ```

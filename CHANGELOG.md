@@ -53,6 +53,7 @@ SPDX-License-Identifier: MIT
 - The manifest and the SBOM name the package of the profile and its version, e.g.,
   `example-profiles 1.2.3`, instead of the `profile-version` of the profile
 - Removed the tool `concat_files`
+- `pkq` lists the commits and issues of repositories on GitHub between two package versions
 
 
 # Version 6.0 (released 2026-10-28)

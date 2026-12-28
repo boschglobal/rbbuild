@@ -44,9 +44,10 @@ class SCMManager:
             #   - ssh://git@git.service:7999/<PROJECT>/<REPO>.git
             #   - https://github.com/<PROJECT>/<REPO>.git
             #   - git@github.com:<PROJECT>/<REPO>.git
+            # The suffix .git is optional, e.g., in checkouts of GitHub Actions.
             #
-            m = (re.match(r'git@[\w.-]+:([\w-]+)/([\w-]+)\.git$', url)
-                 or re.match(r'.*/([\w-]+)/([\w-]+)\.git$', urlparse(url).path))
+            m = (re.match(r'git@[\w.-]+:([\w.-]+)/([\w.-]+?)(?:\.git)?/?$', url)
+                 or re.match(r'.*/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$', urlparse(url).path))
             if not m:
                 raise SyntaxError(f'Invalid git URL {url}')
             project = m[1]

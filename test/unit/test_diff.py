@@ -452,8 +452,9 @@ def test_get_compare_text_jiradetails_with_linked_issues():
     assert 'blocking bug' in combined
 
 
-# JIRADETAILS raises SyntaxError when a JIRA key has no dash (e.g. just 'PROJ').
-def test_get_compare_text_jiradetails_invalid_key_format():
+# JIRADETAILS lists a ticket without dash (e.g. a GitHub issue) without a
+# Jira lookup
+def test_get_compare_text_jiradetails_key_without_dash():
     diff = PackageDiff(diffmode=DiffMode.JIRADETAILS, filter_changes=_ALL_STATES)
     a = _make_pkg('nng', '1.0.0', git_hash='abc', git_repo='https://git.example.com/nng')
     b = _make_pkg('nng', '2.0.0', git_hash='def', git_repo='https://git.example.com/nng')
@@ -467,8 +468,10 @@ def test_get_compare_text_jiradetails_invalid_key_format():
     mock_scmman = MagicMock()
     mock_scmman.service.return_value = mock_service
 
-    with pytest.raises(SyntaxError, match='Invalid ticket form'):
-        list(diff.get_compare_text(result, scmman=mock_scmman, issueman=MagicMock()))
+    issueman = MagicMock()
+    texts = list(diff.get_compare_text(result, scmman=mock_scmman, issueman=issueman))
+    assert 'INVALIDKEY: bad ticket' in texts
+    issueman.service.assert_not_called()
 
 
 # JIRADETAILS silently ignores a LookupError from an unregistered JIRA project key.

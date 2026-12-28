@@ -131,10 +131,8 @@ class PackageDiff:
                     if jira_key_string:
                         jira_key_string += ','
                     jira_key_string += term.cyan(key)
-                    if self.diffmode == DiffMode.JIRADETAILS:
-                        if '-' not in key:
-                            raise SyntaxError(f'Invalid ticket form "{key}". Expected "<jira-key>-<ticket-id>".')
-
+                    # GitHub issues (#25) have no Jira links
+                    if self.diffmode == DiffMode.JIRADETAILS and '-' in key:
                         jirakey = key.split('-', maxsplit=1)[0]
                         try:
                             jira_service = issueman.service(jirakey)

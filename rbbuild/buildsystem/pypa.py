@@ -293,10 +293,10 @@ class PyPA:
                 metadata_path = dist_info / 'METADATA'
                 if not metadata_path.exists():
                     continue
-                with open(metadata_path, 'rb') as fd:
-                    msg = email.parser.BytesParser().parse(fd)
-                # msg.get() can return a Header object rather than a plain str
-                # (e.g. for encoded-word values).  str() decodes it uniformly.
+                # Core metadata is UTF-8; BytesParser would decode it as ASCII
+                # and garble non-ASCII text, e.g., names of authors.
+                msg = email.parser.Parser().parsestr(
+                    metadata_path.read_text(encoding='utf-8'))
                 def _h(key):
                     return str(msg.get(key) or '').strip()
 

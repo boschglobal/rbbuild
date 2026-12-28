@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -264,6 +265,19 @@ def test_copyright_none_when_no_contact_info(tmp_path):
     entry = _installed_entry()
     pkg = p._make_package(entry)
     assert pkg.copyright is None
+
+
+def test_installed_from_venv_reads_utf8_metadata(tmp_path):
+    p = _make_pypa(tmp_path)
+    lib = 'Lib' if sys.platform == 'win32' else 'lib/python3.14'
+    dist_info = p.venv_path / lib / 'site-packages' / 'demo-1.0.dist-info'
+    dist_info.mkdir(parents=True)
+    (dist_info / 'METADATA').write_text(
+        'Metadata-Version: 2.4\nName: demo\nVersion: 1.0\n'
+        'Author-email: Sebastián Ramírez <s@example.com>\n\n'
+        'Einbürgerung\n', encoding='utf-8')
+    entry = p._installed_from_venv()['demo']
+    assert entry['author_email'] == 'Sebastián Ramírez <s@example.com>'
 
 
 # ---------------------------------------------------------------------------

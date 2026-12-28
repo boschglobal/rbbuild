@@ -15,7 +15,7 @@ interfaces for various tasks:
 * Configuration and credential management for web services, including:
   Artifactory, Amazon S3, Google Drive, Jira, Bitbucket, GitHub, FossID and SonarQube.
 * Easy-to-use CLI wrappers for different tools, e.g., package/dependency
-  managers (uv, pip, npm, Conan), build tools (GCC, clang, MSVC, Python build),
+  managers (uv, pip, npm), build tools (GCC, clang, MSVC, Python build),
   documentation tools (Sphinx, Pandoc), and test tools (CTest, PyTest).
   All provided interfaces aim at hiding complex mechanisms behind simple yet
   powerful command-lines, designed for the needs of developers and (automated)

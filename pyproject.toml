@@ -105,10 +105,19 @@ testpaths = [
     'test',
 ]
 pythonpath = '.'
+markers = ['trace(*ids): items of the documents that the test verifies']
 
 
 [tool.rbbuild]
-sca-tools = ['ruff', 'reuse']
+test-tools          = ['pytest', 'trace']
+sca-tools           = ['ruff', 'reuse']
+documentation-tools = ['pandoc']
+
+
+[tool.rbbuild.trace.documents.requirements]
+path    = 'documentation/requirements'
+prefix  = 'REQ'
+retired = ['REQ-0403']
 
 
 [tool.rbbuild.oss]
@@ -126,6 +135,12 @@ files = [
 ]
 shared-data = [
     'share',
+]
+
+
+[tool.rbbuild.pandoc.requirements]
+files = [
+    'documentation/requirements/**/*.md',
 ]
 
 

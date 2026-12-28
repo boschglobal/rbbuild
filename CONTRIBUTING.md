@@ -151,6 +151,8 @@ There are few rules to obey when contributing:
 * Make sure that third-party component licenses are compliant with our own
   license.
   Non-OSS licenses (propietary/commercial) should be generally avoided.
+* Do not change the copyright information of existing files. A new file gets
+  the copyright of its author.
 * Finally, test your code before submitting! Use [pytest](https://pytest.org/) to run
   unit/integration tests, and `rbbuild --sca` as static code analyzer. It runs
   [Ruff](https://docs.astral.sh/ruff/) with the quality configuration and
@@ -229,8 +231,11 @@ contain the ticket ID to link the PR with a specific ticket.
 
 We follow these principles when documenting code:
 
-- We aim at keeping documentation as close to the asset being documented as
-  possible. That is, where sensible, we use inline code documentation.
+- Requirements, specification, and implementation decisions are documented
+  in `documentation/requirements`, `documentation/specification`, and
+  `documentation/implementation`. Code comments explain only what the code
+  cannot show, e.g., workarounds; they are not the place for design
+  decisions.
 - We use [PlantUML](http://plantuml.com) for specifying UML diagrams in the
   code in order to be tool agnostic and allow everybody to adapt and improve it.
 - We favor [Markdown](https://daringfireball.net/projects/markdown) or other
@@ -243,6 +248,12 @@ We follow these principles when documenting code:
   we use AI-generated documentation that is curated and checked thoroughly.
   Text that is merely replicating and describing all steps of the source code
   is usually not required.
+- We write English in US spelling, with the serial (Oxford) comma: "A, B, and
+  C".
+- The user manual and the changelog describe what is specific to rbbuild. We
+  link to public sources, e.g., PEPs, instead of restating them.
+- `CHANGELOG.md` is a one-page summary of what changed for users in a
+  version: one short line per change, without minor bug fixes.
 
 
 ### Pull Requests

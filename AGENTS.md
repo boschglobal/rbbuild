@@ -36,13 +36,49 @@ for the complete contribution guide.
   and license information (SPDX header or `REUSE.toml`).
 - Add or update tests for every functional change.
 
+## Requirements, specification, and implementation
+
+- `documentation/requirements` (`REQ-GGII`) states what the rbbuild suite
+  shall do and why. `documentation/specification` (`SPEC-GGII`) refines the
+  requirements; each specification item names the requirements it refines.
+  The rules for identifiers and file names are in
+  `documentation/user-manual/traceability.md`.
+- `documentation/implementation` records the decisions that shape the code
+  and are not covered by the requirements or the specification: why and how,
+  not what the code does. Each section names its tickets, e.g.,
+  `Tickets: #25`. Work without a GitHub issue uses `NOTICKET-NNNN`, one
+  number per topic.
+- Do not rely on commit messages or code comments to document decisions:
+  every decision that steers the implementation goes into these documents.
+- Do not repeat the README or the user manual, which remain the documents
+  for users. Link to them instead.
+- Ask before adding or changing requirements. Every new item gets a new
+  identifier; identifiers are never renumbered or reused.
+- Tests reference the specification items they verify with
+  `@pytest.mark.trace('SPEC-GGII', ...)`. `rbbuild -T` checks the
+  traceability.
+
+## Documentation and language
+
+- Write English in US spelling, with the serial (Oxford) comma: "A, B, and
+  C".
+- The user manual and the changelog describe what is specific to rbbuild.
+  Link to public sources, e.g., PEPs or the documentation of other tools,
+  instead of restating them.
+
 ## Changelog
 
 - Append new `CHANGELOG.md` entries to the end of the list of the latest
   version. Do not insert them between existing entries.
+- The entries of a version are a one-page summary of what changed for users.
+  Write one short line per change, without implementation details. Do not
+  add entries for minor bug fixes or improvements, e.g., a better error
+  message.
 
 ## Dependencies and files
 
 - Do not add third-party source code to the repository. Declare a dependency in
   `pyproject.toml` instead, and check that its license is compatible.
 - Add only source and other text files. Avoid binary files.
+- Do not change the copyright information of existing files. A new file gets
+  the copyright of its author.

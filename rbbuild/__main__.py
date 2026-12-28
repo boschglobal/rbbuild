@@ -28,6 +28,7 @@ from rbbuild.buildsystem.pytest import PyTest
 from rbbuild.buildsystem.rbbuild_class import RBBuild
 from rbbuild.buildsystem.reuse import Reuse
 from rbbuild.buildsystem.ruff import Ruff
+from rbbuild.buildsystem.trace import Trace
 
 from rbbuild.deps.parser import DepsParser
 from rbbuild.core.cache import CacheMode
@@ -248,6 +249,7 @@ class RBBuildMain:
         test_tools_config: List[str] = None,
         ctest: CTest = Provide[Application.buildsystem.ctest],
         pytest: PyTest = Provide[Application.buildsystem.pytest],
+        trace: Trace = Provide[Application.buildsystem.trace],
     ) -> list:
         if test_tools_config is None:
             test_tools_config = self.tool_list('test_tools')
@@ -266,6 +268,8 @@ class RBBuildMain:
                 tools.append(ctest)
             elif tool == 'pytest':
                 tools.append(pytest)
+            elif tool == 'trace':
+                tools.append(trace)
 
         return tools
 

@@ -82,7 +82,7 @@ by rbbuild:
   `cmake`, `pypa`, `npm`, `docker`. Default: `['rbbuild', 'cmake', 'pypa', 'npm', 'docker']`;
   tools that are not used by the project (e.g., no `CMakeLists.txt`) are skipped.
 * `documentation-tools`: list of documentation tools. Possible values: `pandoc`, `sphinx`.
-* `test-tools`: list of tools for `rbbuild -T`. Possible values: `ctest`, `pytest`.
+* `test-tools`: list of tools for `rbbuild -T`. Possible values: `ctest`, `pytest`, `trace`.
   If not present, `ctest` runs for CMake projects and `pytest` for projects built with `pypa`.
   Set `test-tools = ['ctest', 'pytest']` to run `pytest` also in a CMake project.
 * `sca-tools`: list of static code analysis tools for `rbbuild --sca`. Possible values: `ruff`, `reuse`.
@@ -454,6 +454,11 @@ CMake-specific parameters are configured in this section.
 
 This section contains pandoc-specific settings for a document. Accepted fields:
 * `files`: List of files (Python globs are allowed)
+
+
+## [trace]
+
+Traceability of documents and tests, see [traceability.md](traceability.md).
 
 
 ## [sphinx.<document-name>]

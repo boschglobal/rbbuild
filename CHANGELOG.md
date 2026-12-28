@@ -43,6 +43,8 @@ SPDX-License-Identifier: MIT
 - `rbbuild -T` runs pytest with the packages of the project venv
 - `rbbuild -FI` sets up the project venv like `uv sync`: with all dependency groups and the
   project in edit mode. The manifest lists only the runtime and build-only dependencies
+- Added the test tool `trace` (opt-in via `test-tools`): `rbbuild -T` checks the traceability
+  of requirements, specification, and tests (#25)
 
 
 # Version 6.0 (released 2026-10-28)

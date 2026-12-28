@@ -222,6 +222,7 @@ Authors and Maintainers of this repository are:
 * [rbbconf](documentation/user-manual/rbbconf.md)
 * [repository services](documentation/user-manual/repository-services.md): Artifactory, local file service, Amazon S3 and Google Drive
 * [rbfoss](documentation/user-manual/rbfoss.md)
+* [traceability](documentation/user-manual/traceability.md) of requirements, specification, and tests
 * [bash completion](documentation/user-manual/bash_completion.md)
 * [rbbuild in comparison to other tools](documentation/user-manual/comparison.md)
 

@@ -37,6 +37,15 @@ FONT_FALLBACKS = {
     ],
 }
 
+# HarfBuzz shapes the glyphs of a fallback font as the default script unless
+# the script is given; Arabic letters would not be joined.
+FONT_SCRIPTS = {
+    'Noto Naskh Arabic': 'arab',
+    'Noto Sans Arabic':  'arab',
+    'Noto Serif Hebrew': 'hebr',
+    'Noto Sans Hebrew':  'hebr',
+}
+
 INSTALL_HINT = ('Hint: see "Pandoc documents" in the user manual of rbbuild '
                 'for the packages to install.')
 
@@ -57,7 +66,10 @@ def font_fallback_args() -> list[str]:
     for variable, fonts in FONT_FALLBACKS.items():
         for font in fonts:
             if font_installed(font):
-                args.extend(['-V', f'{variable}={font}:mode=harf'])
+                features = 'mode=harf'
+                if font in FONT_SCRIPTS:
+                    features += f';script={FONT_SCRIPTS[font]}'
+                args.extend(['-V', f'{variable}={font}:{features}'])
     return args
 
 

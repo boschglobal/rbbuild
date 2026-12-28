@@ -65,8 +65,16 @@ def test_font_fallback_args_keep_order(monkeypatch):
     _luaotfload_tool(monkeypatch, pandoc.FONT_FALLBACKS['monofontfallback'])
     fonts = [arg.split('=', 1)[1] for arg in pandoc.font_fallback_args()
              if arg.startswith('monofontfallback=')]
-    assert fonts == [f'{font}:mode=harf'
-                     for font in pandoc.FONT_FALLBACKS['monofontfallback']]
+    assert [font.split(':')[0] for font in fonts] == (
+        pandoc.FONT_FALLBACKS['monofontfallback'])
+
+
+def test_font_fallback_args_script_of_arabic_and_hebrew(monkeypatch):
+    _luaotfload_tool(monkeypatch, ['Noto Naskh Arabic', 'Noto Serif Hebrew'])
+    assert pandoc.font_fallback_args() == [
+        '-V', 'mainfontfallback=Noto Naskh Arabic:mode=harf;script=arab',
+        '-V', 'mainfontfallback=Noto Serif Hebrew:mode=harf;script=hebr',
+    ]
 
 
 def test_metadata_args():

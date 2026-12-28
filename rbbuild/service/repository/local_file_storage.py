@@ -130,6 +130,9 @@ class LocalFileStorage:
 
 
 class LocalFileService(LocalFileStorage, Repository):
+    verify_checksums = False
+
+
     def __init__(
         self,
         channel: Channel,

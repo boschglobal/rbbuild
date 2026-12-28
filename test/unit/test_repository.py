@@ -6,8 +6,11 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from rbbuild.package.component import Component
 from rbbuild.package.package import Package
+from rbbuild.service.repository.local_file_storage import LocalFileService
 from rbbuild.service.repository.repository import Repository
 
 
@@ -147,3 +150,56 @@ def test_find_components_skips_unavailable_component():
     results = list(repo.find_components(pkg))
     assert results == []
 
+
+
+# Downloaded components are checked against the checksum of the manifest
+def _find_downloaded(tmp_path, checksum, verify_checksums=True):
+    downloaded = tmp_path / 'tmp' / 'mylib-1.0.tar.gz'
+    downloaded.parent.mkdir()
+    downloaded.write_bytes(b'content')
+    comp = Component(name='mylib', suffix=None, filename=downloaded.name,
+                     checksum=checksum)
+    pkg = MagicMock(spec=Package)
+    pkg.name = 'mypkg'
+    pkg.version = '1.0.0'
+    pkg.components = [comp]
+
+    repo = MagicMock(spec=Repository)
+    repo.verify_checksums = verify_checksums
+    repo.cache = MagicMock()
+    repo.cache.get_component.return_value = tmp_path / 'cache' / downloaded.name
+    repo.get_component.return_value = downloaded
+    repo.find_components = Repository.find_components.__get__(repo, Repository)
+    return repo, pkg, downloaded
+
+
+def test_find_components_accepts_matching_checksum(tmp_path):
+    sha1sum = '040f06fd774092478d450774f5ba30c5da78acc8'
+    repo, pkg, _ = _find_downloaded(tmp_path, sha1sum.upper())
+    results = list(repo.find_components(pkg))
+    assert results[0].sha1sum == sha1sum
+    assert (tmp_path / 'cache' / 'mylib-1.0.tar.gz').exists()
+
+
+def test_find_components_rejects_wrong_checksum(tmp_path):
+    repo, pkg, downloaded = _find_downloaded(tmp_path, '0' * 40)
+    with pytest.raises(RuntimeError, match='Checksum mismatch of mylib-1.0.tar.gz'):
+        list(repo.find_components(pkg))
+    assert not downloaded.exists()
+    assert not (tmp_path / 'cache' / 'mylib-1.0.tar.gz').exists()
+
+
+def test_find_components_without_checksum(tmp_path):
+    repo, pkg, _ = _find_downloaded(tmp_path, None)
+    assert len(list(repo.find_components(pkg))) == 1
+
+
+# Local file services are trusted
+def test_find_components_of_local_files_skips_checksum(tmp_path):
+    repo, pkg, _ = _find_downloaded(tmp_path, '0' * 40, verify_checksums=False)
+    assert len(list(repo.find_components(pkg))) == 1
+
+
+def test_local_file_service_skips_checksums():
+    assert Repository.verify_checksums is True
+    assert LocalFileService.verify_checksums is False

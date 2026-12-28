@@ -43,9 +43,11 @@ they are not repeated here.
 4. Check the references against the defined items, `refines`, and
    `retired`.
 5. Scan the test folders for markers and check the named items.
-6. Write the report and print the coverage.
+6. Check that the mandatory items of complete documents are refined and
+   tested.
+7. Write the report and print the coverage.
 
-`rbbuild -D` runs steps 1 to 6 without failing on findings if a document
+`rbbuild -D` runs steps 1 to 7 without failing on findings if a document
 lists `$GENERATED_TRACE_REPORT`. It writes the report to the same folder as
 `rbbuild -T` and adds it to the document; nothing is written to the
 documentation folder. Hence, the PDF does not depend on the order of `-D`
@@ -65,7 +67,10 @@ and `-T` in a CI pipeline, and the report always matches the sources.
 | Integration | Test tool `trace` of `rbbuild -T`, no new action |
 | Identifier scheme | Fixed (`PREFIX-GGII`) and file names `NNNN-description.md`; not configurable |
 | Marker | `trace` by default, configurable with `marker` |
-| Items without refinement or tests | Reported, not an error |
+| Items without refinement or tests | Reported, not an error, unless the document is `complete` |
+| Status | `(experimental)` or `(planned)` after the identifier, visible in the PDF; mandatory without status. A list in the configuration, like `retired`, was rejected: the status belongs next to the text it qualifies |
+| Planned items | Must not be referenced by tests, since what they describe does not exist yet |
+| Coverage | Counts mandatory items only |
 | Order of the documents | Order of `[trace.documents.*]` in the configuration |
 | Version | The report names the package version; no commit |
 | Test results | Not in the report: it lists the tests that reference an item. A published report is backed by passing tests, because `--publish` follows a passed `rbbuild -T` |

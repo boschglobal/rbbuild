@@ -110,6 +110,20 @@ document, e.g., `SPEC-2002` in the text of `SPEC-2003`.
 Identifiers in code blocks are ignored, so that documents can show
 examples.
 
+An item is mandatory, unless a status follows its identifier:
+
+```markdown
+* [REQ-0102] (experimental) The layout may change in the next versions.
+* [REQ-0103] (planned) The application shall be usable on watches.
+```
+
+* `experimental`: implemented, but may change.
+* `planned`: not implemented yet. Tests must not reference it.
+
+Items with a status are listed in the report, but not counted in the
+coverage, and a complete document (see Configuration) does not require
+their refinement or tests.
+
 Identifiers are never renumbered or reused. When an item is dropped, its
 identifier is listed in `retired` of the document (see Configuration).
 
@@ -168,11 +182,16 @@ any:
 * A retired identifier is defined or referenced.
 * An item references an item of a document that it does not refine, e.g., a
   requirement that references a specification item.
-* A test marker names an unknown or retired identifier, or an item of a
-  document without `tested = true`.
+* A test marker names an unknown, retired, or planned identifier, or an
+  item of a document without `tested = true`.
+* An item has an unknown status.
+* A mandatory item of a document with `complete = true` is not refined (if
+  another document refines it) or has no test (if `tested = true`).
 
-Items that are not refined or have no test are no error: they appear in the
-report, so that the coverage grows with the project.
+In other documents, items that are not refined or have no test are no
+error: they appear in the report, so that the coverage grows with the
+project. Set `complete` once the coverage is complete, so that it stays
+complete.
 
 
 ## Trace report
@@ -245,6 +264,9 @@ the same pipeline. This holds if:
   refine. References to other documents are an error.
 * `tested`: if `true`, tests reference the items of this document and the
   report shows their test coverage (default: `false`).
+* `complete`: if `true`, every mandatory item must be refined by the
+  documents that refine this one and, with `tested = true`, be referenced
+  by a test (default: `false`).
 * `retired`: list of the identifiers of dropped items, e.g.,
   `['REQ-0104']`.
 

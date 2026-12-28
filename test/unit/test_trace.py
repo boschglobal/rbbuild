@@ -214,12 +214,105 @@ def test_report_json(tmp_path):
     assert spec['refines'] == ['requirements']
     assert spec['items']['SPEC-2001'] == {
         'location': 'specification/20-web/2000-pages.md:1',
+        'status': 'mandatory',
         'references': ['REQ-0001', 'REQ-0101'],
         'refined_by': [],
         'tests': ['test/unit/test_pages.py:1'],
     }
     assert data['documents']['requirements']['items']['REQ-0001']['refined_by'] == ['SPEC-2001']
     assert data['errors'] == []
+
+
+# Items with status: experimental and planned items are reported, but not
+# counted in the coverage
+def _status_project(root):
+    _project(root)
+    _write(root, 'doc/requirements/0000-general.md',
+           '* [REQ-0001] First.\n* [REQ-0002] (experimental) Second.\n'
+           '* [REQ-0003] (planned) Third.\n')
+
+
+def test_status_of_items(tmp_path):
+    _status_project(tmp_path)
+    result = _check(tmp_path)
+    assert result.errors == []
+    assert result.items['REQ-0001'].status == ''
+    assert result.items['REQ-0002'].status == 'experimental'
+    assert result.items['REQ-0003'].status == 'planned'
+    assert result.coverage() == ['requirements refined: 2/2',
+                                 'requirements: 1 experimental, 1 planned',
+                                 'specification referenced by tests: 1/2']
+
+
+def test_status_in_reports(tmp_path):
+    _status_project(tmp_path)
+    result = _check(tmp_path)
+    report = trace.report_markdown(result, '1.0')
+    assert '| REQ-0003 (planned) | (not refined) |' in report
+    data = json.loads(trace.report_json(result, '1.0'))
+    assert data['documents']['requirements']['items']['REQ-0002']['status'] == 'experimental'
+
+
+def test_unknown_status(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/requirements/0000-general.md', '* [REQ-0001] (draft) a\n')
+    assert _check(tmp_path).errors == [
+        'doc/requirements/0000-general.md:1: REQ-0001: unknown status draft '
+        '(experimental, planned)']
+
+
+# References in parentheses are no status
+def test_reference_after_identifier_is_no_status(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/specification/20-web/2000-pages.md',
+           '* [SPEC-2001] (REQ-0001) Layout.\n')
+    result = _check(tmp_path)
+    assert result.errors == []
+    assert result.items['SPEC-2001'].status == ''
+    assert result.items['SPEC-2001'].refs == {'REQ-0001'}
+
+
+def test_test_must_not_reference_planned_item(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/specification/20-web/2000-pages.md',
+           '* [SPEC-2001] Layout.\n* [SPEC-2002] (planned) Later.\n'
+           '* [SPEC-2003] (experimental) New.\n')
+    _write(tmp_path, 'test/unit/test_pages.py',
+           f"{MARKER}('SPEC-2001', 'SPEC-2002', 'SPEC-2003')\n")
+    result = _check(tmp_path)
+    assert result.errors == ['test/unit/test_pages.py:1: test references planned item SPEC-2002']
+    assert sorted(result.tests) == ['SPEC-2001', 'SPEC-2003']
+
+
+def _complete(config=CONFIG):
+    config = json.loads(json.dumps(config))
+    for doc in config['documents'].values():
+        doc['complete'] = True
+    return config
+
+
+# Complete documents: mandatory items must be refined and tested
+def test_complete_documents_report_gaps(tmp_path):
+    _project(tmp_path)
+    errors = _check(tmp_path, _complete()).errors
+    assert errors == [
+        'doc/requirements/0000-general.md:4: REQ-0002: not refined',
+        'doc/specification/20-web/2000-pages.md:3: SPEC-2002: no test',
+    ]
+
+
+def test_complete_documents_skip_items_with_status(tmp_path):
+    _status_project(tmp_path)
+    _write(tmp_path, 'doc/specification/20-web/2000-pages.md',
+           '* [SPEC-2001] Layout. (REQ-0001, REQ-0101)\n'
+           '* [SPEC-2002] (planned) Other.\n')
+    assert _check(tmp_path, _complete()).errors == []
+
+
+def test_documents_are_not_complete_by_default(tmp_path):
+    _project(tmp_path)
+    assert _check(tmp_path).errors == []
+    assert trace.load_documents(CONFIG, tmp_path)[0].complete is False
 
 
 def _tool(tmp_path, config=CONFIG):

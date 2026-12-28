@@ -27,6 +27,11 @@ FENCE_RE  = re.compile(r'^\s*(```|~~~)')
 # Lines that end the text of the current item
 ITEM_END_RE = re.compile(r'^\s*($|#|[*+-]\s|\d+\.\s)')
 
+# Status of an item after its identifier, e.g., [REQ-0101] (planned). Items
+# without status are mandatory.
+STATUS_RE = re.compile(r'\s*\(([a-z]+)\)')
+STATUSES  = ('experimental', 'planned')
+
 
 # Document names are keys of the configuration, which rbbuild stores with
 # underscores; they are shown as written in configuration files, with dashes.
@@ -41,6 +46,7 @@ class Document:
     prefix: str
     refines: list[str] = field(default_factory=list)
     tested: bool = False
+    complete: bool = False
     retired: set[str] = field(default_factory=set)
 
 
@@ -50,6 +56,7 @@ class Item:
     document: Document
     path: Path
     line: int
+    status: str = ''
     refs: set[str] = field(default_factory=set)
 
 
@@ -79,16 +86,21 @@ class TraceResult:
                       key=lambda i: i.id)
 
 
+    # The coverage counts mandatory items only
     def coverage(self) -> list[str]:
         lines = []
         for doc in self.documents:
-            items = self.items_of(doc)
+            items = [i for i in self.items_of(doc) if not i.status]
             if self.is_refined(doc):
                 refined = sum(1 for i in items if self.refined_by(i.id))
                 lines.append(f'{doc.name} refined: {refined}/{len(items)}')
             if doc.tested:
                 tested = sum(1 for i in items if i.id in self.tests)
                 lines.append(f'{doc.name} referenced by tests: {tested}/{len(items)}')
+            counts = [f'{n} {status}' for status in STATUSES
+                      if (n := sum(1 for i in self.items_of(doc) if i.status == status))]
+            if counts:
+                lines.append(f'{doc.name}: {", ".join(counts)}')
         return lines
 
 
@@ -107,6 +119,7 @@ def load_documents(trace_config: dict, root: Path) -> list[Document]:
             prefix  = cfg['prefix'],
             refines = [_normalize(r) for r in cfg.get('refines', [])],
             tested  = bool(cfg.get('tested', False)),
+            complete = bool(cfg.get('complete', False)),
             retired = set(cfg.get('retired', [])),
         ))
 
@@ -210,6 +223,13 @@ class _Checker:
                        f'{first.path.relative_to(self.root)}:{first.line}')
             return None
         item = Item(item_id, doc, path, lineno)
+        status = STATUS_RE.match(match.string, match.end() + 1)
+        if status:
+            if status.group(1) in STATUSES:
+                item.status = status.group(1)
+            else:
+                self.error(path, lineno, f'{item_id}: unknown status '
+                           f'{status.group(1)} ({", ".join(STATUSES)})')
         self.result.items[item_id] = item
         return item
 
@@ -249,6 +269,8 @@ class _Checker:
         elif not item.document.tested:
             self.error(path, lineno, f'test references {item_id}, but '
                        f'{item.document.name} is not tested')
+        elif item.status == 'planned':
+            self.error(path, lineno, f'test references planned item {item_id}')
         else:
             where = f'{path.relative_to(self.root)}:{lineno}'
             self.result.tests.setdefault(item_id, []).append(where)
@@ -268,7 +290,22 @@ class _Checker:
                 self.parse_document(doc, path)
         self.check_refs()
         self.parse_tests()
+        self.check_complete()
         return self.result
+
+
+    # Mandatory items of complete documents must be refined and tested
+    def check_complete(self):
+        for doc in self.result.documents:
+            if not doc.complete:
+                continue
+            for item in self.result.items_of(doc):
+                if item.status:
+                    continue
+                if self.result.is_refined(doc) and not self.result.refined_by(item.id):
+                    self.error(item.path, item.line, f'{item.id}: not refined')
+                if doc.tested and item.id not in self.result.tests:
+                    self.error(item.path, item.line, f'{item.id}: no test')
 
 
 def check(trace_config: dict, root: Path) -> TraceResult:
@@ -291,7 +328,7 @@ def report_markdown(result: TraceResult, version: str) -> str:
                       '| ' + ' | '.join(columns) + ' |',
                       '|' + '---|' * len(columns)])
         for item in result.items_of(doc):
-            row = [item.id]
+            row = [f'{item.id} ({item.status})' if item.status else item.id]
             if result.is_refined(doc):
                 row.append(', '.join(result.refined_by(item.id)) or '(not refined)')
             if doc.tested:
@@ -311,9 +348,11 @@ def report_json(result: TraceResult, version: str) -> str:
                 'prefix': doc.prefix,
                 'refines': doc.refines,
                 'tested': doc.tested,
+                'complete': doc.complete,
                 'items': {
                     item.id: {
                         'location': f'{item.path.relative_to(doc.path.parent)}:{item.line}',
+                        'status': item.status or 'mandatory',
                         'references': sorted(item.refs),
                         'refined_by': result.refined_by(item.id),
                         'tests': result.tests.get(item.id, []),

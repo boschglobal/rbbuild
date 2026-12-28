@@ -40,6 +40,9 @@ SPDX-License-Identifier: MIT
 - Fix the string form of a package with a dash in its name and no version: it keeps the
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
+- `rbbuild -D` uses lualatex for pandoc documents, which may contain any script, e.g., Arabic
+  or Chinese, and shows the package version in their footer. The paper size is A4.
+  `[pandoc.<document-name>]` accepts `lang` and `metadata`
 - Generated wheels and sdists comply with PEP 639 (Metadata 2.4)
 - `rbbuild -T` runs pytest with the packages of the project venv
 - `rbbuild -FI` sets up the project venv like `uv sync`: with all dependency groups and the

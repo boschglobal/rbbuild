@@ -49,6 +49,7 @@ SPDX-License-Identifier: MIT
   project in edit mode. The manifest lists only the runtime and build-only dependencies
 - Added the test tool `trace` (opt-in via `test-tools`): `rbbuild -T` checks the traceability
   of requirements, specification, and tests (#25)
+- `rbbuild -F` does not fetch the Python packages listed in the manifest of a dependency
 
 
 # Version 6.0 (released 2026-10-28)

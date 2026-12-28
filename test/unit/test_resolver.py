@@ -1221,3 +1221,22 @@ def test_collect_skips_child_without_toolchain_and_channel():
     result = _make_resolver().collect(this=root, pkg_in=root)
 
     assert repr(child) not in result.packages
+
+
+# The Python packages of a manifest (pkg:pypi) are not fetched from channels,
+# also if the package that requires them has no toolchain.
+def test_collect_skips_pypi_child():
+    pypi_child = _pkg('fastapi', '1.0')
+    pypi_child.purl = 'pkg:pypi/fastapi@1.0'
+    rbbuild_child = _pkg('pure_data', '1.0')
+    rbbuild_child.channel = MagicMock()
+
+    root = _pkg('myapp', '1.0')
+    root.dependencies = _deps(pypi_child, rbbuild_child)
+
+    result = _make_resolver().collect(this=root, pkg_in=root)
+
+    assert repr(pypi_child) not in result.packages
+    assert repr(rbbuild_child) in result.packages
+    # The manifest and the SBOM list them as dependencies of their package
+    assert result.packages[repr(root)].dependencies == root.dependencies

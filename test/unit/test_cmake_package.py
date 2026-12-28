@@ -52,6 +52,29 @@ def test_other_cpack_files_have_no_type(tmp_path):
     }
 
 
+def _make_unknown_target(tmp_path, target):
+    cmake = CMake.__new__(CMake)
+    cmake.paths = MagicMock(build=tmp_path)
+    (tmp_path / 'CMakeFiles').mkdir()
+    cmake.maketool = MagicMock(available_targets=['all', 'help'])
+    cmake.maketool.executable.name = 'ninja'
+    with pytest.raises(RuntimeError) as excinfo:
+        cmake.make(target)
+    return str(excinfo.value)
+
+
+def test_unknown_doc_target_names_doxygen(tmp_path):
+    message = _make_unknown_target(tmp_path, 'doc')
+    assert 'Unknown build target "doc"' in message
+    assert 'Doxygen and Graphviz' in message
+
+
+def test_unknown_target_has_no_doxygen_hint(tmp_path):
+    message = _make_unknown_target(tmp_path, 'foo')
+    assert 'Unknown build target "foo"' in message
+    assert 'Doxygen' not in message
+
+
 @pytest.mark.parametrize('suffix', ARCHIVE_SUFFIXES)
 def test_archive_type_of_archive_suffixes(suffix):
     assert archive_type(f'mypkg-1.0{suffix}') == 'archive'

@@ -246,6 +246,8 @@ class CMake:
                 error_message = f'Unknown build target "{make_target}".'
                 if make_target == 'package':
                     error_message +=  f' Did you define {term.bright_white("RBPackage()")} and {term.bright_white("install()")} statements in CMakeLists.txt?'
+                elif make_target == 'doc':
+                    error_message += ' RBPackage() defines it only if Doxygen and Graphviz are installed.'
                 raise RuntimeError(error_message)
 
         argv = [ self.cmake_executable, '--build', str(self.paths.build) ]

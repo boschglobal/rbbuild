@@ -654,7 +654,21 @@ with `luaotfload-tool`, which is part of TeX Live and MiKTeX.
   that need to be scanned (see above).
 * Call `rbbuild doc` The output is in obj/<tcid>/generated/doc.
 
-A requirement for this feature to work is that the packages `doxygen` and `graphviz` are installed.
+Doxygen and Graphviz are not installed with rbbuild. `RBPackage()` defines
+the target `doc` only if CMake finds Doxygen at setup; otherwise,
+`rbbuild doc` stops with `Unknown build target "doc"`. After installing
+Doxygen, run `rbbuild -s` again. On Debian and Ubuntu:
+
+```bash
+sudo apt install doxygen graphviz
+```
+
+On Windows (not tested):
+
+```powershell
+winget install DimitriVanHeesch.Doxygen
+winget install Graphviz.Graphviz
+```
 
 
 # Enable bash-completion for rbbuild

@@ -77,6 +77,9 @@ dev = [
     'pytest-cov>=7.1',
     'cyclonedx-python-lib[json-validation]>=0.7.1',
     'reuse>=6.0',
+    # The tests need the ui extra, which rbbuild -FI does not install
+    'PySide6>=6.11',
+    'pygments>=2.18',
 ]
 
 

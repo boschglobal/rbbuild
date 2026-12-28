@@ -8,6 +8,8 @@ staging
 **/__pycache__
 .pytest_cache
 .coverage
+.claude
+.ruff_cache
 .scannerwork
 .vscode
 .*.swp

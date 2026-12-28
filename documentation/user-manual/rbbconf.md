@@ -169,7 +169,7 @@ configuration, see [Managing Project Profiles](#managing-project-profiles).
 |------------------------------|------------------------------|----------------------------------|---------------------------------------------------------|
 | `[settings]`                 |                              |                                  | Top-level settings section                              |
 |                              | channel                      | sample-development               | Default channel for all deps entries for this profile   |
-|                              | profile-version              | 1.0.0                            | Profile version. Should be bumped on every change       |
+|                              | profile-version              | 1.0.0                            | Version of a profile in the user configuration. The manifest names a profile package with its version, and a profile of rbbuild with the version of rbbuild |
 |                              | toolchain-linux              | linux-native                     | Default toolchain that is used on Linux                 |
 |                              | toolchain-win32              | win32-visualstudio-2017          | Default toolchain that is used on Windows               |
 | `[profile]`                  |                              |                                  | Optional                                                |

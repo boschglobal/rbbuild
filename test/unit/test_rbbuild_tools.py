@@ -12,9 +12,10 @@ from rbbuild.package.package import Package
 from rbbuild.resolver.resolver import ResolveResult
 
 
-def _make_rbbuild(profile_supplier=None):
+def _make_rbbuild(profile_supplier=None, profile_package=None):
     rbbuild = RBBuild.__new__(RBBuild)
-    rbbuild.settings = MagicMock(profile_name='myprofile', profile_version='1.2.3')
+    rbbuild.settings = MagicMock(profile_name='myprofile', profile_version='1.2.3',
+                                 profile_package=profile_package)
     rbbuild.profile_supplier = profile_supplier
     return rbbuild
 
@@ -53,6 +54,12 @@ def test_tools_profile_vendor_is_profile_supplier_name():
     assert tool.version == '1.2.3'
     assert tool.vendor == 'Example Corp'
     assert tool.external_references is None
+
+
+def test_tools_profile_entry_names_package_of_profile():
+    tool = _make_rbbuild({'name': 'Example Corp'}, 'example-profiles')._tools()[1]
+    assert tool.name == 'example-profiles'
+    assert tool.version == '1.2.3'
 
 
 def test_tools_without_profile_supplier_name_raises():

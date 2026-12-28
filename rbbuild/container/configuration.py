@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import List
 
 from rbbuild.container.config_keys import internal_keys
-from rbbuild.container.config_roots import load_config_roots
+from rbbuild.container.config_roots import config_root_packages, load_config_roots
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
 from rbbuild.core.cache import CacheMode
 from rbbuild.deps.converter import deps_json_to_config, load_deps_json
@@ -399,9 +399,12 @@ class RBBuildConfiguration(providers.Configuration):
         rbbuild_config_path: Path,
         user_config_path: Path,
         config_roots: List[Path] = None,
+        root_packages: dict = None,
     ):
         if config_roots is None:
             config_roots = load_config_roots()
+        if root_packages is None:
+            root_packages = config_root_packages()
 
         self._rbbuild_config_path = rbbuild_config_path
 
@@ -434,6 +437,8 @@ class RBBuildConfiguration(providers.Configuration):
         for name in chain:
             self._load_toml_file(profiles[name], profile=True)
         profile_paths = [profiles[name].parent for name in chain]
+        self._set_profile_package(profile_name, profiles[profile_name].parent,
+                                  rbbuild_config_path, config_roots, root_packages)
         if self._user_toolchain_defaults:
             self.from_dict({'settings': self._user_toolchain_defaults})
 
@@ -473,6 +478,24 @@ class RBBuildConfiguration(providers.Configuration):
             'remote_service': 'url',
             'repository': 'downloads',
         })
+
+
+    # The manifest names the package of the profile and its version, which
+    # identify it uniquely. A profile of rbbuild has the version of rbbuild; a
+    # profile in the user configuration, e.g., developed from its sources, has
+    # its profile-version.
+    def _set_profile_package(self, profile_name: str, profile_path: Path,
+                             rbbuild_config_path: Path, config_roots: List[Path],
+                             root_packages: dict):
+        from rbbuild.version import __version__
+
+        settings = {'profile_package': profile_name}
+        if profile_path.parent == rbbuild_config_path / 'profiles':
+            settings['profile_version'] = __version__
+        for root in config_roots:
+            if profile_path.parent == root / 'profiles' and root in root_packages:
+                settings['profile_package'], settings['profile_version'] = root_packages[root]
+        self.from_dict({'settings': settings})
 
 
     # Returns the profile preceded by the profiles it imports with

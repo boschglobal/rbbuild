@@ -65,5 +65,6 @@ class Core(containers.DeclarativeContainer):
         op_mode             = config.op_mode,
         skipped_components  = config.skipped_components,
         filtered_components = config.filtered_components,
+        profile_package     = config.settings.profile_package,
     )
 

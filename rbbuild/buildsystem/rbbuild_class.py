@@ -325,7 +325,7 @@ class RBBuild:
             # Active rbbuild profile
             Tool(
                 vendor              = profile_vendor,
-                name                = self.settings.profile_name,
+                name                = self.settings.profile_package or self.settings.profile_name,
                 version             = self.settings.profile_version,
             ),
         ]

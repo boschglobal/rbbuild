@@ -43,9 +43,10 @@ def test_options_accept_both_spellings():
 
 def test_profile_accepts_dashes_and_underscores(tmp_path):
     system = tmp_path / 'system'
-    (system / 'profiles' / 'p').mkdir(parents=True)
+    system.mkdir()
+    (tmp_path / 'user' / 'profiles' / 'p').mkdir(parents=True)
     (system / 'rbbuild.toml').write_text(f'[paths]\nuser-config = "{(tmp_path / "user").as_posix()}"\n')
-    (system / 'profiles' / 'p' / 'p.toml').write_text(
+    (tmp_path / 'user' / 'profiles' / 'p' / 'p.toml').write_text(
         "[settings]\nprofile-version = '1.0'\n"
         "[profile.channels.new-style]\ntype = 'rbbuild'\nremote-service = 's'\nroot-path = 'c'\n"
         "[profile.channels.old_style]\ntype = 'rbbuild'\nremote_service = 's'\nroot_path = 'c'\n"

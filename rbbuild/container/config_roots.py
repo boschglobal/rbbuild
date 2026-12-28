@@ -6,7 +6,7 @@
 from importlib.metadata import entry_points
 from importlib.util import find_spec
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Tuple
 
 from rbbuild.librbb.term import term
 
@@ -34,3 +34,20 @@ def load_config_roots() -> List[Path]:
         if root not in roots:
             roots.append(root)
     return roots
+
+
+# Returns the name and version of the installed package that provides each
+# config root, e.g., to name the profile package in the manifest.
+def config_root_packages() -> Dict[Path, Tuple[str, str]]:
+    packages = {}
+    for ep in entry_points(group=ENTRY_POINT_GROUP):
+        if ep.dist is None:
+            continue
+        try:
+            spec = find_spec(ep.module)
+        except (ImportError, ValueError):
+            continue
+        if spec and spec.submodule_search_locations:
+            root = Path(list(spec.submodule_search_locations)[0])
+            packages[root] = (ep.dist.name, ep.dist.version)
+    return packages

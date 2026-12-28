@@ -40,6 +40,8 @@ SPDX-License-Identifier: MIT
 - Fix the string form of a package with a dash in its name and no version: it keeps the
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
+- Added the test tool `trace` (opt-in via `test-tools`): `rbbuild -T` checks the traceability
+  of requirements, specification, and tests (#25)
 
 
 # Version 6.0 (released 2026-10-28)

@@ -41,6 +41,11 @@ SPDX-License-Identifier: MIT
   trailing `@` (`my-package@`), so a deps entry of such a package parses back to the same
   package after it is written out by `rbbuild` again
 - Generated wheels and sdists comply with PEP 639 (Metadata 2.4)
+- `rbbuild -T` runs pytest with the packages of the project venv
+- `rbbuild -FI` sets up the project venv like `uv sync`: with all dependency groups and the
+  project in edit mode. The manifest lists only the runtime and build-only dependencies
+- Added the test tool `trace` (opt-in via `test-tools`): `rbbuild -T` checks the traceability
+  of requirements, specification, and tests (#25)
 
 
 # Version 6.0 (released 2026-10-28)

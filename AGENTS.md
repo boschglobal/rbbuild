@@ -36,6 +36,11 @@ for the complete contribution guide.
   and license information (SPDX header or `REUSE.toml`).
 - Add or update tests for every functional change.
 
+## Changelog
+
+- Append new `CHANGELOG.md` entries to the end of the list of the latest
+  version. Do not insert them between existing entries.
+
 ## Dependencies and files
 
 - Do not add third-party source code to the repository. Declare a dependency in

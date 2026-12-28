@@ -6,6 +6,8 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from rbbuild.buildsystem.pypa import PyPA
 
 
@@ -387,3 +389,124 @@ def test_ensure_venv_without_python_of_toolchain(tmp_path):
     p._ensure_venv()
 
     assert p._execute.call_args.args[0] == ['uv', 'venv', str(p.venv_path)]
+
+
+# ---------------------------------------------------------------------------
+# Dependency groups, manifest packages, and the editable install
+# ---------------------------------------------------------------------------
+
+_PYPROJECT_GROUPS = '''\
+[project]
+name = "myapp"
+version = "1.0"
+dependencies = ["requests[socks]>=2.0"]
+
+[dependency-groups]
+Build_Only = ["setuptools>=61.0", {include-group = "common"}]
+common = ["packaging>=25.0"]
+dev = ["pytest>=8", {include-group = "common"}]
+
+[build-system]
+requires      = ["rbbuild"]
+build-backend = "rbbuild.buildsystem.build"
+'''
+
+
+def _installed(name, version='1.0', requires_dist=()):
+    return {**_installed_entry(name=name, version=version), 'requires_dist': list(requires_dist)}
+
+
+_INSTALLED = {
+    'requests':   _installed('requests', requires_dist=[
+        'urllib3>=1.21', 'pysocks>=1.5; extra == "socks"', 'chardet; extra == "use-chardet"']),
+    'urllib3':    _installed('urllib3'),
+    'pysocks':    _installed('pysocks'),
+    'chardet':    _installed('chardet'),
+    'setuptools': _installed('setuptools'),
+    'packaging':  _installed('packaging'),
+    'pytest':     _installed('pytest', requires_dist=['iniconfig', 'colorama; sys_platform == "never"']),
+    'iniconfig':  _installed('iniconfig'),
+    'myapp':      _installed('myapp'),
+}
+
+
+def test_dependency_group_includes_groups(tmp_path):
+    p = _make_pypa(tmp_path, _PYPROJECT_GROUPS)
+    assert sorted(p.dependency_groups) == ['build-only', 'common', 'dev']
+    assert p.dependency_group('dev') == ['pytest>=8', 'packaging>=25.0']
+    assert p.build_requirements == ['setuptools>=61.0', 'packaging>=25.0']
+
+
+def test_dependency_group_cycle_and_missing_group(tmp_path):
+    toml = '[dependency-groups]\na = [{include-group = "b"}]\nb = [{include-group = "a"}]\nc = [{include-group = "x"}]\n'
+    p = _make_pypa(tmp_path, toml)
+    with pytest.raises(ValueError, match='includes itself'):
+        p.dependency_group('a')
+    with pytest.raises(ValueError, match='x not found'):
+        p.dependency_group('c')
+
+
+def test_build_requirements_without_group(tmp_path):
+    p = _make_pypa(tmp_path, '[project]\nname = "x"\n')
+    assert p.build_requirements == []
+
+
+# Only runtime dependencies and the build-only group, with their
+# dependencies, go to the manifest: neither dev nor the project itself.
+def test_manifest_packages(tmp_path, monkeypatch):
+    p = _make_pypa(tmp_path, _PYPROJECT_GROUPS)
+    monkeypatch.setattr(p, '_installed_from_venv', lambda: dict(_INSTALLED))
+    packages = {pkg.name: pkg.build_only for pkg in p._manifest_packages()}
+    assert packages == {
+        'requests': False, 'urllib3': False, 'pysocks': False,
+        'setuptools': True, 'packaging': True,
+    }
+
+
+def test_manifest_packages_runtime_dep_is_not_build_only(tmp_path, monkeypatch):
+    p = _make_pypa(tmp_path, _PYPROJECT_RUNTIME_AND_BUILD)
+    installed = {name: _installed(name) for name in ['packaging', 'requests', 'setuptools']}
+    monkeypatch.setattr(p, '_installed_from_venv', lambda: installed)
+    packages = {pkg.name: pkg.build_only for pkg in p._manifest_packages()}
+    assert packages == {'packaging': False, 'requests': False, 'setuptools': True}
+
+
+def _install_deps(p, fi_hint=True):
+    staging_folder = MagicMock()
+    staging_folder.index_db.data = {}
+    mypkg = MagicMock()
+    mypkg.dependencies = {}
+    p.install_deps(mypkg, staging_folder, install_prefix=None, fi_hint=fi_hint)
+    return mypkg, staging_folder
+
+
+# rbbuild -FI installs all groups and the project in edit mode, like uv sync.
+def test_install_deps_installs_groups_and_editable_project(tmp_path, monkeypatch):
+    p = _make_pypa(tmp_path, _PYPROJECT_GROUPS)
+    (tmp_path / 'LICENSE').write_text('MIT')
+    calls = []
+    monkeypatch.setattr(p, 'uv', lambda *args: calls.append(args))
+    monkeypatch.setattr(p, '_installed_from_venv', lambda: dict(_INSTALLED) if calls else {})
+    p.metadata.version = '1.0.42.0'
+    mypkg, staging_folder = _install_deps(p)
+
+    assert calls[0] == ('pip', 'install', 'requests[socks]>=2.0', 'setuptools>=61.0',
+                        'packaging>=25.0', 'pytest>=8')
+    assert calls[1][:5] == ('pip', 'install', '--no-deps', '--reinstall-package', 'myapp')
+    assert calls[1][5].endswith('myapp-1.0.42.0-py3-none-any.whl')
+    assert 'myapp' not in {pkg.name for pkg in mypkg.dependencies.values()}
+    assert 'pytest' not in {pkg.name for pkg in staging_folder.index_db.data.values()}
+    staging_folder.index_db.store.assert_called_once()
+
+
+def test_install_deps_offline_with_other_build_backend(tmp_path, monkeypatch):
+    p = _make_pypa(tmp_path, _PYPROJECT_BUILD_ONLY)
+    calls = []
+    monkeypatch.setattr(p, 'uv', lambda *args: calls.append(args))
+    monkeypatch.setattr(p, '_installed_from_venv', lambda: {})
+    _install_deps(p, fi_hint=False)
+
+    assert calls == [
+        ('pip', 'install', '--offline', 'setuptools>=61.0', 'wheel>=0.43'),
+        ('pip', 'install', '--offline', '--no-deps', '--editable', str(tmp_path)),
+    ]

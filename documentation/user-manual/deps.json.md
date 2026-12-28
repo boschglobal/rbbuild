@@ -259,5 +259,10 @@ are set so that the `find_package` mechanism works as expected.
 ## Staging folder and Python
 
 rbbuild sets up the folder `staging/<tcid>/.venv` in projects using `pyproject.toml`
-with Python dependencies defined.
+with Python dependencies defined. Like `uv sync --all-groups`, `rbbuild -FI` installs the
+dependencies, all dependency groups, and the project itself in edit mode, but no extras.
+Activate the venv to work with the project, or select it in the IDE.
+
+The manifest lists only the dependencies and the `build-only` group, each with the packages
+they need. Other groups, e.g., `dev`, and the project itself are left out.
 

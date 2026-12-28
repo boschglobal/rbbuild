@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+import contextlib
 import email.parser
 import functools
 import getpass
@@ -11,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 
 from pathlib import Path
@@ -29,7 +31,7 @@ from rbbuild.librbb.term import term
 
 from rbbuild.sourcedir.staging_folder import StagingFolder
 
-from rbbuild.buildsystem.build import build_sdist, build_wheel
+from rbbuild.buildsystem.build import build_editable, build_sdist, build_wheel
 
 from ._license_map import PYTHON_CLASSIFIER_LICENSE_MAP as _python_classifier_license_map
 from .packaging import Packaging
@@ -272,12 +274,6 @@ class PyPA:
             Component(name='wheel', suffix='whl', filename=f'{pkg.name}-{pkg.version}-py3-none-any.whl', type='python'),
         ]
 
-        for rs in self.build_requirements:
-            req = Requirement(rs)
-            if req.name == name:
-                pkg.build_only = True
-                break
-
         return pkg
 
 
@@ -318,10 +314,64 @@ class PyPA:
                     'author_email':       _h('Author-email'),
                     'maintainer':         _h('Maintainer'),
                     'maintainer_email':   _h('Maintainer-email'),
+                    'requires_dist':      [str(r) for r in (msg.get_all('Requires-Dist') or [])],
                 }
                 installed_packages[self._normalize_pkg_name(name)] = item
 
         return installed_packages
+
+
+    # Names of the installed packages that requirements need, transitively.
+    # The markers of a package's requirements are evaluated for the extras
+    # requested from it.
+    def _closure(self, requirements: List[str], installed: dict) -> set:
+        seen = set()
+        queue = [(Requirement(rs), ('',)) for rs in requirements]
+        while queue:
+            req, extras = queue.pop()
+            if req.marker and not any(req.marker.evaluate({'extra': e}) for e in extras):
+                continue
+            name = self._normalize_pkg_name(req.name)
+            key = (name, frozenset(req.extras))
+            if name not in installed or key in seen:
+                continue
+            seen.add(key)
+            requested = ('', *req.extras)
+            queue.extend((Requirement(rs), requested)
+                         for rs in installed[name].get('requires_dist', []))
+        return {name for name, _ in seen}
+
+
+    # The manifest lists the runtime dependencies and the build-only group,
+    # each with their dependencies. Other groups, e.g., dev, and the project
+    # itself are installed for development only.
+    def _manifest_packages(self) -> List[Package]:
+        installed = self._installed_from_venv()
+        runtime = self._closure(self.requirements, installed)
+        build_only = self._closure(self.build_requirements, installed) - runtime
+        packages = []
+        for name in sorted(runtime | build_only):
+            pkg = self._make_package(installed[name])
+            pkg.build_only = name in build_only
+            packages.append(pkg)
+        return packages
+
+
+    # The project in edit mode, like uv sync. Its requirements are installed
+    # before, hence, --no-deps. rbbuild builds the editable
+    # wheel of its own build backend itself, as a PEP 517 frontend would need
+    # rbbuild in the build environment.
+    def _install_editable(self, offline: bool):
+        args = ['--offline'] if offline else []
+        if self.pyproject_toml.get('build-system', {}).get('build-backend') != 'rbbuild.buildsystem.build':
+            self.uv('pip', 'install', *args, '--no-deps', '--editable', str(self.paths.source))
+            return
+
+        name = self.pyproject_toml['project']['name']
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(self.paths.source):
+            whl_filename = build_editable(tmpdir, {'rbbuild_python_backend': self})
+            self.uv('pip', 'install', *args, '--no-deps', '--reinstall-package', name,
+                    str(Path(tmpdir, whl_filename)))
 
 
     # https://docs.astral.sh/uv/reference/storage/#persistent-data-directory
@@ -350,20 +400,21 @@ class PyPA:
         install_prefix: Path,
         fi_hint: bool,
     ):
-        if not self.requirements and not self.build_requirements:
+        group_requirements = [rs for group in self.dependency_groups for rs in self.dependency_group(group)]
+        has_project = 'name' in self.pyproject_toml.get('project', {})
+        if not self.requirements and not group_requirements and not has_project:
             term.warning('No packages found. Dependency file (pyproject.toml) does not exist?')
             return
 
         installed = self._installed_from_venv()
         added_packages = []
-        for rs in [*self.requirements, *self.build_requirements]:
+        for rs in dict.fromkeys([*self.requirements, *group_requirements]):
             req = Requirement(rs)
             norm_name = self._normalize_pkg_name(req.name)
             if norm_name not in installed or installed[norm_name]['version'] not in req.specifier:
                 added_packages.append(rs)
 
         if added_packages:
-            # self.paths.build.mkdir(parents=True, exist_ok=True)
             # In case rbbuild -I is called (without -F), ensure to use uv --offline
             args = []
             if fi_hint is False:
@@ -371,9 +422,10 @@ class PyPA:
             args.extend(added_packages)
             self.uv('pip', 'install', *args)
 
-        installed = self._installed_from_venv()
-        for item in installed.values():
-            pkg = self._make_package(item)
+        if has_project:
+            self._install_editable(offline=fi_hint is False)
+
+        for pkg in self._manifest_packages():
             mypkg.dependencies[repr(pkg)] = pkg
             staging_folder.index_db.data[repr(pkg)] = pkg
         staging_folder.index_db.store()
@@ -489,12 +541,9 @@ class PyPA:
         self._register_venv_deps(mypkg)
 
 
+    # Uses pkg:pypi PURL strings as keys.
     def _register_venv_deps(self, mypkg: Package):
-        # Adds all packages installed in the venv to mypkg.dependencies
-        # using pkg:pypi PURL strings as keys.
-        installed = self._installed_from_venv()
-        for item in installed.values():
-            dep_pkg = self._make_package(item)
+        for dep_pkg in self._manifest_packages():
             mypkg.dependencies[str(dep_pkg.purl)] = dep_pkg
 
 
@@ -520,18 +569,39 @@ class PyPA:
         return self.pyproject_toml.get('project', {}).get('optional-dependencies', {})
 
 
+    # [dependency-groups] of pyproject.toml. Per PEP 735, group names are
+    # normalized: 'build_only' and 'Build-Only' are the same group as
+    # 'build-only'.
+    @property
+    def dependency_groups(self) -> dict:
+        groups = self.pyproject_toml.get('dependency-groups', {})
+        return {self._normalize_pkg_name(k): v for k, v in groups.items()}
+
+
+    # Requirements of a group, with the groups it includes (PEP 735).
+    def dependency_group(self, name: str, including: tuple = ()) -> List[str]:
+        name = self._normalize_pkg_name(name)
+        if name in including:
+            raise ValueError(f'dependency group {name} includes itself')
+        groups = self.dependency_groups
+        if name not in groups:
+            raise ValueError(f'dependency group {name} not found')
+        requirements = []
+        for item in groups[name]:
+            if isinstance(item, str):
+                requirements.append(item)
+            elif isinstance(item, dict) and 'include-group' in item:
+                requirements.extend(self.dependency_group(item['include-group'], (*including, name)))
+        return requirements
+
+
     # Packages declared under [dependency-groups.build-only] in pyproject.toml
     # are installed into the venv and tracked in the SBOM as build_only.
-    # PEP 735 group entries may also be {include-group: ...} dicts; those are
-    # silently ignored here because they do not carry a version specifier.
     @property
     def build_requirements(self) -> List[str]:
-        groups = self.pyproject_toml.get('dependency-groups', {})
-        # Per PEP 735, group names must be normalized before comparison:
-        # e.g. 'build_only' and 'Build-Only' are the same group as 'build-only'.
-        normalized = {self._normalize_pkg_name(k): v for k, v in groups.items()}
-        group = normalized.get('build-only', [])
-        return [item for item in group if isinstance(item, str)]
+        if 'build-only' not in self.dependency_groups:
+            return []
+        return self.dependency_group('build-only')
 
 
     @functools.cached_property

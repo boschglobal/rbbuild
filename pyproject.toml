@@ -54,7 +54,6 @@ rbbuild      = 'rbbuild.__main__:run'
 rbbuild-gui  = 'rbbuild.rbbuild_gui:run'
 pkq          = 'rbbuild.pkq:run'
 promote      = 'rbbuild.promote:run'
-concat_files = 'rbbuild.concat_files:run'
 rbbconf      = 'rbbuild.rbbconf:run'
 rbfoss       = 'rbbuild.rbfoss:run'
 

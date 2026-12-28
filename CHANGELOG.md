@@ -52,6 +52,7 @@ SPDX-License-Identifier: MIT
 - `rbbuild -F` does not fetch the Python packages listed in the manifest of a dependency
 - The manifest and the SBOM name the package of the profile and its version, e.g.,
   `example-profiles 1.2.3`, instead of the `profile-version` of the profile
+- Removed the tool `concat_files`
 
 
 # Version 6.0 (released 2026-10-28)

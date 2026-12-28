@@ -21,7 +21,6 @@ import rbbuild.promote  as promote_mod
 import rbbuild.rbbconf  as rbbconf_mod
 import rbbuild.rbfoss   as rbfoss_mod
 
-from rbbuild.concat_files import ConcatFilesMain
 from rbbuild.__main__ import RBBuildMain
 from rbbuild.pkq import PackageQueryMain
 from rbbuild.promote import PromoteMain
@@ -100,25 +99,6 @@ class TestToolsBase:
         with open(self.user_home / f'console.{self.exe}', 'r', encoding='utf-8') as fd:
             return fd.read().strip()
 
-
-
-class TestConcatFiles(TestToolsBase):
-    def __init__(self, user_home: Path, workdir: Path, config_path: Path, monkeypatch):
-        super().__init__(user_home, workdir, config_path, monkeypatch, 'concat_files', ConcatFilesMain)
-
-    def run(self, args):
-        # concat_files does not use dependency injection — keep the simple flow.
-        with self.monkeypatch.context() as m:
-            m.chdir(self.workdir)
-            m.setattr(sys, 'argv', [self.exe, *args])
-            saved_log_file = term.log_file
-            try:
-                with open(self.user_home / f'console.{self.exe}', 'w') as cons:
-                    term.log_file = cons
-                    main_instance = self.main_class()
-                    main_instance.main()
-            finally:
-                term.log_file = saved_log_file
 
 
 class TestRBBuild(TestToolsBase):
@@ -205,18 +185,6 @@ class TestRBFoss(TestToolsBase):
             user_config_path=Path(config.paths.user_config()),
         )
         config.load_cli(**vars(args))
-
-
-@pytest.fixture
-def concat_files(tmp_path, user_home, monkeypatch):
-    datadir = tmp_path / 'data'
-    datadir.mkdir()
-    testdata = datadir / 'testdata'
-    testdata.mkdir()
-    (testdata / 'a').write_text('1\n')
-    (testdata / 'b').write_text('2\n')
-
-    yield TestConcatFiles(user_home=user_home, workdir=datadir, config_path=_CONFIG_PATH, monkeypatch=monkeypatch)
 
 
 @pytest.fixture

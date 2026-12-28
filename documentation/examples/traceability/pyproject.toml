@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name    = 'booking'
+version = '1.0'
+
+[tool.rbbuild]
+build-tools         = []
+test-tools          = ['pytest', 'trace']
+documentation-tools = ['pandoc']
+
+[tool.rbbuild.trace.documents.requirements]
+path   = 'doc/requirements'
+prefix = 'REQ'
+
+[tool.rbbuild.trace.documents.specification]
+path    = 'doc/specification'
+prefix  = 'SPEC'
+refines = ['requirements']
+tested  = true
+
+[tool.rbbuild.pandoc.requirements]
+files = [
+    'doc/requirements/**/*.md',
+]
+
+[tool.rbbuild.pandoc.specification]
+files = [
+    'doc/specification/**/*.md',
+    '$GENERATED_TRACE_REPORT',
+]
+
+[tool.pytest.ini_options]
+markers = ['trace(*ids): items of the documents that the test verifies']

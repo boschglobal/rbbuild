@@ -43,7 +43,9 @@ The following fields in the project section are read by rbbuild:
 * `version-revision`: revision version digit (has higher precedence than version)
 * `version-build`: build version digit (has higher precedence than version)
 * `authors` and `maintainers`: List of dicts with name and email fields (same as pyproject.toml)
-* `license`: License dict (same as pyproject.toml)
+* `license` and `license-files`: same as pyproject.toml (PEP 639). Without
+  `license-files`, rbbuild includes the files that match `LICEN[CS]E*`,
+  `COPYING*`, `NOTICE*`, and `AUTHORS*`.
 * `scripts`: Dict mapping command names to Python entry-point references of the form
   `module:function`. Each entry causes the installer (pip / uv) to create a
   platform-specific script wrapper in the environment's `bin` (or `Scripts` on Windows)
@@ -82,7 +84,7 @@ by rbbuild:
   `cmake`, `pypa`, `npm`, `docker`. Default: `['rbbuild', 'cmake', 'pypa', 'npm', 'docker']`;
   tools that are not used by the project (e.g., no `CMakeLists.txt`) are skipped.
 * `documentation-tools`: list of documentation tools. Possible values: `pandoc`, `sphinx`.
-* `test-tools`: list of tools for `rbbuild -T`. Possible values: `ctest`, `pytest`.
+* `test-tools`: list of tools for `rbbuild -T`. Possible values: `ctest`, `pytest`, `trace`.
   If not present, `ctest` runs for CMake projects and `pytest` for projects built with `pypa`.
   Set `test-tools = ['ctest', 'pytest']` to run `pytest` also in a CMake project.
 * `sca-tools`: list of static code analysis tools for `rbbuild --sca`. Possible values: `ruff`, `reuse`.
@@ -461,6 +463,11 @@ This section contains pandoc-specific settings for a document. Accepted fields:
 
 The PDF engine and fonts are the same for all documents, see "Pandoc documents"
 in [rbbuild.md](rbbuild.md#pandoc-documents).
+
+
+## [trace]
+
+Traceability of documents and tests, see [traceability.md](traceability.md).
 
 
 ## [sphinx.<document-name>]

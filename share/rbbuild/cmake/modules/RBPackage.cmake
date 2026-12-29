@@ -19,8 +19,7 @@
 #   RBPACKAGE_CUSTOM_ARTIFACTS_<cmp> -- Add custom packages to deployment that
 #                                       are not "installed" via CMake. <cmp> is
 #                                       the subcomponent name (case is ignored).
-#   RBPACKAGE_SOURCE_DIRS            -- Package source directories for SonarQube
-#                                       and Doxygen
+#   RBPACKAGE_SOURCE_DIRS            -- Package source directories for Doxygen
 #                                       (CMake list or semi-colon separated string).
 #   RBPACKAGE_DOXYGEN_DOXYFILE       -- Specifies the Doxyfile to employ. If not
 #                                       defined, generate from rbbuild template.

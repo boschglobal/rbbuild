@@ -4,7 +4,6 @@
 # SPDX-License-Identifier: MIT
 
 import functools
-import os
 import re
 import shutil
 import subprocess
@@ -400,29 +399,3 @@ class CMake:
                 )
                 if proc.returncode != 0:
                     raise RuntimeError(f'Command failed with error code {proc.returncode}:\n  {" ".join(argv)}')
-
-
-    # Search path for Sonar. Set by CMakeLists to cwd by default
-    # or RBB_PACKAGE_SOURCES
-    def _package_source_paths(self):
-        if not self.cmake_properties.exists():
-            raise FileNotFoundError('cmake properties not found: {self.cmake_properties}')
-
-        package_sources = None
-        with open(self.cmake_properties, 'r') as props:
-            for line in props:
-                line = line.strip()
-                if line.startswith('package_sources') and '=' in line:
-                    package_sources = line.split('=', maxsplit=1)[1].split(';')
-                    break
-
-        package_sources_filtered = []
-        if package_sources:
-            for srcdir in package_sources:
-                if not srcdir:
-                    continue
-                if not os.path.isabs(srcdir):
-                    srcdir = str(self.paths.source / srcdir)
-                package_sources_filtered.append(srcdir)
-        return package_sources_filtered
-

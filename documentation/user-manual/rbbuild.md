@@ -461,7 +461,7 @@ The following variables may be set in CMakeLists.txt:
 * `RBPACKAGE_REQUIRES`: set package dependencies (e.g., "zlib >= 1.2.8")
 * `RBPACKAGE_DESCRIPTION`: text field to describe the package itself.
                            Append `_<cmp>` to define per subcomponent descriptions.
-* `RBPACKAGE_SOURCE_DIRS`: Package source directories for Doxygen and SonarQube
+* `RBPACKAGE_SOURCE_DIRS`: Package source directories for Doxygen
                            (CMake list or semi-colon separated string).
                            Note that the paths must be absolute, e.g.,
                            `${CMAKE_SOURCE_DIR}/source`

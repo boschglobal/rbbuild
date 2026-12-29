@@ -29,12 +29,6 @@ ignore-folders     = ['.git']
 remote-service = 'jira_service'
 
 
-[profile.sonar.example]
-host-url       = 'https://sonar.example.com/'
-project-key    = 'com.example.demo'
-project-prefix = 'EXAMPLE'
-
-
 [profile.channels.example-development]
 type           = 'rbbuild'
 remote-service = 'fake_artifactory'

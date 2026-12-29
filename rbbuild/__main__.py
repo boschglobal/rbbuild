@@ -416,23 +416,6 @@ class RBBuildMain:
             term.debug(f'Running static code analysis (SCA) ... ({type(tool).__name__})')
             tool.static_code_analysis()
 
-        # Sonar is currently not functional. The code is kept for reference.
-        # TODO: code from backend/cmake.py:
-        #package_source_paths = self._package_source_paths()
-        #sonar_build_wrapper = SonarBuildWrapper(self.settings)
-        #if not package_source_paths:
-        #    raise RuntimeWarning( 'Sonar scan enabled but RBPACKAGE_SOURCE_DIRS '
-        #                          'is undefined in CMakeLists.txt' )
-        #elif not sonar_build_wrapper.meta_files_exist():
-        #    raise RuntimeError( 'Sonar build wrapper must be enabled and '
-        #                        'rbbuild --build must be executed first' )
-        #
-        #else:
-        #    term.info( 'Running sonar-scanner: %s'
-        #             % ('\n[%s] ' % term.green('*')).join(['', *package_source_paths]) )
-        #    sonar = SonarScanner(self.settings, metadata)
-        #    sonar.run(package_source_paths)
-
 
     def stage(self):
         term.debug('action', 'stage')

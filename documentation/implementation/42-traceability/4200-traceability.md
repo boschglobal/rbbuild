@@ -117,4 +117,5 @@ SPDX-License-Identifier: MIT
   as in `AGENTS.md` of rbbuild; no tool support is needed, because
   `rbbuild -T` checks the result. Spec Kit numbers requirements per
   feature, e.g., `FR-001`, which does not fit `PREFIX-GGII`; its documents
-  are not supported.
+  are not supported. The user manual compares
+  [traceability tools](../../user-manual/comparison.md#traceability-tools).

@@ -79,6 +79,26 @@ SPDX-License-Identifier: MIT
   is the version.
 
 
+## Development versions of a project
+
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
+* Specification: [SPEC-3207](../../specification/32-versions/3200-versions.md), [SPEC-3208](../../specification/32-versions/3200-versions.md), [SPEC-6004](../../specification/60-channels/6000-channels.md)
+* Why: channels belong to the profile of the user. Without a development
+  channel, builds of unreleased code looked like releases, and
+  `rbbuild --version`, which knows no channel, could not show the
+  difference.
+* How: `version` accepts `.devN` of PEP 440 instead of a key of rbbuild, so
+  that other Python tools understand it, too.
+  * A build is a development build if the project or the channel says so. A
+    channel cannot remove the suffix, not even with `development = false`:
+    a profile must not turn unreleased code into a release, and a suffix
+    that was forgotten for a release is visible.
+  * An installed rbbuild shows the version of its package as it is. Deriving
+    it again would drop the suffix.
+  * `--version` ignores `RBB_PACKAGE_VERSION`, which belongs to the project
+    that is built.
+
+
 ## Version conflicts
 
 * Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)

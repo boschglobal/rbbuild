@@ -9,7 +9,7 @@ import time
 import sys
 
 from git import Repo, InvalidGitRepositoryError
-from packaging.version import Version
+from packaging.version import InvalidVersion, Version
 from pathlib import Path
 from typing import Optional, Union
 from urllib.parse import urlparse
@@ -37,7 +37,7 @@ class Metadata:
             self.source_path = paths.source
 
         self.toolchain = toolchain
-        self.development_version = 1 if development else 0
+        self.development = development
 
 
     @property
@@ -71,31 +71,38 @@ class Metadata:
         return re.sub(r'\W', '_', name)
 
 
+    # version of the configuration: up to four digits and optionally .devN.
+    # Unlike PEP 440, the digits may be omitted, e.g., '.dev1'
     @property
-    def major(self) -> int:
-        version = self.config.get('version', '0.0')
-        if '.' in version:
-            return int(version.split('.', maxsplit=1)[0])
-
-        return int(version)
-
-
-    @property
-    def minor(self) -> int:
-        version = self.config.get('version', '0.0')
-        if '.' in version:
-            return int(version.split('.')[1])
-
-        # Single digit version was specified (=major version).
-        # However, rbbuild usually consists of 4 digits.
-        return 0
+    def _declared_version(self) -> Version:
+        value = str(self.config.get('version', '0'))
+        try:
+            version = Version(f'0{value}' if value.startswith('.dev') else value)
+        except InvalidVersion:
+            version = None
+        if version is None or version.epoch or version.pre or version.post is not None or version.local:
+            raise SyntaxError(
+                f'Invalid version {value!r} of [project]: expected one to four digits '
+                f"and optionally .devN, e.g., '1.2' or '1.2.dev1'"
+            )
+        return version
 
 
     # A part of version is never overridden; the parts that version omits
     # are derived, see the specification of versions
     def _version_part(self, index: int) -> Optional[int]:
-        parts = str(self.config.get('version', '')).split('.')
-        return int(parts[index]) if len(parts) > index else None
+        release = self._declared_version.release
+        return release[index] if len(release) > index else None
+
+
+    @property
+    def major(self) -> int:
+        return self._version_part(0)
+
+
+    @property
+    def minor(self) -> int:
+        return self._version_part(1) or 0
 
 
     @property
@@ -186,12 +193,15 @@ class Metadata:
     @property
     def version(self) -> Version:
         version_string = f'{self.major}.{self.minor}.{self.revision}.{self.build}'
-        if self.development_version:
+        dev = self._declared_version.dev
+        if dev is None and self.development:
+            dev = 1
+        if dev is not None:
             local = re.sub(r'[\W_]', '.', Issue.branch_abbreviated(self.branch))  # replace all special characters with .
             local = re.sub(r'^\.*', '', local)          # must not start with '.'
             local = re.sub(r'\.*$', '', local)          # must not end with '.'
             local = re.sub(r'\.+', '.', local)          # must not contain multiple '.' in sequence
-            version_string += f'.dev{self.development_version}+{local}'
+            version_string += f'.dev{dev}+{local}'
         return Version(version_string)
 
 

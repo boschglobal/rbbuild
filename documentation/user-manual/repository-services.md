@@ -46,7 +46,7 @@ A channel selects a location in a remote service. Its entries in `[profile.chann
 | `publish-also` | (Optional) Names of channels that `rbbuild --publish` publishes to together with this channel (writing), e.g., an install channel of a staging host. Each gets the complete package. A channel listed here must not have `publish-also` itself. All repository channels of a publish must have the same `development` value |
 | `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing, uploading, and promoting into the channel need at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
 | `publish` | (Optional) `false` disables `rbbuild --publish` and `rbbuild --upload` to the channel, unless `--force` is used. `promote` is not affected, e.g., for a release channel that only gets promoted packages. Default: true |
-| `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix. Default: false |
+| `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix, see [Development versions](#development-versions). Default: false |
 | `branch-pattern` | (Optional) List of patterns, e.g., `['develop', 'release/*']`. If no channel is selected (`-C`, `RBB_CHANNEL`), the channel whose pattern matches the branch is selected, else the default channel. The branch is `BRANCH_NAME` (set by CI, also to the tag of tag builds), else the branch of the git checkout. At most one channel may match a branch |
 
 The channel types are:
@@ -83,6 +83,23 @@ use the same service type and the same account: the same URL for Artifactory, ad
 same access key, secret key and region for S3, the same OAuth client, refresh token and
 Shared Drive for Google Drive, and the same URL and user for SSH. Otherwise, each component is downloaded and uploaded to the
 destination.
+
+
+### Development versions
+
+Packages that are not released yet have a development version, e.g.,
+`1.2.3180.0.dev1+main`. It sorts before the version `1.2.3180.0` and names the branch.
+There are two ways to get it:
+
+* **The channel decides**, for projects with shared channels, e.g., in CI: `version` is
+  "1.2", and the channel selected by `branch-pattern` or `-C` has `development = true`. The
+  same commit can then be built as a development version or as a release.
+* **The project decides**, for projects whose users have different profiles: `version` is
+  "1.2.dev1" until the release, which changes it to "1.2".
+
+If both apply, the suffix is added once, with the number of the project. A project with
+`.devN` also gets development versions for channels without `development = true`, e.g.,
+release channels.
 
 
 ## Artifactory

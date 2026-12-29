@@ -32,3 +32,16 @@ The version scheme is described in
   `version-major`, `version-minor`, `version-revision`, and `version-build`
   of `[project]`, and the section `[tool.rbbuild.version]`, shall be
   ignored with a warning. ([REQ-0304](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3207] `version` of `[project]` shall accept the suffix `.devN` of
+  [PEP 440](https://peps.python.org/pep-0440/) after its digits, e.g.,
+  `'1.2.dev1'`. The digits it omits keep their defaults, also if it has no
+  digits, i.e., `'.dev1'`. The version of the package shall then have the suffix
+  `.devN` and the abbreviated branch as local version, as in
+  [SPEC-6004](../60-channels/6000-channels.md), e.g.,
+  `1.2.3.4.dev1+rbbuild.1234`, for every channel. Other suffixes, e.g.,
+  `'1.2rc1'`, shall be an error. ([REQ-0321](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3208] `--version` shall show the version of the rbbuild suite: in a
+  source checkout, the version of its `pyproject.toml` by the rules of
+  [SPEC-3201](3200-versions.md), [SPEC-3202](3200-versions.md), and
+  [SPEC-3207](3200-versions.md); for an installed package, the complete
+  version of the package, including `.devN` and the local version. ([REQ-0304](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md), [REQ-0321](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))

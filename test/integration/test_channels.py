@@ -301,6 +301,20 @@ def test_development_channel(channels, monkeypatch):
     assert re.fullmatch(r'1\.2\.\d+\.0\.dev1\+feature\.rbbuild\.1234', version)
 
 
+# The channels feature (development = true), release, and dev (the default)
+@pytest.mark.trace('SPEC-3207', 'SPEC-6004')
+@pytest.mark.parametrize('branch, local', [
+    ('feature/x', 'feature.x'),
+    ('release/2.0', 'release.2.0'),
+    ('main', 'main'),
+])
+def test_development_version_of_project(channels, monkeypatch, branch, local):
+    project = channels.rbbuild.workdir / 'rbbuild.toml'
+    project.write_text(_PROJECT.replace("'1.2'", "'1.2.3.4.dev2'"))
+    monkeypatch.setenv('BRANCH_NAME', branch)
+    assert channels.package() == f'1.2.3.4.dev2+{local}'
+
+
 @pytest.mark.trace('SPEC-6008')
 def test_publish_existing_version(channels):
     version = channels.package('--publish', '-C', 'rel')

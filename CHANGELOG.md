@@ -40,6 +40,7 @@ SPDX-License-Identifier: MIT
 - Profiles can provide their own templates for generated files
 - Keys in configuration files are written with dashes; underscores are still accepted
 - Generated wheels and sdists comply with PEP 639
+- `version` accepts `.devN`, e.g., `1.2.dev1`, for versions that are not released yet
 
 
 # Version 6.0 (released 2026-10-28)

@@ -15,7 +15,7 @@ import sys
 def test_pkq_version(pkq):
     pkq.run(['--version'])
     output = pkq.read_console().strip()
-    assert re.match(r'^\d+.\d+.\d+.\d+$', output)
+    assert re.match(r'^\d+\.\d+\.\d+\.\d+(\.dev\d+\+[a-z0-9.]+)?$', output)
 
 
 @pytest.mark.trace('SPEC-2401')

@@ -463,7 +463,7 @@ interfacing:
 | RBB_DISABLE_FETCH_PROGRESS | Suppress CLI progress output                   |
 | RBB_DISABLE_TEST           | Skip all tests of `rbbuild -T`                 |
 | RBB_PACKAGE_NAME           | Override `name` of `[project]`                 |
-| RBB_PACKAGE_VERSION        | Override `version` of `[project]`, e.g., `2.3` |
+| RBB_PACKAGE_VERSION        | Override `version` of `[project]`, e.g., `2.3`; a suffix `.devN` of `version` is replaced, too |
 | RBB_CREDENTIALS            | Credentials of remote services of the profile: `<service>:<credentials>[:<user>]`, separated by `;`. Override the user configuration |
 | RBB_CHANNEL                | Select the channel or channels (`-C` has precedence) |
 | RBB_DEFAULT_CHANNEL        | (ignored)                                      |

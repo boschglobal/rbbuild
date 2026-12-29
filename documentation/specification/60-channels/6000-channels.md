@@ -27,7 +27,10 @@ The entries of channels and remote services are described in
   build shall stop with an error. ([REQ-0603](../../requirements/06-deployment/0600-deployment.md), [REQ-0109](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
 * [SPEC-6004] A channel with `development = true` shall give the versions of
   the packages built for it the suffix `.devN` and the abbreviated branch as
-  local version, e.g., `1.2.3.4.dev1+rbbuild.1234`. ([REQ-0603](../../requirements/06-deployment/0600-deployment.md), [REQ-0210](../../requirements/02-dependencies/0200-dependencies.md))
+  local version, e.g., `1.2.3.4.dev1+rbbuild.1234`. If `version` of the
+  project already has a suffix `.devN`
+  ([SPEC-3207](../32-versions/3200-versions.md)), it shall be kept and not
+  added again. ([REQ-0603](../../requirements/06-deployment/0600-deployment.md), [REQ-0210](../../requirements/02-dependencies/0200-dependencies.md))
 * [SPEC-6005] `rbbuild --publish` shall publish to the selected channels and
   their `publish-also` channels, without duplicates. A channel listed in
   `publish-also` must not have `publish-also` itself. ([REQ-0606](../../requirements/06-deployment/0600-deployment.md))

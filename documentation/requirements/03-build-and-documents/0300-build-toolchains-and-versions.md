@@ -19,6 +19,10 @@ SPDX-License-Identifier: MIT
 * [REQ-0304] Every package shall have a unique version that orders its
   builds. The user sets the major and minor numbers; the rest is set
   automatically, also in CI.
+* [REQ-0321] A project shall be able to declare that its version is not
+  released yet. All packages built from it shall then have development
+  versions, which sort before the release, independent of the profile and
+  the channel of the user.
 * [REQ-0305] The code being built shall be able to use its own version,
   e.g., in generated header files.
 * [REQ-0306] Programs that were built shall be executable with the

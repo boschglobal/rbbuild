@@ -7,6 +7,7 @@
 # script, which needs no compiler; the CMake tests are skipped without cmake.
 
 import datetime
+import re
 import shutil
 import subprocess
 import sys
@@ -181,6 +182,7 @@ def test_clean(project):
     ("version = '1.2'\n", {'RBB_PACKAGE_VERSION': '2.3'}, f'2.3.{_REVISION}.0'),
     ("version = '1.2.3.4'\n", {'RBB_PACKAGE_VERSION': '2.3.5.6', 'BUILD_NUMBER': '9'}, '2.3.5.6'),
     ("version = '1.2.3.4'\n", {'RBB_PACKAGE_VERSION': '2.3', 'BUILD_NUMBER': '9'}, f'2.3.{_REVISION}.9'),
+    ("version = '1.2.dev1'\n", {'RBB_PACKAGE_VERSION': '1.2.3.4'}, '1.2.3.4'),
 ])
 def test_version(project, monkeypatch, project_section, environment, version):
     _write_project(project, project_section)
@@ -190,6 +192,37 @@ def test_version(project, monkeypatch, project_section, environment, version):
     project.run(['-b'])
 
     assert _build_txt(project)['RBB_PACKAGE_VERSION'] == version
+
+
+@pytest.mark.trace('SPEC-3207')
+@pytest.mark.parametrize('project_version, version', [
+    ('1.dev1', f'1.0.{_REVISION}.7.dev1+rbbuild.1234'),
+    ('1.2.dev3', f'1.2.{_REVISION}.7.dev3+rbbuild.1234'),
+    ('1.2.3.dev0', '1.2.3.7.dev0+rbbuild.1234'),
+    ('1.2.3.4.dev1', '1.2.3.4.dev1+rbbuild.1234'),
+    ('6.1.99.dev1', '6.1.99.7.dev1+rbbuild.1234'),
+    ('6.1.99.100.dev1', '6.1.99.100.dev1+rbbuild.1234'),
+    ('6.dev1', f'6.0.{_REVISION}.7.dev1+rbbuild.1234'),
+    # No digits: all of them keep their defaults
+    ('.dev1', f'0.0.{_REVISION}.7.dev1+rbbuild.1234'),
+])
+def test_development_version(project, monkeypatch, project_version, version):
+    _write_project(project, f"version = '{project_version}'\n")
+    monkeypatch.setenv('BRANCH_NAME', 'RBBUILD-1234-my-ticket')
+    monkeypatch.setenv('BUILD_NUMBER', '7')
+
+    project.run(['-b'])
+
+    assert _build_txt(project)['RBB_PACKAGE_VERSION'] == version
+
+
+@pytest.mark.trace('SPEC-3207')
+@pytest.mark.parametrize('project_version', ['1.2rc1', '1.2.post1', '1.2+local'])
+def test_other_version_suffixes_are_errors(project, project_version):
+    _write_project(project, f"version = '{project_version}'\n")
+
+    with pytest.raises(SyntaxError, match=re.escape(project_version)):
+        project.run(['-b'])
 
 
 # Keys of the former version.properties

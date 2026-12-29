@@ -32,7 +32,7 @@ _skip_without_toolchain = pytest.mark.skipif(
 def test_version(rbbuild):
     rbbuild.run(['--version'])
     output = rbbuild.read_console().strip()
-    assert re.match(r'^\d+.\d+.\d+.\d+$', output)
+    assert re.match(r'^\d+\.\d+\.\d+\.\d+(\.dev\d+\+[a-z0-9.]+)?$', output)
 
 
 # rbbuild with unknown parameters will yield in an error

@@ -40,6 +40,13 @@ The following fields in the project section are read by rbbuild:
   `BUILD_NUMBER` or `GITHUB_RUN_NUMBER`, else 0. A third part, e.g., "1.2.3", pins the
   revision, and a fourth part, e.g., "1.2.3.4", also pins the build number: the CI does
   not override them. `RBB_PACKAGE_VERSION` replaces `version`.
+
+  The suffix `.devN` ([PEP 440](https://peps.python.org/pep-0440/)) marks a version that is
+  not released yet: "1.2.dev1" gives, e.g., `1.2.3180.0.dev1+main`, with the branch after
+  `+`. See [Development versions](repository-services.md#development-versions). The digits
+  may be omitted (".dev1"), but only in rbbuild.toml: other Python tools reject it in
+  pyproject.toml. Other suffixes, e.g., "1.2rc1", are an error.
+
   Note: in pyproject.toml, the entry `dynamic = ['version']` is specified to allow the dynamic
   generation of version information. Using rbbuild itself, this is not necessary with rbbuild.toml.
 * `authors` and `maintainers`: List of dicts with name and email fields (same as pyproject.toml)

@@ -65,7 +65,7 @@ SPDX-License-Identifier: MIT
 
 ## Development versions
 
-* Tickets: NOTICKET-0034
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6004](../../specification/60-channels/6000-channels.md), [SPEC-6017](../../specification/60-channels/6000-channels.md)
 * Why: packages built from branches must not be taken for releases, and
   their versions shall name the branch. Versions follow
@@ -81,7 +81,7 @@ SPDX-License-Identifier: MIT
 
 ## Version conflicts
 
-* Tickets: NOTICKET-0001
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6008](../../specification/60-channels/6000-channels.md)
 * Why: a CI build may run again for the same commit and build number.
 * How: on a conflict, a fifth version number is added (`.1`) or
@@ -94,7 +94,7 @@ SPDX-License-Identifier: MIT
 
 ## Components outside the build folder
 
-* Tickets: NOTICKET-0002
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6017](../../specification/60-channels/6000-channels.md)
 * Why: `rbbuild --publish` runs in another call than `rbbuild -p` and
   reads the components from the folder of the manifest. A plain component
@@ -106,7 +106,7 @@ SPDX-License-Identifier: MIT
 
 ## Existing versions in promote
 
-* Tickets: NOTICKET-0003
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6201](../../specification/62-promote/6200-promote.md)
 * Why: promoting a version that exists in the destination failed with a
   version conflict when the manifest was uploaded, although the documented
@@ -129,7 +129,7 @@ SPDX-License-Identifier: MIT
 
 ## Permissions of every write
 
-* Tickets: NOTICKET-0028
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6010](../../specification/60-channels/6000-channels.md)
 * Why: only `rbbuild --publish` and promoting into an install channel
   checked the permissions, so `rbbuild --upload` and `promote` wrote into
@@ -142,7 +142,7 @@ SPDX-License-Identifier: MIT
 
 ## File names of uploaded files
 
-* Tickets: NOTICKET-0029
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6014](../../specification/60-channels/6000-channels.md), [SPEC-6017](../../specification/60-channels/6000-channels.md)
 * Why: `rbbuild --upload` gave packages without toolchain the toolchain
   `none-any`, so their manifest was named `<name>-<version>-none-any-manifest.json`,
@@ -153,7 +153,7 @@ SPDX-License-Identifier: MIT
 
 ## Plugins with the name of a built-in service type
 
-* Tickets: NOTICKET-0030
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-6002](../../specification/60-channels/6000-channels.md)
 * Why: the code let plugins replace built-in service types, the developer
   manual said they cannot.

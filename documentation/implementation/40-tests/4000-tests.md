@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 ## Results of CTest
 
-* Tickets: NOTICKET-0022
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4003](../../specification/40-tests/4000-tests.md)
 * Why: CI and quality tools read JUnit XML, which pytest wrote, but CTest
   only wrote its XML for CDash.
@@ -20,7 +20,7 @@ SPDX-License-Identifier: MIT
 
 ## Disabled tests
 
-* Tickets: NOTICKET-0023
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4004](../../specification/40-tests/4000-tests.md)
 * Why: `RBB_DISABLE_TEST` lets a CI keep building a component with broken
   tests for a while. It only skipped pytest, so CTest still failed the
@@ -32,7 +32,7 @@ SPDX-License-Identifier: MIT
 
 ## Documentation of tests
 
-* Tickets: NOTICKET-0010
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4001](../../specification/40-tests/4000-tests.md), [SPEC-4003](../../specification/40-tests/4000-tests.md)
 * Why: the user manual and the code differed.
 * How: the user manual follows the code: `rbbuild -T pytest` or
@@ -43,7 +43,7 @@ SPDX-License-Identifier: MIT
 
 ## SonarQube
 
-* Tickets: [#7](https://github.com/boschglobal/rbbuild/issues/7)
+* Tickets: [#7](https://github.com/boschglobal/rbbuild/issues/7), [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: none; [REQ-0408](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md) is planned
 * Why: the SonarQube scan of former versions, with the build wrapper and
   the scanner as bundled packages, had been commented out and no longer

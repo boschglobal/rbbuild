@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 ## License and copyright of the package
 
-* Tickets: NOTICKET-0024
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-5103](../../specification/51-manifest/5100-manifest.md), [SPEC-5202](../../specification/52-sbom/5200-sbom.md)
 * Why: only Python packages named their own license and copyright, taken
   from the wheel metadata, so the manifest and the SBOM of other packages
@@ -21,7 +21,7 @@ SPDX-License-Identifier: MIT
 
 ## Attributes of dependency entries
 
-* Tickets: NOTICKET-0025
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-5103](../../specification/51-manifest/5100-manifest.md), [SPEC-5105](../../specification/51-manifest/5100-manifest.md), [SPEC-5106](../../specification/51-manifest/5100-manifest.md)
 * Why: the SBOM attributes of an entry, e.g., the licenses of a dependency
   without a manifest of its own, were parsed but lost when the repository
@@ -37,7 +37,7 @@ SPDX-License-Identifier: MIT
 
 ## Integration of dependencies in the SBOM
 
-* Tickets: NOTICKET-0026
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-5203](../../specification/52-sbom/5200-sbom.md), [SPEC-5204](../../specification/52-sbom/5200-sbom.md), [SPEC-5205](../../specification/52-sbom/5200-sbom.md)
 * Why: the SBOM listed the dependencies, but not how each one is used, nor
   the sources and the origin of a package. The CycloneDX component type and
@@ -59,7 +59,7 @@ SPDX-License-Identifier: MIT
 
 ## Clearing of dependencies
 
-* Tickets: NOTICKET-0027
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-5301](../../specification/53-oss/5300-oss.md)
 * Why: `rbfoss -D` reported every dependency as cleared: the check was not
   injected, failed for every package, and the failure was not counted. The
@@ -76,7 +76,7 @@ SPDX-License-Identifier: MIT
 
 ## Documentation of packaging and OSS clearing
 
-* Tickets: NOTICKET-0010
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-5104](../../specification/51-manifest/5100-manifest.md), [SPEC-5304](../../specification/53-oss/5300-oss.md)
 * Why: the user manual and the code differed.
 * How: the user manual follows the code: `rbfoss -g` writes the report of

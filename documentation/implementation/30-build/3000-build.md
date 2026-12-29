@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 ## Parts of the version
 
-* Tickets: NOTICKET-0018
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3201](../../specification/32-versions/3200-versions.md), [SPEC-3202](../../specification/32-versions/3200-versions.md)
 * Why: a `version` with three or four parts, e.g., "1.2.3.4", lost its
   fourth part, and the build number of the CI replaced a fourth part. A
@@ -26,7 +26,7 @@ SPDX-License-Identifier: MIT
 
 ## Packages without toolchain
 
-* Tickets: NOTICKET-0033
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3101](../../specification/31-toolchains/3100-toolchains.md), [SPEC-2105](../../specification/21-resolution/2100-resolution.md), [SPEC-6017](../../specification/60-channels/6000-channels.md)
 * Why: many packages, e.g., Python packages and documents, do not depend on a
   toolchain. Built for each toolchain, they were published several times.
@@ -47,7 +47,7 @@ SPDX-License-Identifier: MIT
 
 ## Keys of the former `version.properties`
 
-* Tickets: NOTICKET-0021
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3206](../../specification/32-versions/3200-versions.md)
 * Why: `version-major`, `version-minor`, `version-revision`, and
   `version-build` of `[project]`, and `[tool.rbbuild.version]`, come from
@@ -63,7 +63,7 @@ SPDX-License-Identifier: MIT
 
 ## Programs started with `-x`
 
-* Tickets: NOTICKET-0019
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3005](../../specification/30-build/3000-build.md)
 * Why: the build and staging folders were appended to `PATH` without a
   separator, which corrupted its last entry, and a failing program ended
@@ -74,7 +74,7 @@ SPDX-License-Identifier: MIT
 
 ## Diagrams of dependencies
 
-* Tickets: NOTICKET-0020
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3405](../../specification/34-documents/3400-documents.md)
 * Why: the placeholders `$GENERATED_DEPS_DIAGRAM` and
   `$GENERATED_MANIFEST_DIAGRAM` produced nothing: the dependencies were
@@ -96,7 +96,7 @@ SPDX-License-Identifier: MIT
 
 ## Documentation of the build
 
-* Tickets: NOTICKET-0010
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3201](../../specification/32-versions/3200-versions.md), [SPEC-3401](../../specification/34-documents/3400-documents.md)
 * Why: the user manual and the code differed.
 * How: the user manual follows the code: the documentation folder is
@@ -106,7 +106,7 @@ SPDX-License-Identifier: MIT
 
 ## Working folder of pandoc
 
-* Tickets: NOTICKET-0035
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-3401](../../specification/34-documents/3400-documents.md), [SPEC-3407](../../specification/34-documents/3400-documents.md)
 * Why: `pandoc-plantuml` writes its images to `plantuml-images` in the
   working folder, which was the source folder, so the images ended up in

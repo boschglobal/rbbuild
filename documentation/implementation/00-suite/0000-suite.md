@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 ## Credentials
 
-* Tickets: NOTICKET-0004
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-0007](../../specification/00-suite/0000-suite.md)
 * Why: repositories and profiles are shared, e.g., in git or as installed
   packages, so credentials in them are disclosed. CI jobs pass their
@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
 
 ## CI services
 
-* Tickets: NOTICKET-0005
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-0006](../../specification/00-suite/0000-suite.md)
 * Why: the class for GitHub Actions existed, but its type was not
   registered, so a profile could only name Jenkins jobs.
@@ -38,7 +38,7 @@ SPDX-License-Identifier: MIT
 
 ## Platforms
 
-* Tickets: NOTICKET-0006
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-0012](../../specification/00-suite/0000-suite.md) to [SPEC-0015](../../specification/00-suite/0000-suite.md)
 * Why: the test suite runs regularly on Ubuntu 26.04 with Python 3.14 only.
 * How: only these are mandatory; Ubuntu 24.04, Windows 11, and macOS are
@@ -50,7 +50,7 @@ SPDX-License-Identifier: MIT
 
 ## Licenses of dependencies
 
-* Tickets: NOTICKET-0007
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-0016](../../specification/00-suite/0000-suite.md)
 * Why: rinohtype, which built the PDFs of Sphinx documents, is under the
   AGPL-3.0, whose obligations conflict with the MIT license of rbbuild.

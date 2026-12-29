@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 ## Repository settings over the profile
 
-* Tickets: NOTICKET-0008
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-1004](../../specification/10-repository/1000-repository.md), [SPEC-1005](../../specification/10-repository/1000-repository.md)
 * Why: a repository adapts the settings of its profile without replacing
   them. Replacing a list drops what the profile requires, e.g., the folders
@@ -28,7 +28,7 @@ SPDX-License-Identifier: MIT
 
 ## Build tools in the manifest
 
-* Tickets: NOTICKET-0009
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-1106](../../specification/11-profiles/1100-profiles.md)
 * Why: the version of CMake, uv, npm, or the container engine changes the
   result of a build, so the manifest and the SBOM name them.
@@ -42,7 +42,7 @@ SPDX-License-Identifier: MIT
 
 ## Documentation of settings
 
-* Tickets: NOTICKET-0010
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-1006](../../specification/10-repository/1000-repository.md), [SPEC-1205](../../specification/12-settings/1200-settings.md)
 * Why: the user manual described input variables and a handling of
   dependency files that the code does not implement.
@@ -54,7 +54,7 @@ SPDX-License-Identifier: MIT
 
 ## Tasks of Visual Studio Code
 
-* Tickets: NOTICKET-0036
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-1301](../../specification/13-scaffolding/1300-scaffolding.md)
 * Why: the tasks called `rbbuild.py` on Windows, which pip and uv do not
   install: they install `rbbuild.exe`.

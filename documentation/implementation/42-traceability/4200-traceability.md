@@ -30,7 +30,7 @@ SPDX-License-Identifier: MIT
 
 ## Identifiers and status
 
-* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25)
+* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25), [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4202](../../specification/42-traceability/4200-traceability.md), [SPEC-4205](../../specification/42-traceability/4200-traceability.md), [SPEC-4206](../../specification/42-traceability/4200-traceability.md), [SPEC-4207](../../specification/42-traceability/4200-traceability.md)
 * Why: identifiers must stay stable, so that tests, commits, and reviews
   can refer to them.
@@ -70,7 +70,7 @@ SPDX-License-Identifier: MIT
 
 ## Links to items
 
-* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25)
+* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25), [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4203](../../specification/42-traceability/4200-traceability.md), [SPEC-4211](../../specification/42-traceability/4200-traceability.md)
 * Why: readers of the rendered documents, e.g., on GitHub, want to follow
   references, and plain identifiers cannot be followed.
@@ -85,7 +85,7 @@ SPDX-License-Identifier: MIT
 
 ## Tests without pytest markers
 
-* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25)
+* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25), [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4210](../../specification/42-traceability/4200-traceability.md)
 * Why: CTest and other frameworks have no markers, but their tests verify
   specification items as well.
@@ -97,7 +97,7 @@ SPDX-License-Identifier: MIT
 
 ## External links in the report
 
-* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25)
+* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25), [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4212](../../specification/42-traceability/4200-traceability.md)
 * Why: items are traced to issues, e.g., in Jira or GitHub, which the
   documents already link.
@@ -109,7 +109,7 @@ SPDX-License-Identifier: MIT
 
 ## AI coding assistants and spec-driven frameworks
 
-* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25)
+* Tickets: [#25](https://github.com/boschglobal/rbbuild/issues/25), [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-4201](../../specification/42-traceability/4200-traceability.md)
 * Why: AI coding assistants change documents and tests as well, and
   frameworks such as Spec Kit write specifications of their own.

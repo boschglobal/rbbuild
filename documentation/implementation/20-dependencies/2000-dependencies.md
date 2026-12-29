@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 ## Sections of dependencies
 
-* Tickets: NOTICKET-0011
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2005](../../specification/20-declaration/2000-declaration.md), [SPEC-2201](../../specification/22-installation/2200-installation.md)
 * Why: `[[dependencies]]` and `deps.json` describe the same sections and
   shall behave alike.
@@ -26,7 +26,7 @@ SPDX-License-Identifier: MIT
 
 ## Resolution algorithm
 
-* Tickets: NOTICKET-0032
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2101](../../specification/21-resolution/2100-resolution.md), [SPEC-2102](../../specification/21-resolution/2100-resolution.md), [SPEC-2103](../../specification/21-resolution/2100-resolution.md), [SPEC-2104](../../specification/21-resolution/2100-resolution.md)
 * Why: packages built together depend on each other in fixed versions, so
   pinning one package decides the versions of others. For example, if
@@ -57,7 +57,7 @@ SPDX-License-Identifier: MIT
 
 ## Variables in entries
 
-* Tickets: NOTICKET-0016
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2007](../../specification/20-declaration/2000-declaration.md)
 * Why: the user manual described `$PACKAGE_*` variables, but their
   implementation had been commented out, so such entries could not be
@@ -69,7 +69,7 @@ SPDX-License-Identifier: MIT
 
 ## Order of unpinned entries
 
-* Tickets: NOTICKET-0017
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2102](../../specification/21-resolution/2100-resolution.md)
 * Why: entries without version were resolved one after the other, so an
   entry resolved early took a version that a later one could not accept,
@@ -84,7 +84,7 @@ SPDX-License-Identifier: MIT
 
 ## Staging folders
 
-* Tickets: NOTICKET-0012
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2201](../../specification/22-installation/2200-installation.md), [SPEC-2203](../../specification/22-installation/2200-installation.md)
 * Why: all toolchains of a repository share `staging/staging-indexdb.json`,
   and a package of a channel decides where its files go.
@@ -99,7 +99,7 @@ SPDX-License-Identifier: MIT
 
 ## Keys of dependencies in the manifest
 
-* Tickets: NOTICKET-0013
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2101](../../specification/21-resolution/2100-resolution.md), [SPEC-2302](../../specification/23-language-packages/2300-language-packages.md)
 * Why: `rbbuild -FIp` recorded each dependency twice, once while installing
   and once while packaging, with different keys.
@@ -110,7 +110,7 @@ SPDX-License-Identifier: MIT
 
 ## Suffixes of plain components
 
-* Tickets: NOTICKET-0014
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2004](../../specification/20-declaration/2000-declaration.md)
 * Why: `suffix=tar.gz` shall select a component `data.tar.gz`, as for the
   components that rbbuild archives itself.
@@ -121,7 +121,7 @@ SPDX-License-Identifier: MIT
 
 ## Reverse search
 
-* Tickets: NOTICKET-0015
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2405](../../specification/24-queries/2400-queries.md)
 * Why: the search compared only versions, so packages of the same version
   were listed, and a package contained itself.
@@ -131,7 +131,7 @@ SPDX-License-Identifier: MIT
 
 ## Documentation of dependencies
 
-* Tickets: NOTICKET-0010
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
 * Specification: [SPEC-2102](../../specification/21-resolution/2100-resolution.md), [SPEC-2204](../../specification/22-installation/2200-installation.md)
 * Why: the user manual and the code differed.
 * How: the user manual follows the code: entries of the same package are

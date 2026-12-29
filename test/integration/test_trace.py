@@ -154,6 +154,22 @@ def test_trace_report(rbbuild, source_path):
 
 
 @pytest.mark.trace('SPEC-4202')
+def test_trace_item_numbers_from_100(rbbuild, source_path):
+    path = 'doc/specification/10-pages/1010-more.md'
+    assert _trace(rbbuild, source_path, {
+        path: '* [SPEC-10100] More pages.\n',
+        'test/test_more.py': _test_file('SPEC-10100'),
+    }) == []
+    data = json.loads((_report(source_path) / 'trace.json').read_text(encoding='utf-8'))
+    assert list(data['documents']['specification']['items']) == [
+        'SPEC-1001', 'SPEC-1002', 'SPEC-10100']
+
+    assert _trace(rbbuild, source_path, {path: '* [SPEC-10003] More pages.\n',
+                                         'test/test_more.py': _test_file('SPEC-1001')}) == [
+        f'{path}:1: malformed identifier SPEC-10003']
+
+
+@pytest.mark.trace('SPEC-4202')
 def test_trace_names_and_code_blocks(rbbuild, source_path):
     errors = _trace(rbbuild, source_path, {
         'doc/requirements/0000-general.md': _REQUIREMENTS + '\n```\n* [REQ-0001] Example\n```\n',

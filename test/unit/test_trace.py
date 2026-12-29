@@ -78,6 +78,9 @@ def test_reference_within_document_is_no_refinement(tmp_path):
     ('doc/requirements/0000-general.md', '* [REQ-0101] a\n', 'must start with 00 (file number)'),
     ('doc/requirements/0000-general.md', '* [REQ-0000] a\n', 'item numbers start with 01'),
     ('doc/requirements/0000-general.md', '* [REQ-00-01] a\n', 'malformed identifier REQ-00-01'),
+    ('doc/requirements/0000-general.md', '* [REQ-00001] a\n', 'malformed identifier REQ-00001'),
+    ('doc/requirements/0000-general.md', '* [REQ-01100] a\n', 'must start with 00 (file number)'),
+    ('doc/requirements/0000-general.md', '* [REQ-001] a\n', 'malformed identifier REQ-001'),
     ('doc/requirements/0000-general.md', '* [REQ-0001] see REQ-0009\n',
      'REQ-0001 references unknown item REQ-0009'),
     ('doc/requirements/General.md', '', 'file name must match NNNN-description.md'),
@@ -90,6 +93,28 @@ def test_document_findings(tmp_path, rel, text, error):
     (tmp_path / 'doc/specification').mkdir(parents=True)
     errors = _check(tmp_path).errors
     assert any(error in e for e in errors), errors
+
+
+# Items from 100 on, sorted after 99
+def test_item_numbers_with_more_than_two_digits(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/requirements/0000-general.md',
+           '* [REQ-00100] a\n* [REQ-0099] b\n* [REQ-001000] c\n')
+    _write(tmp_path, 'doc/requirements/01-ui/0100-devices.md', '')
+    _write(tmp_path, 'doc/specification/20-web/2000-pages.md',
+           '* [SPEC-20100] a (REQ-0099, REQ-00100)\n* [SPEC-2099] b (REQ-0099)\n')
+    _write(tmp_path, 'test/unit/test_pages.py', f"{MARKER}('SPEC-20100')\n")
+    _write(tmp_path, 'test/CMakeLists.txt', '# ' + 'trace: SPEC-20100\n')
+    result = _check(tmp_path)
+
+    assert result.errors == []
+    requirements, specification = result.documents
+    assert [i.id for i in result.items_of(requirements)] == [
+        'REQ-0099', 'REQ-00100', 'REQ-001000']
+    assert [i.id for i in result.items_of(specification)] == ['SPEC-2099', 'SPEC-20100']
+    assert result.refined_by('REQ-0099') == ['SPEC-2099', 'SPEC-20100']
+    assert result.tests == {'SPEC-20100': ['test/CMakeLists.txt:1',
+                                           'test/unit/test_pages.py:1']}
 
 
 def test_links_to_items_are_references(tmp_path):

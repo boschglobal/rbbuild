@@ -14,9 +14,10 @@ described in [Traceability](../../user-manual/traceability.md).
   configured documents and the test references, and fail on any finding,
   naming its file and line. ([REQ-0406](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md))
 * [SPEC-4202] Items shall be defined by identifiers of the form
-  `PREFIX-GGII` in square brackets, in files and folders named
-  `NNNN-description.md` and `NN-category`. Identifiers in code blocks shall
-  be ignored. ([REQ-0406](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md))
+  `PREFIX-GGII+` in square brackets, in files and folders named
+  `NNNN-description.md` and `NN-category`. The item number shall have at
+  least two digits, and more only from 100 on. Identifiers in code blocks
+  shall be ignored. ([REQ-0406](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md))
 * [SPEC-4203] An identifier without brackets, or the text of a Markdown
   link, in the text of an item shall be a reference. A reference to an item of a document that the document of
   the item does not refine, to an unknown item, or to a retired item shall

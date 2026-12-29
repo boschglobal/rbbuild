@@ -54,6 +54,12 @@ def _normalize(name: str) -> str:
     return re.sub(r'[_.]+', '-', name).lower()
 
 
+# Sorts identifiers by group and item number: SPEC-2099 before SPEC-20100
+def _id_key(item_id: str) -> tuple[str, str, int]:
+    prefix, number = item_id.split('-')
+    return prefix, number[:2], int(number[2:])
+
+
 @dataclass
 class Document:
     name: str
@@ -88,9 +94,9 @@ class TraceResult:
     # Items of documents that refine the document of item_id and reference it
     def refined_by(self, item_id: str) -> list[str]:
         doc = self.items[item_id].document
-        return sorted(
+        return sorted((
             i.id for i in self.items.values()
-            if item_id in i.refs and doc.name in i.document.refines)
+            if item_id in i.refs and doc.name in i.document.refines), key=_id_key)
 
 
     def is_refined(self, doc: Document) -> bool:
@@ -99,7 +105,7 @@ class TraceResult:
 
     def items_of(self, doc: Document) -> list[Item]:
         return sorted((i for i in self.items.values() if i.document is doc),
-                      key=lambda i: i.id)
+                      key=lambda i: _id_key(i.id))
 
 
     # The coverage counts mandatory items only
@@ -162,7 +168,10 @@ class _Checker:
         self.by_prefix = {d.prefix: d for d in self.result.documents}
 
         prefixes = '|'.join(re.escape(p) for p in self.by_prefix)
-        self.id_re     = re.compile(rf'\b({prefixes})-(\d{{2}})(\d{{2}})\b(?!-\d)')
+        # PREFIX-GGII+: two digits for the group, at least two for the item,
+        # without further leading zeros, so that each item has one spelling
+        self.id_re     = re.compile(
+            rf'\b({prefixes})-(\d{{2}})(\d{{2}}|[1-9]\d{{2,}})\b(?!-\d)')
         self.any_id_re = re.compile(rf'\b({prefixes})-[\d-]*\d')
         self.marker_re = re.compile(
             rf'\bmark\.{re.escape(self.marker)}\(([^)]*)\)')
@@ -265,7 +274,7 @@ class _Checker:
     def check_refs(self):
         for item in self.result.items.values():
             doc = item.document
-            for ref in sorted(item.refs):
+            for ref in sorted(item.refs, key=_id_key):
                 target = self.result.items.get(ref)
                 if self.retired_doc(ref):
                     self.error(item.path, item.line, f'{item.id} references retired item {ref}')
@@ -414,7 +423,7 @@ def report_json(result: TraceResult, version: str) -> str:
                     item.id: {
                         'location': f'{item.path.relative_to(doc.path.parent)}:{item.line}',
                         'status': item.status or 'mandatory',
-                        'references': sorted(item.refs),
+                        'references': sorted(item.refs, key=_id_key),
                         'refined_by': result.refined_by(item.id),
                         'tests': result.tests.get(item.id, []),
                         'links': item.links,

@@ -89,13 +89,14 @@ tested  = true
 ## Items and identifiers
 
 An item is a requirement, a specification item, or any other statement that
-is traced. Each item has a unique identifier of the form `PREFIX-GGII`:
+is traced. Each item has a unique identifier of the form `PREFIX-GGII+`:
 
 * `PREFIX`: the prefix of the document, e.g., `REQ` or `SPEC`.
 * `GG`: the first two digits of the number of the file that defines the
   item, e.g., `20` for `2000-pages.md`.
-* `II`: the item number from `01` to `99`, unique among the files of the
-  same `GG`. A new item gets the next free number.
+* `II+`: the item number, unique among the files of the same `GG`: `01` to
+  `99`, then `100` and so on, e.g., `SPEC-20100` for item 100 of `20`. A new
+  item gets the next free number.
 
 An identifier in square brackets defines an item. It stands at the start of
 a list item or paragraph: `* [SPEC-2001] The layout shall ...`. The text of
@@ -195,9 +196,10 @@ rbbuild reads the comments in the files of the test folders that match
 any:
 
 * A file or folder name does not follow the rules above.
-* An identifier is malformed, e.g., `SPEC-20-01`.
+* An identifier is malformed, e.g., `SPEC-20-01`, or `SPEC-20001` instead of
+  `SPEC-2001`.
 * An identifier has the wrong prefix for its document, or its `GG` does not
-  match the file number, or its `II` is `00`.
+  match the file number, or its item number is `00`.
 * An identifier is defined twice.
 * An item references an unknown identifier.
 * A retired identifier is defined or referenced.

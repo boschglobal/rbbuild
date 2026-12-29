@@ -38,8 +38,8 @@ for the complete contribution guide.
 
 ## Requirements, specification, and implementation
 
-- `documentation/requirements` (`REQ-GGII`) states what the rbbuild suite
-  shall do and why. `documentation/specification` (`SPEC-GGII`) refines the
+- `documentation/requirements` (`REQ-GGII+`) states what the rbbuild suite
+  shall do and why. `documentation/specification` (`SPEC-GGII+`) refines the
   requirements; each specification item names the requirements it refines.
   The rules for identifiers and file names are in
   `documentation/user-manual/traceability.md`. References to items and
@@ -57,7 +57,7 @@ for the complete contribution guide.
 - Ask before adding or changing requirements. Every new item gets a new
   identifier; identifiers are never renumbered or reused.
 - Tests reference the specification items they verify with
-  `@pytest.mark.trace('SPEC-GGII', ...)`. `rbbuild -T` checks the
+  `@pytest.mark.trace('SPEC-GGII+', ...)`. `rbbuild -T` checks the
   traceability.
 
 ## Documentation and language

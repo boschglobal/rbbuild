@@ -35,8 +35,12 @@ SPDX-License-Identifier: MIT
 * Why: identifiers must stay stable, so that tests, commits, and reviews
   can refer to them.
 * How:
-  * The identifier scheme `PREFIX-GGII` and the file names are fixed, not
-    configurable.
+  * The identifier scheme `PREFIX-GGII+` and the file names are fixed, not
+    configurable, so that an identifier leads to its file. Therefore, an
+    item that moves to another group gets a new identifier.
+  * The group always has two digits, so item numbers can grow beyond 99
+    without ambiguity: `SPEC-20100` is item 100 of group 20. `SPEC-20001` is
+    an error, so that each item has one spelling. Reports sort by number.
   * Retired identifiers are listed in the configuration, not derived from
     the git history.
   * The status of an item follows its identifier, so that it is next to
@@ -61,7 +65,7 @@ SPDX-License-Identifier: MIT
   instructions, e.g., "implement [SPEC-2001](../../specification/20-declaration/2000-declaration.md) and mark its tests". To be
   investigated: a template of `AGENTS.md` for `rbbuild -g`, whether
   `trace.json` is enough for an assistant, and how spec-driven development
-  frameworks, e.g., GitHub Spec Kit, relate to `PREFIX-GGII` documents.
+  frameworks, e.g., GitHub Spec Kit, relate to `PREFIX-GGII+` documents.
 * Other test frameworks: see [SPEC-4210](../../specification/42-traceability/4200-traceability.md). Comments need no test framework and
   no test run; like markers, they are not checked against the test they
   precede. Identifiers in test names, e.g., `TEST(Layout, SPEC_2001)`, were
@@ -116,6 +120,6 @@ SPDX-License-Identifier: MIT
 * How: the user manual lists rules for the instructions of assistants,
   as in `AGENTS.md` of rbbuild; no tool support is needed, because
   `rbbuild -T` checks the result. Spec Kit numbers requirements per
-  feature, e.g., `FR-001`, which does not fit `PREFIX-GGII`; its documents
+  feature, e.g., `FR-001`, which does not fit `PREFIX-GGII+`; its documents
   are not supported. The user manual compares
   [traceability tools](../../user-manual/comparison.md#traceability-tools).

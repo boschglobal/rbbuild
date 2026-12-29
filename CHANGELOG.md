@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 
 - `version-major`, `version-minor`, `version-revision`, `version-build`, and
   `[tool.rbbuild.version]` are deprecated and ignored: use `version` of `[project]`
+- Manifests of format version 1 are no longer read
 
 ## Changes
 

@@ -140,19 +140,6 @@ def test_manifest_dependencies(manifest_parser, manifest_path, child_pkgs):
     assert sorted(pkg.dependencies) == child_pkgs
 
 
-# Dependencies of dependencies are read recursively; build-only components
-# are marked in the child packages.
-def test_manifest_nested_dependencies(manifest_parser):
-    pkg = _load_manifest(
-        manifest_parser,
-        _EXAMPLE_COMPONENTS / 'libbar/2.0.0.2/libbar-2.0.0.2-linux-native-manifest.json')
-    testtool = pkg.dependencies['testtool@linux-native']
-    assert testtool.build_only is True
-    assert sorted(testtool.dependencies) == ['testlib@linux-native']
-    assert testtool.dependencies['testlib@linux-native'].build_only is True
-    assert pkg.dependencies['libfoo@linux-native'].build_only is False
-
-
 @pytest.mark.parametrize( 'manifest_path, components',
                           [
                               ('libfoo/2.0.0.3/libfoo-2.0.0.3-linux-native-manifest.json',

@@ -67,7 +67,9 @@ def _build_path(rbbuild):
 # exist and have a checksum.
 def _package(rbbuild) -> dict:
     rbbuild.run(['-sbp'])
-    manifest = json.loads((_build_path(rbbuild) / 'manifest.json').read_text())
+    manifest = json.loads(
+        (_build_path(rbbuild) / f'demo-1.2.3.4-{_TOOLCHAIN}-manifest.json').read_text())
+    assert manifest['package']['toolchain'] == _TOOLCHAIN
     files = {}
     for component in manifest['package']['components']:
         if component['name'] == 'sbom':

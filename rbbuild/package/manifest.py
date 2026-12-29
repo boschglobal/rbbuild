@@ -13,12 +13,12 @@ from pathlib import Path
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.package.component import Component
 from rbbuild.package.package import Package
-from rbbuild.package.parser import ManifestJSONParser
+from rbbuild.package.parser import JSON_VERSION, ManifestJSONParser
 
 
 class Manifest:
     def __init__(self, manifest_parser: ManifestJSONParser):
-        self.json_version     = 5
+        self.json_version     = JSON_VERSION
         self.document_license = 'CC0-1.0'  # https://creativecommons.org/public-domain/cc0/
         self.manifest_parser  = manifest_parser
 
@@ -165,7 +165,7 @@ class Manifest:
     ):
         with open(manifest_path, 'r') as jfd:
             manifest = json.load(jfd)
-            pkg = self.manifest_parser.parse(manifest)
+            pkg = self.manifest_parser.parse(manifest, filename=manifest_path.name)
 
         if not pkg:
             return

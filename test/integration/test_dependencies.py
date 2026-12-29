@@ -7,12 +7,14 @@
 # pkq. The packages are built with rbbuild and published to channels of a
 # local file service.
 
+import datetime
 import hashlib
 import io
 import json
 import shutil
 import subprocess
 import tarfile
+import uuid
 
 from pathlib import Path
 
@@ -653,12 +655,17 @@ def test_manifest(store):
     assert package['licenses'] == [{'expression': 'MIT'}]
     assert package['copyright'] == 'Author: Jane Doe <jane@example.com>'
     assert package['supplier'] == {'name': 'Example'}
+    assert 'toolchain' not in package
     component = package['components'][0]
     readme = store.project / 'obj/none-any' / component['filename']
     assert component['checksum'] == hashlib.sha1(readme.read_bytes()).hexdigest()
     assert {tool['name'] for tool in manifest['tools']} >= {'rbbuild', 'deps'}
     b = manifest['dependencies']['b-1.0.0.1']
     assert b['package']['integration_type'] == 'dynamic_link'
+    assert b['package']['channel'] == 'dev'
+    assert b['package']['components'][0]['type'] == 'plain'
+    # Attributes without a value are omitted
+    assert not {'licenses', 'copyright', 'ancestors', 'cpe'} & set(b['package'])
     c = b['dependencies']['c']['package']
     assert c['integration_type'] == 'static_link'
     assert c['licenses'] == [{'expression': 'Zlib'}]
@@ -667,6 +674,84 @@ def test_manifest(store):
     assert c['cpe'] == _SBOM_ATTRIBUTES['cpe']
     assert c['component_type'] == 'library'
     assert c['supplier'] == {'name': 'C Corp'}
+
+
+@pytest.mark.trace('SPEC-5108')
+def test_manifest_format_version(store):
+    manifest = _build_app(store)
+
+    assert manifest['json_version'] == 5
+    assert manifest['document_license'] == 'CC0-1.0'
+    assert datetime.datetime.fromisoformat(manifest['timestamp']).tzinfo == datetime.UTC
+    assert manifest['serial_number'] == uuid.UUID(manifest['serial_number']).urn
+    # The version holds for the nested manifests, too
+    assert set(manifest['dependencies']['b-1.0.0.1']) == {'package', 'dependencies'}
+
+
+# Converts a manifest to the format of an earlier version
+def _to_format_version(manifest: dict, version: int) -> dict:
+    package = dict(manifest['package'])
+    components = package.pop('components')
+    if version == 4:
+        package['components'] = [
+            {('sha1sum' if key == 'checksum' else key): value for key, value in comp.items()}
+            for comp in components]
+    else:
+        package['subcomponents'] = {}
+        for comp in components:
+            package['subcomponents'].setdefault(comp['name'], {})[comp['suffix']] = {
+                'filename': comp['filename'], 'sha1sum': comp['checksum']}
+        package['build_only_comps'] = [c['name'] for c in components if c.get('build_only')]
+    return {
+        'json_version': version,
+        'package': package,
+        'dependencies': {key: _to_format_version(child, version)
+                         for key, child in manifest.get('dependencies', {}).items()},
+    }
+
+
+# Replaces the published manifests with change(manifest)
+def _change_manifests(store, change):
+    manifests = list((store.root / 'store').rglob('*-manifest.json'))
+    assert manifests
+    for path in manifests:
+        path.write_text(json.dumps(change(json.loads(path.read_text()))))
+    shutil.rmtree(store.rbbuild.user_home / '.cache/rbbuild/dist', ignore_errors=True)
+
+
+@pytest.mark.parametrize('version', [2, 3, 4])
+@pytest.mark.trace('SPEC-5109')
+def test_manifest_of_earlier_format_version(store, version):
+    store.publish('b', '1.0.0.1')
+    store.publish('a', '1.0.0.1', deps=['b'])
+    _change_manifests(store, lambda manifest: _to_format_version(manifest, version))
+
+    assert store.install(['a']) == {'a': '1.0.0.1', 'b': '1.0.0.1'}
+    assert (store.staging() / 'a/a.txt').read_text() == 'a 1.0.0.1\n'
+    assert (store.staging() / 'b/b.txt').read_text() == 'b 1.0.0.1\n'
+
+
+@pytest.mark.trace('SPEC-5109')
+def test_manifest_of_later_format_version(store):
+    store.publish('b', '1.0.0.1')
+    _change_manifests(store, lambda manifest: {**manifest, 'json_version': 6})
+
+    assert store.install(['b']) == {'b': '1.0.0.1'}
+    assert 'b-1.0.0.1-manifest.json: the format version 6 is newer than 5' in (
+        store.rbbuild.read_console())
+
+
+@pytest.mark.trace('SPEC-5109')
+def test_manifest_of_format_version_1(store):
+    store.publish('b', '1.0.0.1')
+    _change_manifests(store, lambda manifest: {
+        'version': 1, 'linux-native': {'package': manifest['package']}})
+
+    with pytest.raises(RuntimeError, match='b-1.0.0.1'):
+        store.install(['b-1.0.0.1'])
+
+    assert 'b-1.0.0.1-manifest.json: the manifest format version 1 is not supported' in (
+        store.rbbuild.read_console())
 
 
 @pytest.mark.trace('SPEC-5201', 'SPEC-5202', 'SPEC-5203', 'SPEC-5205')

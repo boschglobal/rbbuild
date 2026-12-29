@@ -135,3 +135,17 @@ SPDX-License-Identifier: MIT
     `[packaging]` section is the likely reason, so this is an error. Other
     projects may have no components, e.g., a package that only has
     dependencies.
+
+
+## Format versions of manifests
+
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
+* Specification: [SPEC-5108](../../specification/51-manifest/5100-manifest.md), [SPEC-5109](../../specification/51-manifest/5100-manifest.md)
+* Why: the dependencies of manifests of version 1 were dropped silently, and
+  manifests of later versions were read as if they had the current version.
+* How:
+  * Version 1 is no longer supported. Its manifests are skipped with a
+    warning like other unreadable manifests, because an error would also
+    abort queries that only list the package.
+  * A later version is read with a warning. Refusing it would make a package
+    unusable even if the change does not concern the reader.

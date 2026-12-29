@@ -37,3 +37,11 @@ and the supplier and the CI service of a profile in
 * [SPEC-5107] Components downloaded from a remote service shall be checked
   against the checksums of the manifest; a mismatch shall fail rbbuild.
   Components of local file services are not checked. ([REQ-0508](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))
+* [SPEC-5108] The manifest shall name the version of its format as
+  `json_version`. A change that earlier versions of rbbuild would misread
+  shall increase it. ([REQ-0503](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))
+* [SPEC-5109] rbbuild shall read manifests of all earlier format versions from
+  2 on, so that packages published with an earlier version of rbbuild remain
+  usable as dependencies. A manifest of version 1 shall be skipped, and one of
+  a later version than that of rbbuild shall be read, both with a warning.
+  ([REQ-0503](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))

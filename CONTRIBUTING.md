@@ -151,8 +151,12 @@ There are few rules to obey when contributing:
 * Make sure that third-party component licenses are compliant with our own
   license.
   Non-OSS licenses (propietary/commercial) should be generally avoided.
-* Do not change the copyright information of existing files. A new file gets
-  the copyright of its author.
+* Do not change or remove existing copyright notices. A new file gets the
+  copyright of its author. If you add significant code or text to an existing
+  file, add your own copyright notice below the existing ones:
+  `SPDX-FileCopyrightText: <year> <copyright holder>`. The holder can also be
+  your employer. Small changes, e.g., bug fixes of a few lines, need no notice.
+  A file that is only moved or renamed keeps its notices.
 * Finally, test your code before submitting! Use [pytest](https://pytest.org/) to run
   unit/integration tests, and `rbbuild --sca` as static code analyzer. It runs
   [Ruff](https://docs.astral.sh/ruff/) with the quality configuration and

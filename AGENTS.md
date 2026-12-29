@@ -99,5 +99,7 @@ documentation, need neither.
 - Do not add third-party source code to the repository. Declare a dependency in
   `pyproject.toml` instead, and check that its license is compatible.
 - Add only source and other text files. Avoid binary files.
-- Do not change the copyright information of existing files. A new file gets
-  the copyright of its author.
+- Do not change or remove existing copyright notices. A new file gets the
+  copyright of its author. For significant additions to an existing file,
+  propose a notice of the author below the existing ones, and ask before
+  adding it: the user decides who the copyright holder is.

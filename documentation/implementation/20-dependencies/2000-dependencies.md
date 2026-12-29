@@ -93,6 +93,13 @@ SPDX-License-Identifier: MIT
     staging folder, e.g., `site@linux-native`, so that it is installed once
     per toolchain and removed with its staging folder. Packages with a
     toolchain keep their key, so existing staging folders stay valid.
+  * The keys are `[<installdir>/]<pkg>[@<toolchain>]`, without version, so
+    that an update finds the version it replaces. A key is unique, as a
+    folder has one version of a package per toolchain.
+  * The folder is read back from the key, and `package_install_action=copy`
+    is recorded as `install_action`. Without them, an update would leave
+    the replaced files in `installdir`, and a package would count as
+    installed after its staging folder was removed.
   * An `installdir` that leaves the staging folder, e.g., `../x` or an
     absolute path, is an error.
 
@@ -103,9 +110,13 @@ SPDX-License-Identifier: MIT
 * Specification: [SPEC-2101](../../specification/21-resolution/2100-resolution.md), [SPEC-2302](../../specification/23-language-packages/2300-language-packages.md)
 * Why: `rbbuild -FIp` recorded each dependency twice, once while installing
   and once while packaging, with different keys.
-* How: each build tool uses one key for all steps:
-  `[<namespace>/]<pkg>-<version>[@<toolchain>]` for packages of channels,
-  the PackageURL for Python packages.
+* How: each build tool uses one key for all steps: the package and its
+  version, with the namespace and the toolchain if any, for packages of
+  channels, e.g., `lib-1.0@linux-native` or `my-lib@1.0@linux-native`, and
+  the PackageURL for Python packages. Dependencies of dependencies have no
+  version in their key. The keys are only unique identifiers: rbbuild reads
+  nothing but the namespace from them, and the name, the version, and the
+  toolchain from the `package` section of the entry.
 
 
 ## Suffixes of plain components

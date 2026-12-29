@@ -396,6 +396,48 @@ def test_installdir_and_namespace(store):
     assert (store.staging() / 'extra/c/c.txt').exists()
 
 
+# The index of a former call names the folder of the replaced version
+@pytest.mark.trace('SPEC-2203')
+def test_update_in_installdir(store):
+    store.publish('b', '1.0.0.1', files={'bin.tar.gz': {'old.txt': 'b 1'}})
+    store.publish('b', '2.0.0.1', files={'bin.tar.gz': {'new.txt': 'b 2'}})
+    store.publish('c', '1.0.0.1', files={'bin.tar.gz': {'old.txt': 'c 1'}})
+
+    store.install(['b-1.0.0.1 installdir=tools', 'c'])
+    store.install(['b-2.0.0.1 installdir=tools', 'c'], keep=True)
+
+    assert [path.name for path in (store.staging() / 'tools').glob('*.txt')] == ['new.txt']
+    assert (store.staging() / 'old.txt').read_text() == 'c 1'
+
+
+@pytest.mark.trace('SPEC-2202', 'SPEC-2203')
+def test_update_of_copied_archives(store):
+    store.publish('b', '1.0.0.1', files={'old.tar.gz': {'b.txt': 'b 1'}})
+    store.publish('b', '2.0.0.1', files={'new.tar.gz': {'b.txt': 'b 2'}})
+
+    store.install(['b-1.0.0.1 package_install_action=copy'])
+    store.install(['b-2.0.0.1 package_install_action=copy'], keep=True)
+
+    assert [path.name for path in store.staging().glob('*.tar.gz')] == ['new.tar.gz']
+
+
+@pytest.mark.trace('SPEC-2201', 'SPEC-2203')
+def test_clean_and_install_in_installdir(store):
+    store.publish('b', '1.0.0.1')
+    (store.project / 'CMakeLists.txt').write_text('project(app)\n')
+    deps = ['b installdir=tools']
+    for toolchain in ('linux-native', 'linux-ubuntu-armhf'):
+        store.install(deps, '-t', toolchain, keep=True)
+
+    store.rbbuild.run(['-cf', '-t', 'linux-native'])
+    assert not store.staging('linux-native').exists()
+    index = json.loads((store.project / 'staging/staging-indexdb.json').read_text())
+    assert list(index) == ['tools/b@linux-ubuntu-armhf']
+
+    store.install(deps, '-t', 'linux-native', keep=True)
+    assert (store.staging('linux-native') / 'tools/b/b.txt').exists()
+
+
 @pytest.mark.trace('SPEC-2201')
 @pytest.mark.parametrize('installdir', ['../outside', '/tmp/outside'])
 def test_installdir_outside_of_staging(store, installdir):

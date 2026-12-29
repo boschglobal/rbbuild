@@ -22,6 +22,23 @@ for the complete contribution guide.
 - Do not include style changes to existing code in unrelated changes.
 - Do not leave dead or commented-out code behind.
 
+## Order of work
+
+Every change of the behavior is developed in this order:
+
+1. Add or change the requirements and the specification items, together with
+   the tests that verify them. Run the new tests: they must fail because the
+   behavior is missing, not for another reason.
+2. Show the items and the tests to the user, and wait for their approval. Do
+   not change the code before.
+3. Change the code until all tests pass. Then update the implementation
+   documents, the user manual, and the changelog. If an item or a test turns
+   out to be wrong, ask before changing it.
+
+A bug fix that restores specified behavior needs no new item, only a test that
+fails without the fix. Changes that keep the behavior, e.g., refactoring or
+documentation, need neither.
+
 ## Testing
 
 - rbbuild default venv should be used as documented under `~/.cache/rbbuild`.

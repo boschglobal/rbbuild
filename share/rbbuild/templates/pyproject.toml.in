@@ -41,7 +41,7 @@ build-backend = 'rbbuild.buildsystem.build'
 # If not present, it will auto-detect based on present package manager files (e.g., CMakeLists.txt).
 #
 # [tool.rbbuild]
-# build-tools = ['rbbuild', 'cmake', 'pypa', 'npm']  # available build toolchains
+# build-tools = ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']  # available build toolchains
 # documentation-tools = ['pandoc', 'sphinx']
 # test-tools = ['pytest']                            # tools for rbbuild -T (default: auto-detect)
 # sca-tools = ['ruff']                               # tools for rbbuild --sca

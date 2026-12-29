@@ -174,7 +174,8 @@ Single-shot actions will execute and cannot be chained:
   `Dockerfile` creates a container image definition for the build tool `docker` (see
   [rbbuild.toml](rbbuild.toml.md)) and adds the entry `[docker.app]` (or
   `[tool.rbbuild.docker.app]`) to the project configuration, unless the project already
-  defines an image. For Python projects, the image installs the wheels of the `python`
+  defines an image. If the project has neither `rbbuild.toml` nor `pyproject.toml`,
+  `rbbuild.toml` is created as well. For Python projects, the image installs the wheels of the `python`
   packaging entries and runs the first script of `[project.scripts]`:
 
   ```

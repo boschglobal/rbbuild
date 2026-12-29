@@ -18,7 +18,8 @@ SPDX-License-Identifier: MIT
 * [SPEC-1302] A repository with C or C++ sources shall build and package
   with the created files. ([REQ-0108](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
 * [SPEC-1303] `Dockerfile` shall add the image `[docker.app]` to the
-  configuration of the repository, unless it defines an image. ([REQ-0108](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+  configuration of the repository, unless it defines an image. If the
+  repository has no configuration, `rbbuild.toml` shall be created, too. ([REQ-0108](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
 * [SPEC-1304] The files shall be created from Jinja2 templates, taken from
   the folder `templates` of the profile, then of the profiles it imports,
   then of rbbuild. An undefined variable shall be an error. The variables

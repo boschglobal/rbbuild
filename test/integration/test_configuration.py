@@ -315,6 +315,22 @@ def test_generate_dockerfile(rbbuild, project, images):
         assert list(tomllib.load(fd)['docker']) == images
 
 
+# Without a configuration, rbbuild.toml is the same as without --generate-files,
+# followed by the image
+@pytest.mark.trace('SPEC-1303')
+def test_generate_dockerfile_without_configuration(rbbuild):
+    config = rbbuild.workdir / 'rbbuild.toml'
+    rbbuild.run(['-g', '.', '--generate-files', 'rbbuild.toml'])
+    template = config.read_text()
+    config.unlink()
+
+    rbbuild.run(['-g', '.', '--generate-files', 'Dockerfile'])
+
+    assert sorted(path.name for path in rbbuild.workdir.iterdir()) == ['Dockerfile', 'rbbuild.toml']
+    assert config.read_text().startswith(template)
+    assert tomllib.loads(config.read_text()) == {'docker': {'app': {'inputs': []}}}
+
+
 @pytest.mark.trace('SPEC-1304')
 def test_generate_from_templates_of_profiles(rbbuild):
     base = _write_profile(_user_config(rbbuild), 'base', "[profile]\nimport = 'test'\n")

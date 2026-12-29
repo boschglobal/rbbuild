@@ -16,18 +16,18 @@
 # files  = ['some-source-file', '$STAGING/from-deps', '$OBJ/binary']
 
 # [rbbuild]
-# build-tools = ['rbbuild', 'cmake', 'pypa', 'npm']
+# build-tools = ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']
 # actions   = ['setup', 'build']
 # documentation-tools = ['pandoc', 'sphinx']
 # test-tools = ['ctest', 'pytest']
 # sca-tools = ['ruff']
 
 # [cmake]
-# cmake_defines = []
+# cmake-defines = []
 
 # [oss]
 # users = []
-# ignore_files = []
-# ignore_folders = []
-# ignore_extensions = []
+# ignore-files = []
+# ignore-folders = []
+# ignore-extensions = []
 

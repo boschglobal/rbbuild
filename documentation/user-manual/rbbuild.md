@@ -468,7 +468,6 @@ interfacing:
 | RBB_CHANNEL                | Select the channel or channels (`-C` has precedence) |
 | RBB_DEFAULT_CHANNEL        | (ignored)                                      |
 | RBB_TOOLCHAIN_ID           | Select the toolchain (`-t` has precedence)     |
-| RELEASE_BUILD              | release modifier for rbbuild --version strings |
 
 
 # RBPackage: create installer packages

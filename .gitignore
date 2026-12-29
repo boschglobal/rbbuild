@@ -8,7 +8,7 @@ staging
 **/__pycache__
 .pytest_cache
 .coverage
-.claude
+.claude/settings.local.json
 .ruff_cache
 .scannerwork
 .vscode

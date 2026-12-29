@@ -343,6 +343,67 @@ We follow these principles when documenting code:
   version: one short line per change, without minor bug fixes.
 
 
+### Versions
+
+- `version` in `pyproject.toml` names the next release, with the suffix `.dev1`
+  until it is released, e.g., `6.1.dev1`. All builds then have
+  [development versions](documentation/user-manual/repository-services.md#development-versions),
+  e.g., `6.1.3180.0.dev1+main`, which sort before the release.
+- A release is the commit with the tag of its version, e.g., `6.0.3118.0`.
+- A minor version may contain breaking changes. They are listed first in the
+  changelog.
+
+
+### Releases
+
+A release is built once, and the same files are published everywhere. The skill
+`prepare-release` in `.claude/skills` guides AI coding assistants through these
+steps.
+
+**Prepare** (pull request):
+
+1. `rbbuild -T` and `rbbuild --sca` pass.
+2. `CHANGELOG.md` covers all changes for users since the last tag. Replace "(not
+   yet released)" by "(released YYYY-MM-DD)".
+3. Remove the suffix `.dev1` from `version` in `pyproject.toml`, e.g., `6.1`. It is the
+   version of the changelog.
+
+**Build** (after the merge), in a new clone of `main`, because the manifest names
+the repository and the commit:
+
+```shell
+git clone git@github.com:boschglobal/rbbuild.git rbbuild-release
+cd rbbuild-release
+export RBB_PACKAGE_VERSION=6.1.3200.0
+git tag $RBB_PACKAGE_VERSION
+rbbuild -P standalone -FI
+rbbuild -P standalone -sbp
+```
+
+The version consists of `version` in `pyproject.toml`, the revision of the day (the
+third number of `rbbuild --version`), and 0. It is set explicitly, because a build
+on another day would get another revision. Use the profile `standalone`, because
+the manifest and the SBOM name the profile. Then test the files in `obj/none-any`:
+
+```shell
+uvx twine check obj/none-any/*.whl obj/none-any/*.tar.gz
+uv venv /tmp/rbbuild-test
+uv pip install --python /tmp/rbbuild-test obj/none-any/*.whl
+/tmp/rbbuild-test/bin/rbbuild -P standalone --version   # the version of the tag
+```
+
+**Publish** (maintainers). A version on PyPI cannot be replaced:
+
+1. `git push origin $RBB_PACKAGE_VERSION`
+2. Create a GitHub release of the tag, with the wheel, the source distribution,
+   the manifest, and the SBOM of `obj/none-any`.
+3. `uv publish obj/none-any/*.whl obj/none-any/*.tar.gz`
+
+**Next version** (pull request), right after the release: increase `version` in
+`pyproject.toml` and add the suffix, e.g., `6.2.dev1`, and add a section "(not yet
+released)" to `CHANGELOG.md`.
+
+
 ### Pull Requests
 
 Pull Requests are our main vehicle for submitting, reviewing and merging new

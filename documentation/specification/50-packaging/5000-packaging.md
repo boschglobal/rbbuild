@@ -26,3 +26,7 @@ packaging of CMake projects in [rbbuild.md](../../user-manual/rbbuild.md).
   ([SPEC-2004](../20-declaration/2000-declaration.md)). ([REQ-0502](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))
 * [SPEC-5004] The components of all build tools of a repository shall form
   one package. ([REQ-0501](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))
+* [SPEC-5005] Files that a CMake project installs without `COMPONENT` after
+  `include(RBBuild)` shall form the component `default`. Other than in
+  [SPEC-5001](5000-packaging.md), its archive shall be named without the
+  component: `<package>-<version>[-<toolchain>].<suffix>`. ([REQ-0502](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))

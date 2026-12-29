@@ -511,9 +511,14 @@ install(
 RBPackage()
 ```
 
-In this case, `rbbuild --stage` will install all files as specified by `install()`,
-however, only targets belonging to COMPONENT "prod" will be packaged in the
-final package.
+In this case, `rbbuild --stage` will install all files as specified by `install()`.
+`rbbuild -p` creates an archive for each component, here `prod` and `dev`, or only
+for the components listed in `RBPACKAGE_COMPONENTS`.
+
+Files installed without `COMPONENT` form the component `default`, whose archive has
+no component in its name, e.g., `demo-1.2.3.4-linux-native.tar.xz`. This requires
+`include(RBBuild)` before `install()`; otherwise, CMake names the component
+`Unspecified`.
 
 
 # Custom build scripts with rbbuild

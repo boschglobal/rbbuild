@@ -7,6 +7,7 @@
 # which needs no compiler.
 
 import json
+import shutil
 import sys
 import tarfile
 import zipfile
@@ -39,11 +40,11 @@ def project(rbbuild, monkeypatch):
 
 # Builds and packages the project with the given [packaging] sections and
 # returns the components of the manifest by name
-def _package(rbbuild, packaging: str) -> dict:
+def _package(rbbuild, packaging: str, toolchain: str = 'none-any') -> dict:
     (rbbuild.workdir / 'rbbuild.toml').write_text(
         f"[project]\nname = 'demo'\nversion = '1.2.3.4'\n\n{packaging}")
     rbbuild.run(['-sbp'])
-    manifest = json.loads((rbbuild.workdir / 'obj/none-any/manifest.json').read_text())
+    manifest = json.loads((rbbuild.workdir / 'obj' / toolchain / 'manifest.json').read_text())
     return {component['name']: component for component in manifest['package']['components']}
 
 
@@ -74,6 +75,37 @@ files = [{src = '$OBJ/bin/*', strip = '$OBJ/'}, {src = '$OBJ/lib/*', strip = '$O
     assert archive['filename'] == 'demo-1.2.3.4-bin.tar.xz'
     assert _names(project.workdir / 'obj/none-any' / archive['filename']) == [
         'bin/prog', 'lib/libx.so', 'lib/libx.so.debug']
+
+
+# The project has no language, so it needs no compiler
+@pytest.mark.skipif(shutil.which('cmake') is None, reason='cmake is required')
+@pytest.mark.trace('SPEC-5003', 'SPEC-5005')
+@pytest.mark.parametrize('component, archives', [
+    ('dev', {'default': ('demo-1.2.3.4-linux-native.tar.xz', ['share/app.txt']),
+             'dev': ('demo-1.2.3.4-linux-native-dev.tar.xz', ['include/app.h'])}),
+    # The same component, named explicitly
+    ('default', {'default': ('demo-1.2.3.4-linux-native.tar.xz',
+                             ['include/app.h', 'share/app.txt'])}),
+])
+def test_cmake_install_without_component(project, component, archives):
+    (project.workdir / 'rbbuild-build.sh').unlink()
+    (project.workdir / 'app.txt').write_text('app\n')
+    (project.workdir / 'app.h').write_text('\n')
+    (project.workdir / 'CMakeLists.txt').write_text(f'''cmake_minimum_required(VERSION 3.25)
+project(demo NONE)
+include(RBBuild)
+install(FILES app.txt DESTINATION share)
+install(FILES app.h DESTINATION include COMPONENT {component})
+RBPackage()
+''')
+
+    components = _package(project, '', toolchain='linux-native')
+
+    del components['sbom']
+    assert {name: component['filename'] for name, component in components.items()} == {
+        name: filename for name, (filename, _) in archives.items()}
+    for filename, files in archives.values():
+        assert _names(project.workdir / 'obj/linux-native' / filename) == files
 
 
 @pytest.mark.trace('SPEC-5002')

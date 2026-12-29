@@ -83,3 +83,55 @@ SPDX-License-Identifier: MIT
   the package scan to the build folder and retrieves no reports of
   dependencies; retrieving them is planned ([SPEC-5307](../../specification/53-oss/5300-oss.md)). `rbbuild --licenses` lists a dependency once, also if several
   packages require it. The manifest omits supplier fields without a value.
+
+
+## File names of CMake components
+
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
+* Specification: [SPEC-5005](../../specification/50-packaging/5020-cmake.md), [SPEC-5007](../../specification/50-packaging/5020-cmake.md), [SPEC-5010](../../specification/50-packaging/5020-cmake.md)
+* Why: rbbuild once derived the components from the file names and removed
+  the component `default` from them, by renaming the files of CPack. Since
+  the manifest lists the files, the names carry no meaning. The special
+  names also caused errors: the DEB files of all components had the same
+  name and replaced each other, and the names of `default` in RPM format
+  and of the formats `TBZ2`, `TZST`, and `TZ` differed from the manifest,
+  which then listed files that did not exist.
+* How: the files have the default names of CPack, so `default` is a component
+  like any other. The exception is `DEB`, whose files are named `.ipk`,
+  because consumers and the installer `opkg` select them by this suffix.
+  A listed file that does not exist is an error.
+
+
+## Components of several build tools
+
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
+* Specification: [SPEC-5006](../../specification/50-packaging/5000-packaging.md)
+* Why: a `[packaging]` section and a CMake component of the same name wrote
+  the same file, so the files of the section were lost, and the manifest
+  listed the component twice.
+* How: name and suffix identify a component for its consumers, so the
+  components of each build tool are compared with those of the previous
+  tools. Merging the files was rejected: CPack and the `[packaging]` section
+  create complete archives. One build tool may still create several files of
+  a component, e.g., with `RBPACKAGE_CUSTOM_ARTIFACTS`.
+
+
+## CMake projects without `RBPackage()`
+
+* Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)
+* Specification: [SPEC-5012](../../specification/50-packaging/5020-cmake.md)
+* Why: an existing CMake project can be wrapped by adding only
+  `rbbuild.toml`, whose `[packaging]` sections select the files. Requiring
+  `RBPackage()` as well meant a `CMakeLists.txt` that nests the project.
+* How:
+  * Only `RBPackage()` writes `generated/cmake.properties` when CMake sets up
+    the build. Without this file, CMake is skipped. The target `package` is no
+    indication, because projects that use CPack themselves have it, too; their
+    packages follow neither the version nor the components of rbbuild. The
+    file is removed before each setup, so that a removed `RBPackage()` takes
+    effect.
+  * Skipping CMake is the intended use with `[packaging]`, so there is no
+    warning. If no build tool creates a component, a missing `RBPackage()` or
+    `[packaging]` section is the likely reason, so this is an error. Other
+    projects may have no components, e.g., a package that only has
+    dependencies.

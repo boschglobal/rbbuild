@@ -318,6 +318,28 @@ def test_pypa_manifest_licenses_are_not_raw_classifiers(pypa_mocked, rbbuild):
     )
 
 
+# Another build backend is called with uv
+@pytest.mark.trace('SPEC-5014')
+def test_pypa_components_of_other_backend(pypa_mocked, rbbuild, monkeypatch):
+    from rbbuild.buildsystem import pypa as pypa_mod
+
+    pyproject = rbbuild.workdir / 'pyproject.toml'
+    pyproject.write_text(pyproject.read_text().replace(
+        'rbbuild.buildsystem.build', 'setuptools.build_meta'))
+    commands = []
+    monkeypatch.setattr(pypa_mod.PyPA, 'uv', lambda self, *args, **kwargs: commands.append(args[0]))
+    rbbuild.run(['-I'])
+
+    rbbuild.run(['-sbp'])
+
+    assert 'build' in commands
+    manifest = json.loads(
+        (rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json').read_text())
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert components['wheel'] == 'testproject-1.0-py3-none-any.whl'
+    assert components['sdist'] == 'testproject-1.0.tar.gz'
+
+
 # ---------------------------------------------------------------------------
 # rbbuild-native Python packaging (build-backend = rbbuild.buildsystem.build)
 #
@@ -415,6 +437,7 @@ def test_rbbuild_python_pkg_wheel_dist_info(rbbuild_python_project, rbbuild):
 
 
 # Both sdist and wheel must appear as components in manifest.json.
+@pytest.mark.trace('SPEC-5013')
 def test_rbbuild_python_pkg_manifest_contains_sdist_and_wheel(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     manifest_path = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json'
@@ -453,6 +476,25 @@ shared-data = [
 '''
 
 _SHARED_CONFIG_CFG = '[defaults]\nkey=value\n'
+
+
+@pytest.mark.trace('SPEC-5013')
+def test_rbbuild_python_pkg_several_wheels(rbbuild_python_project, rbbuild):
+    config = rbbuild.workdir / 'rbbuild.toml'
+    config.write_text(f'''{config.read_text()}
+[packaging.tools]
+type = "python"
+files = [{{src = "testpkg"}}]
+''')
+
+    rbbuild.run(['-sbp'])
+
+    manifest = json.loads(
+        (rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json').read_text())
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert set(components) == {'lib', 'lib_sdist', 'tools', 'tools_sdist', 'sbom'}
+    assert components['lib'].startswith('testpkg_lib-')
+    assert components['tools'].startswith('testpkg_tools-')
 
 
 @pytest.fixture

@@ -149,6 +149,11 @@ SPDX-License-Identifier: MIT
     for repository services.
 - rbbuild source code has a new home: <https://github.com/boschglobal/rbbuild/>.
   The material in this repository is published under MIT License.
+- Files of the CMake component `default` are named with the component, e.g.,
+  `mypkg-1.2.3.4-linux-native-default.tar.xz`
+- `rbbuild -p` fails if several build tools create the same component, e.g., `[packaging.dev]`
+  and the CMake install component `dev`
+- CMake projects can be packaged with `[packaging]` sections, without calling `RBPackage()`
 
 
 # Older versions

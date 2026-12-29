@@ -116,4 +116,3 @@ SPDX-License-Identifier: MIT
   that the paths of images stay relative to the repository root.
   `PANDOCFILTER_CLEANUP` was rejected: it removes the images when the filter
   ends, before pandoc builds the PDF.
-

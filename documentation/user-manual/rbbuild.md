@@ -28,7 +28,7 @@ top-level folder of a git repository:
 * `Jenkinsfile`: Interface file to Jenkins. If *Jenkinsfile.rbbuild*
   exists, it will be used instead of Jenkinsfile. This allows concurrent Jenkins jobs.
 * CMakeLists.txt: build and packaging information. Note: rbbuild builds projects with
-  plain CMakeLists.txt. Packaging requires extra instructions to be set.
+  plain CMakeLists.txt. Packaging requires extra instructions, see [CMake Integration](#cmake-integration).
 
 
 ### Deprecated files
@@ -279,8 +279,37 @@ include(RBBuild)                        # Main include to make rbbuild
 RBPackage()                             # Finalizes packaging. Must be at the end of the file.
 ```
 
-If these calls are not presents, functions like `rbbuild -p` will not work properly.
-However, (cross-) compiling any project with a standard CMakeLists.txt is possible with rbbuild.
+A project with a standard `CMakeLists.txt`, i.e., without these calls, can be
+(cross-) compiled with `rbbuild -sb`, too. To package an existing project without
+changing it, add an `rbbuild.toml` that selects the files with
+[`[packaging]` sections](rbbuild.toml.md#packagingpkgname):
+
+```toml
+[project]
+name    = 'zlib'
+version = '1.3'
+
+[packaging.runtime]
+type  = 'archive'
+files = [{src = '$OBJ/libz.so*', strip = '$OBJ/', dest = 'usr/lib'}]
+```
+
+`rbbuild -p` fails if there is neither a `[packaging]` section nor `RBPackage()`.
+Alternatively, nest the project in a `CMakeLists.txt` of your own to use `install()`
+and `RBPackage()`, see the example [zlib](../examples/zlib/README.md).
+
+rbbuild calls CMake with these settings:
+
+* `CMAKE_TOOLCHAIN_FILE`: the [toolchain file](#cmake-toolchain-files) of the
+  selected toolchain
+* `CMAKE_STAGING_PREFIX`: the staging folder with the installed dependencies
+* `CMAKE_MODULE_PATH`: the CMake modules of rbbuild and the folder `cmake` of the
+  staging folder, i.e., dependencies can provide CMake modules
+* `CMAKE_BUILD_TYPE`: `RELEASE`, or `DEBUG` with `rbbuild -d`
+* the `cmake-defines` of [rbbuild.toml](rbbuild.toml.md#cmake)
+
+`include(RBBuild)` appends the environment variables `RBB_EXTRA_C_FLAGS` and
+`RBB_EXTRA_CXX_FLAGS` to the compiler flags, e.g., `RBB_EXTRA_C_FLAGS=-O0 rbbuild -sb`.
 
 
 ## Version variables available in CMakeLists.txt
@@ -456,8 +485,8 @@ The following variables may be set in CMakeLists.txt:
 * `RBPACKAGE_CUSTOM_ARTIFACTS_<cmp>`: add custom packages to deployment that
                                       are not "installed" via CMake.
                                       `<cmp>` is the subcomponent name (case is ignored).
-* `RBPACKAGE_REQUIRES`: set package dependencies (e.g., "zlib >= 1.2.8")
-* `RBPACKAGE_DESCRIPTION`: text field to describe the package itself.
+* `RBPACKAGE_REQUIRES`: set package dependencies (e.g., "zlib >= 1.2.8", RPM only)
+* `RBPACKAGE_DESCRIPTION`: text field to describe the package itself (RPM only).
                            Append `_<cmp>` to define per subcomponent descriptions.
 * `RBPACKAGE_SOURCE_DIRS`: Package source directories for Doxygen
                            (CMake list or semi-colon separated string).
@@ -515,10 +544,32 @@ In this case, `rbbuild --stage` will install all files as specified by `install(
 `rbbuild -p` creates an archive for each component, here `prod` and `dev`, or only
 for the components listed in `RBPACKAGE_COMPONENTS`.
 
-Files installed without `COMPONENT` form the component `default`, whose archive has
-no component in its name, e.g., `demo-1.2.3.4-linux-native.tar.xz`. This requires
+Files installed without `COMPONENT` form the component `default`. This requires
 `include(RBBuild)` before `install()`; otherwise, CMake names the component
 `Unspecified`.
+
+
+## Package files
+
+`RBPackage` creates a file for each component and each
+[CPack generator](https://cmake.org/cmake/help/latest/manual/cpack-generators.7.html)
+of `RBPACKAGE_GENERATOR`, e.g., `set(RBPACKAGE_GENERATOR TXZ RPM)`. The files are
+named `<package>-<version>-<toolchain>-<component>.<suffix>`, e.g.,
+`demo-1.2.3.4-linux-native-dev.tar.xz`:
+
+| Generator            | Suffix                                    |
+|----------------------|-------------------------------------------|
+| `TXZ` (default)      | `tar.xz`                                  |
+| `TGZ`, `TBZ2`, `TZST`, `TZ` | `tar.gz`, `tar.bz2`, `tar.zst`, `tar.Z` |
+| `TAR`, `ZIP`, `7Z`   | `tar`, `zip`, `7z`                        |
+| `DEB`                | `ipk`                                     |
+| `RPM`                | `rpm` (requires `rpmbuild`)               |
+
+The files of `RBPACKAGE_CUSTOM_ARTIFACTS_<cmp>` keep their names. They must have a
+suffix and be located in the repository, e.g., in the build folder.
+
+A component must not be created by several build tools with the same suffix, e.g.,
+by `[packaging.dev]` and `COMPONENT dev`.
 
 
 # Custom build scripts with rbbuild

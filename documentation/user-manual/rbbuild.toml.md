@@ -334,7 +334,7 @@ Each dependency entry can carry one or more *configuration flags*:
 
 | Flag | Description | Example |
 |---|---|---|
-| `component(s)` | One or more sub-components to be processed. If not specified, all components are selected. The component `default` is treated specially: it will not generate a subcomponent part in the resulting file string. | `components=default`<br>`components=licenses,dev` |
+| `component(s)` | One or more sub-components to be processed. If not specified, all components are selected. | `components=default`<br>`components=licenses,dev` |
 | `suffix(es)` | One or more file suffixes to be processed. | `suffix=tar.xz`<br>`suffixes=rpm,tar.gz` |
 | `build_only` | Marks the package as build-time-only. It and its transitive dependencies are installed for your own build, but are not installed by consumers of your package. See [Dependency Resolution](#dependency-resolution). | `build_only` |
 | `traverse` | Defaults to `1`. With `traverse=0`, the package itself is installed, but none of its transitive dependencies are resolved, installed or passed on to consumers. Implies `build_only`. Use this when the transitive dependencies are irrelevant or provided by other means. `no_traverse` is still accepted as an alias of `traverse=0`; specifying both with contradicting values is an error. | `traverse=0` |

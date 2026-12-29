@@ -478,17 +478,41 @@ class RBBuildMain:
         # write_manifest() is called once after all tools so the manifest and
         # SBOM capture every component, including pypa sdist/wheel.
         rbbuild_tool = None
-        for pkgman in self.build_tools():
+        build_tools = self.build_tools()
+        for pkgman in build_tools:
             if hasattr(pkgman, 'package'):
                 term.debug(f'Packaging ... ({type(pkgman).__name__})')
+                known = list(self.mypkg.components)
                 pkgman.package(self.mypkg)
+                self._check_components(known, self.mypkg.components[len(known):])
             if hasattr(pkgman, 'tools'):
                 self.mypkg.tools.extend(tool for tool in pkgman.tools() if tool)
             if isinstance(pkgman, RBBuild):
                 rbbuild_tool = pkgman
 
+        if not self.mypkg.components and any(
+                isinstance(tool, CMake) and not tool.calls_rbpackage for tool in build_tools):
+            raise RuntimeError(
+                'The CMake project has nothing to package: no section '
+                '[packaging.<name>] of rbbuild.toml selects files, and '
+                'CMakeLists.txt does not call RBPackage().')
+
         if rbbuild_tool:
             rbbuild_tool.write_manifest(self.mypkg)
+
+
+    # A component comes from one build tool. A build tool may create several
+    # files of a component, e.g., with RBPACKAGE_CUSTOM_ARTIFACTS.
+    @staticmethod
+    def _check_components(known: List[Component], added: List[Component]):
+        names = {(component.name, component.suffix) for component in known}
+        for component in added:
+            if (component.name, component.suffix) in names:
+                raise RuntimeError(
+                    f'Several build tools create the component "{component.name}" '
+                    f'({component.suffix}). Rename one of them, e.g., the '
+                    'section [packaging.<name>] or the install COMPONENT in '
+                    'CMakeLists.txt.')
 
 
     def _load_pkg_for_publish(

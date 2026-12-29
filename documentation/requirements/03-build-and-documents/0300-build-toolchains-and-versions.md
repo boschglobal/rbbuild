@@ -29,5 +29,10 @@ SPDX-License-Identifier: MIT
   Windows and Visual Studio Code.
 * [REQ-0309] The build shall support the common needs of development, e.g.,
   debug builds, parallel jobs, and the removal of build results.
+* [REQ-0319] Repositories with a standard `CMakeLists.txt` shall be buildable
+  without changes, e.g., the sources of a third-party library.
+* [REQ-0320] A CMake project shall get access to the features of the rbbuild
+  suite, e.g., the version, the dependencies, and the packaging, with a few
+  instructions in its `CMakeLists.txt`.
 * [REQ-0317] (experimental) The rbbuild suite shall build repositories with
   npm.

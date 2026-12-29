@@ -15,6 +15,9 @@ packaged with rbbuild.
 * By wrapping the original ZLIB package, CMakeLists.txt in the top
   level folder acts as rbbuild wrapper. This way, (cross-) building
   and packaging of ZLIB is possible using standard rbbuild commands.
+* If the files to package can be selected in `rbbuild.toml`, no wrapper is
+  needed, see
+  [CMake Integration](../../user-manual/rbbuild.md#cmake-integration).
 
 # Description
 

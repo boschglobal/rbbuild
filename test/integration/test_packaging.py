@@ -81,10 +81,10 @@ files = [{src = '$OBJ/bin/*', strip = '$OBJ/'}, {src = '$OBJ/lib/*', strip = '$O
 @pytest.mark.skipif(shutil.which('cmake') is None, reason='cmake is required')
 @pytest.mark.trace('SPEC-5003', 'SPEC-5005')
 @pytest.mark.parametrize('component, archives', [
-    ('dev', {'default': ('demo-1.2.3.4-linux-native.tar.xz', ['share/app.txt']),
+    ('dev', {'default': ('demo-1.2.3.4-linux-native-default.tar.xz', ['share/app.txt']),
              'dev': ('demo-1.2.3.4-linux-native-dev.tar.xz', ['include/app.h'])}),
     # The same component, named explicitly
-    ('default', {'default': ('demo-1.2.3.4-linux-native.tar.xz',
+    ('default', {'default': ('demo-1.2.3.4-linux-native-default.tar.xz',
                              ['include/app.h', 'share/app.txt'])}),
 ])
 def test_cmake_install_without_component(project, component, archives):

@@ -106,7 +106,7 @@ uv pip install -e .[ui] --group dev
 ```
 
 2. To run the rbbuild test suite after setting up the developer environment, see
-[Tests](documentation/developer-manual/tests.md).
+[Test suite](CONTRIBUTING.md#test-suite).
 
 
 ## Usage

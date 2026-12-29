@@ -362,8 +362,8 @@ the list of installed profiles. The currently selected profile will be marked
 with a green `*` symbol.
 
 Profiles are usually provided by installed profile packages. These register
-themselves as configuration roots (entry-point group `rbbuild.config`, see the
-developer manual), so that their profiles and the remote services shared by all
+themselves as configuration roots (entry-point group `rbbuild.config`, see
+[Plugins](plugins.md#profile-packages)), so that their profiles and the remote services shared by all
 profiles are found without any further setup. In the list of profiles, such
 profiles are marked as `plugin`.
 

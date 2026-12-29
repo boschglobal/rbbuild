@@ -22,7 +22,7 @@ from rbbuild.ui.pkq.history import PkqHistory
 # GUI-specific layer for the pkq GUI, bridging the Qt view classes
 # with the rbbuild v6 dependency-injection container. Query business logic
 # itself lives in rbbuild.query.Query, shared with the pkq CLI (pkq.py).
-# See documentation/developer-manual/gui_architecture.md.
+# See documentation/implementation/00-suite/0010-gui.md.
 class PkqController:
 
     DEFAULT_TOOLCHAIN = '<default>'  # virtual dropdown entry restoring the platform's default toolchain

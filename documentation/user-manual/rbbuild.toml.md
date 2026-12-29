@@ -163,7 +163,7 @@ can be specified with the following fields:
 
   `wheel-tag` requires `platform-specific = true`. Using any of the two keys
   with another type is an error. A package with a platform-specific wheel needs a toolchain
-  (`-t`, or CMake in the project), see [architecture](../developer-manual/architecture.md). See the examples
+  (`-t`, or CMake in the project). See the examples
   [python-ctypes-c](../examples/python-ctypes-c/README.md) and
   [python-cext-c](../examples/python-cext-c/README.md).
 

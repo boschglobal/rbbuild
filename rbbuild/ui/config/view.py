@@ -36,7 +36,7 @@ _TOML_STYLE = get_style_by_name('default')
 # threading a merged text through each section controller's
 # patch_into_text() in turn. Every sub-tab's widgets and the preview are
 # editable immediately; "Save" just writes the file - see
-# documentation/developer-manual/gui_architecture.md.
+# documentation/implementation/00-suite/0010-gui.md.
 class ConfigEditorView(QWidget):
 
     _MAXIMIZE_SYMBOL = '🗖'

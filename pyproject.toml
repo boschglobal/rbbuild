@@ -151,13 +151,6 @@ shared-data = [
 
 
 [tool.rbbuild.pandoc.requirements]
-[tool.rbbuild.pandoc.developer-manual]
-files = [
-    'CONTRIBUTING.md',
-    'documentation/developer-manual/**/*.md',
-    '$GENERATED_DEPS_DIAGRAM',       # obj/any/documentation/deps_diagram.md
-    '$GENERATED_MANIFEST_DIAGRAM',   # obj/any/documentation/manifest_diagram.md
-]
 files = [
     'documentation/requirements/**/*.md',
 ]

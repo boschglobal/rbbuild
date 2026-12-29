@@ -32,8 +32,8 @@ class _NavState(NamedTuple):
 # Top-level content widget for the pkq (package query) tool. Composes the
 # query bar, results tree, filter bar and properties panel, all backed by a
 # single PkqController. on_profile_change is called with the newly picked
-# profile name (see "Switching profile" in
-# documentation/developer-manual/gui_architecture.md); active_deps/
+# profile name (see "Switching toolchain, channel, and profile" in
+# documentation/implementation/00-suite/0010-gui.md); active_deps/
 # on_active_deps_change/deps_drop_target wire up "Add to deps list" and
 # drag-and-drop in PkqPackagesTreeFrame (see add_to_deps() below).
 class PkqView(QWidget):

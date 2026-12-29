@@ -51,14 +51,16 @@ A channel selects a location in a remote service. Its entries in `[profile.chann
 
 The channel types are:
 
-* `rbbuild`: packages built by rbbuild. Each package version has a `manifest.json` per
-  toolchain next to its component files, see
-  [Versioning and Artifactory Mapping](../developer-manual/architecture.md).
+* `rbbuild`: packages built by rbbuild. The files of a package version are stored in
+  `<root-path>/<name>/<version>/`: the components
+  `<name>-<version>[-<toolchain>]-<component>.<suffix>` and a manifest per toolchain,
+  `<name>-<version>[-<toolchain>]-manifest.json`. Packages without toolchain have no
+  toolchain in their file names, and plain components keep the name of their file.
 * `plain`: arbitrary files. The manifest is generated from the files of the version folder.
 * `pypi`: PyPI repository (Artifactory only). Like `plain`, the manifest is generated.
 * `install`: installs packages on a host instead of storing them, see
   [Install channels](#install-channels).
-* A type provided by a plugin package.
+* A type provided by a plugin package, see [Plugins](plugins.md).
 
 ### Authentication
 
@@ -74,7 +76,7 @@ All downloaded manifests and components are cached in the dist path, see
 This works the same for all service types.
 
 Publishing a version that already exists in the channel is a version conflict for all service
-types, see [Version folders](../developer-manual/architecture.md#version-folders).
+types, see the action `publish` of [rbbuild](rbbuild.md#actions).
 
 [promote](promote.md) copies packages inside the service if the source and destination channel
 use the same service type and the same account: the same URL for Artifactory, additionally the

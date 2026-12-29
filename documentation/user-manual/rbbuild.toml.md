@@ -33,19 +33,22 @@ The following fields in the project section are read by rbbuild:
 
 * `name`: the project name (defaults to the git repository name if not present)
 * `branch`: Sets branch name (defaults to git repository branch name, or "local")
-* `version`: String consisting of major and minor version, e.g., "1.2". While
-  packaging, rbbuild generates the remaining digits of the version string.
+* `version`: String with one to four parts of the version
+  `<major>.<minor>.<revision>.<build>`, usually major and minor, e.g., "1.2". A missing
+  major or minor number is 0, e.g., "1" means "1.0". rbbuild generates the remaining
+  digits of the version string: the revision from the date and the build number from
+  `BUILD_NUMBER` or `GITHUB_RUN_NUMBER`, else 0. A third part, e.g., "1.2.3", pins the
+  revision, and a fourth part, e.g., "1.2.3.4", also pins the build number: the CI does
+  not override them. `RBB_PACKAGE_VERSION` replaces `version`.
   Note: in pyproject.toml, the entry `dynamic = ['version']` is specified to allow the dynamic
   generation of version information. Using rbbuild itself, this is not necessary with rbbuild.toml.
-  If version field not present, "0.0" will be set.
-* `version-major`: major version digit (has higher precedence than version)
-* `version-minor`: minor version digit (has higher precedence than version)
-* `version-revision`: revision version digit (has higher precedence than version)
-* `version-build`: build version digit (has higher precedence than version)
 * `authors` and `maintainers`: List of dicts with name and email fields (same as pyproject.toml)
 * `license` and `license-files`: same as pyproject.toml (PEP 639). Without
   `license-files`, rbbuild includes the files that match `LICEN[CS]E*`,
   `COPYING*`, `NOTICE*`, and `AUTHORS*`.
+
+  `license` and the authors and maintainers are the license and the copyright of the
+  package in its manifest and SBOM, for all build tools.
 * `scripts`: Dict mapping command names to Python entry-point references of the form
   `module:function`. Each entry causes the installer (pip / uv) to create a
   platform-specific script wrapper in the environment's `bin` (or `Scripts` on Windows)
@@ -257,8 +260,8 @@ Section parameters apply to each component in the deps list
 By using double bracket ([[dependencies]]), more than one section may be defined. This allows
 the definition of structured dependencies, e.g., for different namespaces, platforms, or toolchains.
 
-If rbbuild.toml exists and contains a dependencies section, any deps or deps.json files will be
-ignored.
+A dependencies section together with a file `deps.json`, `deps`, or `deps.<suffix>` is an
+error.
 
 
 ### Examples
@@ -354,7 +357,8 @@ depend on is *nested*. A package is resolved to exactly one version.
    used and a warning is printed.
 4. Two nested requirements for different versions of the same package are an
    error, unless one of them is `build_only` or `traverse=0`.
-5. Listing the same package twice at the top level is an error.
+5. Entries of the same package at the top level are merged, e.g., to set flags for some
+   components. Entries with different versions are an error.
 6. A `traverse=0` package is installed without its dependencies, and its
    dependencies are not passed on to consumers.
 7. A package that is `build_only` only on some paths is installed for
@@ -455,7 +459,8 @@ CMake-specific parameters are configured in this section.
 ## [pandoc.<document-name>]
 
 This section contains pandoc-specific settings for a document. Accepted fields:
-* `files`: List of files (Python globs are allowed)
+* `files`: List of files (Python globs are allowed) and of placeholders of
+  [generated content](rbbuild.md#generated-content)
 * `lang`: main language of the document as BCP 47 tag, e.g., `en-US` or `de`;
   passed as `-M lang=<lang>`
 * `metadata`: table of further pandoc metadata, passed as `-M key=value`, e.g.,
@@ -472,7 +477,10 @@ Traceability of documents and tests, see [traceability.md](traceability.md).
 
 ## [sphinx.<document-name>]
 
-This section contains Sphinx-specific settings for a document. Accepted fields:
+This section contains Sphinx-specific settings for a document. `rbbuild -D` builds it as PDF
+with the [LaTeX builder](https://www.sphinx-doc.org/en/master/latex.html) of Sphinx and
+`lualatex`, with the fonts and paper size of [pandoc documents](rbbuild.md#pandoc-documents).
+It needs the TeX packages listed there and `makeindex`. Accepted fields:
 * `sourcedir`: Path to the Sphinx RST files
 * `title`: document title
 * `logo`: Path to an image that is taken as logo

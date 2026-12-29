@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 # General deps.json Structure
 
 > **Note:** `deps.json` is the legacy dependency format. Since rbbuild 6, [`rbbuild.toml`](rbbuild.toml.md) is the preferred format.
-> If `rbbuild.toml` contains a `[dependencies]` section, `deps.json` is ignored.
+> A `[dependencies]` section in `rbbuild.toml` together with `deps.json` is an error.
 > The dependency entry syntax, configuration flags, version format, and variable substitution are identical in both formats
 > and are documented in [rbbuild.toml — Dependencies](rbbuild.toml.md#dependencies-and-dependencies).
 
@@ -136,6 +136,33 @@ it also allows to convey meta-data for package SBOM generation. For example:
 
 In this example, `entry` is a URL string or a rbbuild package. All other hash
 items are called `attributes`.
+
+
+## SBOM Attributes
+
+The following attributes are written to the manifest and the SBOM of the
+package. They override the values of the manifest of the dependency.
+
+| Attribute          | Value                                                                    |
+|--------------------|--------------------------------------------------------------------------|
+| `licenses`         | List of SPDX license identifiers, or an SPDX license expression          |
+| `copyright`        | Copyright notice                                                         |
+| `supplier`         | Table with `name`, `email`, and `url`                                    |
+| `integration_type` | How the package uses the dependency: `static_link`, `dynamic_link`, `other` (a separate program), or `contains` (embedded as source) |
+| `component_type`   | A [CycloneDX component type](https://cyclonedx.org/docs/1.6/json/#components_items_type), default `application` |
+| `cpe`              | [CPE](https://nvd.nist.gov/products/cpe) name                            |
+| `ancestors`        | Packages the dependency is derived from, e.g., a modified OSS package: PackageURLs or entries such as `zlib-1.3.1` |
+
+In the [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) SBOM:
+
+* A dependency that is linked statically or embedded as source is nested in
+  the `components` of the package that uses it.
+* `dependencies` lists every dependency of every package, and `compositions`
+  marks those of rbbuild packages as complete.
+* The integration type is the property `rbbuild:integration_type`, and the
+  ancestors are the `pedigree` of the component.
+* The git repository and the CI job of a package are its external references
+  `vcs` and `build-meta`.
 
 
 ## Configuration Flags

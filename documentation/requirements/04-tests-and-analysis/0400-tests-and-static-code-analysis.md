@@ -21,6 +21,6 @@ SPDX-License-Identifier: MIT
   shall be checked with the tests, and a report shall be available for the
   documents.
 * [REQ-0407] (planned) The static code analysis shall also cover C and C++
-  code (#7).
+  code ([#7](https://github.com/boschglobal/rbbuild/issues/7)).
 * [REQ-0408] (planned) The results of the static code analysis, the tests,
-  and the coverage shall be sent to SonarQube (#7).
+  and the coverage shall be sent to SonarQube ([#7](https://github.com/boschglobal/rbbuild/issues/7)).

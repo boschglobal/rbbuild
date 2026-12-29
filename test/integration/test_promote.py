@@ -9,6 +9,7 @@ import pytest
 
 
 # Dry run with a valid package and channel mapping completes without error.
+@pytest.mark.trace('SPEC-6016')
 def test_promote_dry_run(promote):
     promote.run(['-n', '-m', 'sample-development:rbbuild-test', 'sample_tools-2.0.0.4'])
     output = promote.read_console()

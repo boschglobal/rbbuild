@@ -107,6 +107,11 @@ items of other documents that it references, e.g., `(REQ-0101, REQ-0102)`
 at the end of `SPEC-2001`. An item may also reference items of its own
 document, e.g., `SPEC-2002` in the text of `SPEC-2003`.
 
+A reference can also be a Markdown link to the file that defines the item,
+e.g., `[REQ-0101](../../requirements/01-ui/0100-devices.md)`, so that readers
+can follow it. A link must point to that file; an anchor after `#` is not
+checked. The trace documents of rbbuild use links for all references.
+
 Identifiers in code blocks are ignored, so that documents can show
 examples.
 
@@ -167,6 +172,22 @@ without rbbuild:
 markers = ['trace(*ids): items of the documents that the test verifies']
 ```
 
+Tests of other frameworks, e.g., CTest, reference items with a comment
+`trace:` followed by the identifiers, in `#` or `//` comments:
+
+```cmake
+# trace: SPEC-2003
+add_test(NAME booking COMMAND test_booking)
+```
+
+```cpp
+// trace: SPEC-2001, SPEC-2002
+TEST(Pages, Layout) { ... }
+```
+
+rbbuild reads the comments in the files of the test folders that match
+`test-files` (see Configuration), including Python files.
+
 
 ## Checks
 
@@ -180,6 +201,8 @@ any:
 * An identifier is defined twice.
 * An item references an unknown identifier.
 * A retired identifier is defined or referenced.
+* A link to an item points to another file than the one that defines it, or
+  to an unknown item.
 * An item references an item of a document that it does not refine, e.g., a
   requirement that references a specification item.
 * A test marker names an unknown, retired, or planned identifier, or an
@@ -233,6 +256,10 @@ To add the report to a PDF document, list `$GENERATED_TRACE_REPORT` in the
 report to the same folder as `rbbuild -T`, also if there are findings, and
 lists them in the report. Hence, `-D` and `-T` can run in any order.
 
+Items can link external sources, e.g., issues: the report lists the web
+links (`https://` or `http://`) in the text of each item in a column
+`Links`, if a document has any.
+
 ### Test results
 
 The report lists the tests that reference an item, not their results: the
@@ -254,6 +281,9 @@ the same pipeline. This holds if:
 * `tests`: list of folders with tests that reference items (default:
   `['test']`).
 * `marker`: name of the pytest marker (default: `trace`).
+* `test-files`: list of file name patterns of tests with `trace:` comments
+  (default: `['*.py', 'CMakeLists.txt', '*.cmake', '*.c', '*.cc', '*.cpp',
+  '*.cxx', '*.h', '*.hh', '*.hpp']`).
 
 `[trace.documents.<name>]`, one section per document:
 
@@ -271,3 +301,23 @@ the same pipeline. This holds if:
   `['REQ-0104']`.
 
 The order of the documents is the order of the trace report.
+
+
+## AI coding assistants
+
+AI coding assistants follow the rules of the repository, e.g., in
+`AGENTS.md` or `CLAUDE.md`. Rules that keep the documents traceable:
+
+* Ask before adding or changing requirements. Every new item gets a new
+  identifier; identifiers are never renumbered or reused. Dropped
+  identifiers are listed in `retired`.
+* Each specification item names the requirements it refines.
+* Tests reference the items they verify with the marker or a `trace:`
+  comment.
+* Run `rbbuild -T` with `trace` in `test-tools` before a change is done.
+
+For an example, see `AGENTS.md` of rbbuild. Spec-driven development
+frameworks such as [Spec Kit](https://github.com/github/spec-kit) number
+their requirements per feature, e.g., `FR-001`, which does not follow the
+identifiers of rbbuild; their documents are not supported.
+

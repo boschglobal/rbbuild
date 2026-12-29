@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 from enum import Enum
-from typing import Tuple, Iterator
+from packageurl import PackageURL
 
 from rbbuild.package.package import Package
 
@@ -84,28 +84,31 @@ class SBOM:
                 cdx['metadata']['licenses'] = [{'license': {'id': manifest.get('document_license')}}]
 
         cdx.setdefault('metadata', {})
-        cdx['metadata']['component'] =  self._cyclonedx_1_6_component(manifest['package'])
-
-        # TODO: rbbuild and CycloneDX are different w.r.t dependencies
-        # For CycloneDX, we need:
-        # * fill all dependencies in cdx["components"] as a flat list ("assembly")
-        # * fill all dependencies in cdx["dependencies"] as a flat list with "dependsOn" relations
-
+        cdx['metadata']['component'] = self._cyclonedx_1_6_component(manifest['package'])
 
         if 'dependencies' in manifest:
-            components = {}
-            deps = {}
-            top_ref = manifest['package'].get(
-                'purl',
-                f'{manifest["package"]["version_package"]}-{manifest["package"]["version_string"]}'
-            )
-            for comp, dep in self._cyclonedx_1_6_traverse_manifest_deps(manifest):
-                if comp['bom-ref'] not in components:
-                    components[comp['bom-ref']] = comp
-                deps[dep['ref']] = dep
+            components, assemblies, depends_on = {}, {}, {}
+            self._cyclonedx_1_6_traverse(manifest, components, assemblies, depends_on)
+            top_ref = _ref(manifest['package'])
             components.pop(top_ref, None)
-            cdx['components'] = list(components.values())
-            cdx['dependencies'] = list(deps.values())
+            # The manifest lists all installed packages at the top level: the
+            # package depends directly on those that no other one requires
+            nested = {ref for parent, refs in depends_on.items() if parent != top_ref for ref in refs}
+            depends_on[top_ref] = [ref for ref in depends_on[top_ref] if ref not in nested]
+            cdx['components'] = []
+            for ref, component in components.items():
+                parent = next((p for p in assemblies.get(ref, []) if p != top_ref), None)
+                if parent in components:
+                    components[parent].setdefault('components', []).append(component)
+                else:
+                    cdx['components'].append(component)
+            cdx['dependencies'] = [{'ref': ref, 'dependsOn': refs} for ref, refs in depends_on.items()]
+            complete = [ref for ref in depends_on if ref == top_ref or ref.startswith('pkg:rbbuild/')]
+            cdx['compositions'] = [{
+                'aggregate': 'complete',
+                'assemblies': complete,
+                'dependencies': complete,
+            }]
 
         if 'tools' in manifest:
             cdx.setdefault('metadata', {})
@@ -120,9 +123,10 @@ class SBOM:
     def _cyclonedx_1_6_tool(self, tool: dict) -> dict:
         component = {
             'type': 'application',
-            'manufacturer': {'name': tool['vendor']},
             'name': tool['name'],
         }
+        if tool.get('vendor'):
+            component['manufacturer'] = {'name': tool['vendor']}
         if tool.get('version'):
             component['version'] = tool['version']
         if tool.get('external_references'):
@@ -137,18 +141,40 @@ class SBOM:
             'name': package['version_package'],
             'version': package['version_string'],
         }
-        component['bom-ref'] = package.get('purl', f'{package["version_package"]}-{package["version_string"]}')
+        component['bom-ref'] = _ref(package)
         if 'purl' in package:
             component['purl'] = package['purl']
 
-        # TODO: git_hash/git_repo, integration_type
-        for field in ['copyright', 'licenses', 'ancestors', 'cpe']:
+        for field in ['copyright', 'licenses', 'cpe']:
             if field in package:
                 component[field] = package[field]
         supplier = self._cyclonedx_1_6_supplier(package.get('supplier') or {})
         if supplier:
             component['supplier'] = supplier
+        if package.get('ancestors'):
+            component['pedigree'] = {'ancestors': [_ancestor(a) for a in package['ancestors']]}
+        references = self._cyclonedx_1_6_references(package)
+        if references:
+            component['externalReferences'] = references
+        if package.get('integration_type'):
+            component['properties'] = [{'name': 'rbbuild:integration_type',
+                                        'value': package['integration_type']}]
         return component
+
+
+    # The sources and the CI job of a package
+    def _cyclonedx_1_6_references(self, package: dict) -> list:
+        references = []
+        git = package.get('git') or {}
+        if git.get('repo'):
+            reference = {'type': 'vcs', 'url': git['repo']}
+            comment = ', '.join(f'{key} {git[key]}' for key in ('hash', 'branch') if git.get(key))
+            if comment:
+                reference['comment'] = comment
+            references.append(reference)
+        if package.get('build_url'):
+            references.append({'type': 'build-meta', 'url': package['build_url']})
+        return references
 
 
     # CycloneDX organizationalEntity allows neither "email" nor a plain "url"
@@ -163,14 +189,40 @@ class SBOM:
         return entity
 
 
-    def _cyclonedx_1_6_traverse_manifest_deps(self, pkg: dict) -> Iterator[Tuple[dict, dict]]:
-        comp = self._cyclonedx_1_6_component(pkg['package'])
-        dep = { 'ref': pkg['package'].get('purl', f'{pkg["package"]["version_package"]}-{pkg["package"]["version_string"]}'),
-                'dependsOn': [] }
-        for dpkg in pkg.get('dependencies', {}).values():
-            child_ref = dpkg['package'].get('purl', f'{dpkg["package"]["version_package"]}-{dpkg["package"]["version_string"]}')
-            if child_ref not in dep['dependsOn']:
-                dep['dependsOn'].append(child_ref)
-            yield from self._cyclonedx_1_6_traverse_manifest_deps(dpkg)
-        yield comp, dep
+    # Collects the components, the parents of the assemblies, and the edges of
+    # the dependencies. A dependency whose code becomes part of its parent is
+    # an assembly of the parent.
+    def _cyclonedx_1_6_traverse(self, manifest: dict, components: dict, assemblies: dict, depends_on: dict):
+        ref = _ref(manifest['package'])
+        if ref not in components:
+            components[ref] = self._cyclonedx_1_6_component(manifest['package'])
+        refs = depends_on.setdefault(ref, [])
+        for child in manifest.get('dependencies', {}).values():
+            child_ref = _ref(child['package'])
+            if child_ref not in refs:
+                refs.append(child_ref)
+            if child['package'].get('integration_type') in _ASSEMBLY_TYPES:
+                assemblies.setdefault(child_ref, []).append(ref)
+            self._cyclonedx_1_6_traverse(child, components, assemblies, depends_on)
 
+
+# Integration types whose code becomes part of the package
+_ASSEMBLY_TYPES = ('static_link', 'contains')
+
+
+def _ref(package: dict) -> str:
+    return package.get('purl', f'{package["version_package"]}-{package["version_string"]}')
+
+
+# An ancestor is a PackageURL or a package entry, e.g., zlib-1.3.1
+def _ancestor(ancestor: str) -> dict:
+    if ancestor.startswith('pkg:'):
+        purl = PackageURL.from_string(ancestor)
+        component = {'type': 'library', 'name': purl.name, 'purl': ancestor}
+        if purl.version:
+            component['version'] = purl.version
+        return component
+    name, _, version = ancestor.rpartition('-')
+    if not name or not version[:1].isdigit():
+        return {'type': 'library', 'name': ancestor}
+    return {'type': 'library', 'name': name, 'version': version}

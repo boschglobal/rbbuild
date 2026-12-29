@@ -11,6 +11,7 @@ import sys
 from git import Repo, InvalidGitRepositoryError
 from packaging.version import Version
 from pathlib import Path
+from typing import Optional, Union
 from urllib.parse import urlparse
 
 from rbbuild import data_path
@@ -72,8 +73,6 @@ class Metadata:
 
     @property
     def major(self) -> int:
-        if 'version_major' in self.config:
-            return int(self.config['version_major'])
         version = self.config.get('version', '0.0')
         if '.' in version:
             return int(version.split('.', maxsplit=1)[0])
@@ -83,8 +82,6 @@ class Metadata:
 
     @property
     def minor(self) -> int:
-        if 'version_minor' in self.config:
-            return int(self.config['version_minor'])
         version = self.config.get('version', '0.0')
         if '.' in version:
             return int(version.split('.')[1])
@@ -94,30 +91,30 @@ class Metadata:
         return 0
 
 
+    # A part of version is never overridden; the parts that version omits
+    # are derived, see the specification of versions
+    def _version_part(self, index: int) -> Optional[int]:
+        parts = str(self.config.get('version', '')).split('.')
+        return int(parts[index]) if len(parts) > index else None
+
+
     @property
     def revision(self) -> int:
-        if 'version_revision' in self.config:
-            return int(self.config['version_revision'])
-        # version="x.x.R" was specified in config
-        if 'version' in self.config and self.config['version'].count('.') > 2:
-            return int(self.config['version'].split('.')[2])
+        if (revision := self._version_part(2)) is not None:
+            return revision
         # Base date computed with the following command:
         #   echo "$(date --date='2018-04-16' +%s) / ((60*60*24))" | bc
         date_2018_04_16  = 17636
         return int(int(time.time()) / (60*60*24)) - date_2018_04_16
 
 
+    # version_build is the build number of the CI
     @property
     def build(self) -> int:
-        # It is likely that this variable is passed from CI,
-        # e.g., as BUILD_NUMBER env variable from Jenkins
+        if (build := self._version_part(3)) is not None:
+            return build
         if 'version_build' in self.config:
             return int(self.config['version_build'])
-
-        # version="x.x.x.B" was specified in config
-        if 'version' in self.config and self.config['version'].count('.') > 3:
-            return int(self.config['version'].split('.')[3])
-
         return 0
 
 
@@ -159,6 +156,31 @@ class Metadata:
     @property
     def license(self) -> dict:
         return self.config.get('license')
+
+
+    # license of [project] as in PEP 639: an SPDX expression, or the table
+    # of the former core metadata, of which only the text names a license
+    @property
+    def licenses(self) -> Union[str, list, None]:
+        value = self.license
+        if isinstance(value, str):
+            return value
+        if isinstance(value, dict) and value.get('text'):
+            return [{'name': value['text']}]
+        return None
+
+
+    # The authors and maintainers, as pypa names them for packages of PyPI
+    @property
+    def copyright(self) -> Optional[str]:
+        contacts = []
+        for label, people in (('Author', self.authors), ('Maintainer', self.maintainers)):
+            for person in people:
+                name, email = person.get('name'), person.get('email')
+                contact = ' '.join(filter(None, [name, f'<{email}>' if email else None]))
+                if contact:
+                    contacts.append(f'{label}: {contact}')
+        return '; '.join(contacts) or None
 
 
     @property

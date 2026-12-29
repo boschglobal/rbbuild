@@ -26,26 +26,10 @@ class PackageType(Enum):
 
     # Returns CycloneDX 1.6 strings of a component.type object
     def __str__(self) -> str:
-        if self.value == PackageType.OPERATING_SYSTEM:
-            return 'operating-system'
-        if self.value == PackageType.DEVICE_DRIVER:
-            return 'device-driver'
-        if self.value == PackageType.MACHINE_LEARNING_MODEL:
-            return 'machine-learning-model'
-        if self.value == PackageType.CRYPTOGRAPHIC_ASSET:
-            return 'cryptographic-asset'
-        return self.name.lower()
+        return self.name.lower().replace('_', '-')
 
 
     @classmethod
     def from_string(cls, value: str) -> 'PackageType':
-        if value == 'operating-system':
-            return PackageType.OPERATING_SYSTEM
-        if value == 'device-driver':
-            return PackageType.DEVICE_DRIVER
-        if value == 'machine-learning-model':
-            return PackageType.MACHINE_LEARNING_MODEL
-        if value == 'cryptographic-asset':
-            return PackageType.CRYPTOGRAPHIC_ASSET
-        return getattr(cls, value.upper())
+        return getattr(cls, value.upper().replace('-', '_'))
 

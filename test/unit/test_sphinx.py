@@ -109,16 +109,17 @@ def test_conf_py_of_rbbuild_template(tmp_path):
     assert conf['project'] == 'mypkg'
     assert conf['author'] == 'Alice, Bob'
     assert conf['release'] == '1.0.0'
-    doc = conf['rinoh_documents'][0]
-    assert doc['title'] == 'My Manual'
-    assert doc['author'] == 'Alice\nBob'
-    assert doc['logo'] == str(tmp_path / 'src' / 'logo.png')
+    assert conf['latex_engine'] == 'lualatex'
+    assert conf['latex_documents'] == [
+        ('index', 'manual.tex', 'My Manual', 'Alice \\and Bob', 'manual'),
+    ]
+    assert conf['latex_logo'] == str(tmp_path / 'src' / 'logo.png')
 
 
 def test_conf_py_without_logo(tmp_path):
     sphinx = _make_sphinx(tmp_path, sphinx_config={'manual': {'sourcedir': 'docs'}})
     sphinx._setup(_make_package())
-    assert 'logo' not in _conf_py(tmp_path)['rinoh_documents'][0]
+    assert 'latex_logo' not in _conf_py(tmp_path)
 
 
 def test_conf_py_of_profile_template(tmp_path):

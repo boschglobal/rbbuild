@@ -18,6 +18,7 @@ def test_pkq_version(pkq):
     assert re.match(r'^\d+.\d+.\d+.\d+$', output)
 
 
+@pytest.mark.trace('SPEC-2401')
 def test_pkq_list(pkq):
     pkq.run(['-l', '-C', 'sample-development'])
     output = pkq.read_console().strip()
@@ -27,6 +28,7 @@ def test_pkq_list(pkq):
 [*] sample_tools''')
 
 
+@pytest.mark.trace('SPEC-2401')
 def test_pkq_list_package(pkq):
     pkq.run(['-l', 'sample_tools', '-C', 'sample-development'])
     output = pkq.read_console().strip()
@@ -100,6 +102,7 @@ def test_pkq_list_many_versions(pkq):
 
 
 # --max-query-items is ignored for mode 1 (no package)
+@pytest.mark.trace('SPEC-2401')
 def test_pkq_list_max_query_items_names(pkq):
     pkq.run(['-l', '--max-query-items', '2'])
     output = pkq.read_console().strip()
@@ -108,6 +111,7 @@ def test_pkq_list_max_query_items_names(pkq):
 
 
 # --max-query-items limits results in mode 2 (version constraint)
+@pytest.mark.trace('SPEC-2401')
 def test_pkq_list_max_query_items_constraint(pkq):
     pkq.run(['-l', 'libbaz>=1.0', '--max-query-items', '3'])
     output = pkq.read_console().strip()
@@ -116,6 +120,7 @@ def test_pkq_list_max_query_items_constraint(pkq):
 
 
 # querying a pinned version shows detail info and available toolchains
+@pytest.mark.trace('SPEC-2401')
 def test_pkq_list_specific_version(pkq):
     pkq.run(['-l', 'libfoo-2.0.0.3'])
     output = pkq.read_console().strip()
@@ -142,6 +147,7 @@ def test_pkq_list_specific_version_wrong_toolchain(pkq):
 
 
 # tree shows package and all its transitive dependencies
+@pytest.mark.trace('SPEC-2402')
 def test_pkq_tree(pkq):
     pkq.run(['libbar-2.0.0.2', '--tree'])
     output = pkq.read_console().strip()
@@ -169,6 +175,7 @@ def test_pkq_resolve(pkq):
 
 
 # changes between two libfoo versions shows the changed state and dependency diffs
+@pytest.mark.trace('SPEC-2403')
 def test_pkq_changes(pkq):
     pkq.run(['libfoo-1.0.0.1..2.0.0.3'])
     output = pkq.read_console().strip()
@@ -185,6 +192,7 @@ def test_pkq_changes_same_version(pkq):
 
 
 # reverse-search: find which of the listed packages contain libfoo
+@pytest.mark.trace('SPEC-2405')
 def test_pkq_reverse_search(pkq):
     pkq.run(['-r', 'libfoo', 'libbar'])
     output = pkq.read_console().strip()
@@ -193,8 +201,9 @@ def test_pkq_reverse_search(pkq):
 
 
 # reverse-search across all packages in the channel
+@pytest.mark.trace('SPEC-2405')
 def test_pkq_reverse_search_all(pkq):
     pkq.run(['-r', 'libfoo'])
     output = pkq.read_console().strip()
-    assert '[*] libfoo-2.0.0.3' in output
+    assert '[*] libfoo-' not in output
     assert '[*] libbar-' in output

@@ -52,7 +52,7 @@ from rbbuild.package.metadata import Metadata
 
 from rbbuild.resolver.resolver import Resolver
 from rbbuild.service.ci.manager import CIManager
-from rbbuild.service.repository.manager import RepositoryManager
+from rbbuild.service.repository.manager import RepositoryManager, check_upload_permission
 from rbbuild.service.repository.repository import VersionConflictError
 from rbbuild.service.utility import bump_conflict_version
 from rbbuild.sourcedir.staging_folder import StagingFolder
@@ -100,6 +100,8 @@ class RBBuildMain:
         mypkg.git_hash = metadata.git_hash
         mypkg.git_repo = metadata.git_repo
         mypkg.supplier = supplier or None
+        mypkg.licenses = metadata.licenses
+        mypkg.copyright = metadata.copyright
         mypkg.build_url = None
         if ci_key:
             try:
@@ -425,8 +427,12 @@ class RBBuildMain:
                 pkgman.install()
 
 
+    # RBB_DISABLE_TEST lets a CI skip broken tests for a while
     def run_tests(self):
         term.debug('action', 'run_tests')
+        if 'RBB_DISABLE_TEST' in os.environ:
+            term.warning('RBB_DISABLE_TEST', 'all tests are skipped')
+            return
         for tool in self.test_tools():
             term.debug(f'Running tests ... ({type(tool).__name__})')
             tool.run_tests()
@@ -476,6 +482,8 @@ class RBBuildMain:
             if hasattr(pkgman, 'package'):
                 term.debug(f'Packaging ... ({type(pkgman).__name__})')
                 pkgman.package(self.mypkg)
+            if hasattr(pkgman, 'tools'):
+                self.mypkg.tools.extend(tool for tool in pkgman.tools() if tool)
             if isinstance(pkgman, RBBuild):
                 rbbuild_tool = pkgman
 
@@ -543,8 +551,7 @@ class RBBuildMain:
         term.debug('action', f'publish [{", ".join(names)}]')
         channels = [channel_factory(name=name, for_dependencies=False) for name in names]
         for channel in channels:
-            if channel.permissions not in ['delete', 'overwrite', 'upload']:
-                raise PermissionError(f'No permission to upload to {term.bright_white(channel.name)}: maximum permission level is set to {term.red(channel.permissions)}')
+            check_upload_permission(channel)
         repositories = [c for c in channels if not c.is_install]
         installs = [c for c in channels if c.is_install]
 
@@ -582,7 +589,7 @@ class RBBuildMain:
     ):
         term.debug('actions', f'upload [{deps_item}] [{files}]')
         pkg = deps_parser.parse_item(item=deps_item)
-        if not pkg.toolchain:
+        if not pkg.toolchain and not toolchain.is_any:
             pkg.toolchain = toolchain
         for target in files:
             localpath = Path(target)
@@ -671,9 +678,11 @@ class RBBuildMain:
         _show_license(self.mypkg)
         _show_copyright(self.mypkg)
 
+        shown = set()
         for child, _ in resolver.walk_deps_with_count(self.mypkg, skip_build_only=True):
-            if child == self.mypkg:
+            if child == self.mypkg or str(child) in shown:
                 continue
+            shown.add(str(child))
             term.info(term.bright_white(str(child)))
             _show_license(child)
             _show_copyright(child)
@@ -840,7 +849,7 @@ def parse_command_line():
 
 
     parser.add_argument( '-v', '--verbose',        action='store_const',  const=True, default=False, help='Verbose output' )
-    parser.add_argument( '-n', '--dry-run',        action='store_const',  const=True, default=False, help='Do not actually publish, only dry run (--publish)' )
+    parser.add_argument( '-n', '--dry-run',        action='store_const',  const=True, default=False, help='Only show what would be published or deleted (--publish, --delete)' )
     parser.add_argument(       '--define',         action='append',       dest='cmake_define',       help='Add CMake definition' )
     parser.add_argument( '-L', '--deps-line',      action='store',        dest='deps_line',          help='Accept deps entries line (-L <deps>[,<deps>]' )
 

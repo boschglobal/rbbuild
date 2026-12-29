@@ -65,27 +65,24 @@ def test_metadata_name_from_git(tmp_path):
 # Metadata — version
 # ---------------------------------------------------------------------------
 
-# version_major/minor/revision/build keys map to the right components.
-def test_metadata_version_from_explicit_keys(tmp_path):
-    config = {
-        'version_major': '3',
-        'version_minor': '7',
-        'version_revision': '100',
-        'version_build': '42',
-    }
-    m = Metadata(config, paths=_make_paths(tmp_path))
-    assert m.major == 3
-    assert m.minor == 7
-    assert m.revision == 100
-    assert m.build == 42
-    assert str(m.version) == '3.7.100.42'
-
-
 # A plain 'version' dotted string is split into major/minor.
 def test_metadata_version_from_dotted_string(tmp_path):
     m = Metadata({'version': '2.5'}, paths=_make_paths(tmp_path))
     assert m.major == 2
     assert m.minor == 5
+
+
+# The parts of a dotted version string are never overridden; version_build
+# holds the build number of the CI
+@pytest.mark.parametrize('config, parts', [
+    ({'version': '1.2.3'}, (1, 2, 3, 0)),
+    ({'version': '1.2.3', 'version_build': '7'}, (1, 2, 3, 7)),
+    ({'version': '1.2.3.4'}, (1, 2, 3, 4)),
+    ({'version': '1.2.3.4', 'version_build': '7'}, (1, 2, 3, 4)),
+])
+def test_metadata_version_parts_from_dotted_string(tmp_path, config, parts):
+    m = Metadata(config, paths=_make_paths(tmp_path))
+    assert (m.major, m.minor, m.revision, m.build) == parts
 
 
 # Without any version config the revision is computed as days since 2018-04-16.
@@ -108,10 +105,7 @@ def test_metadata_build_defaults_to_zero(tmp_path):
 ])
 def test_metadata_development_version_local(tmp_path, branch, expected):
     config = {
-        'version_major': '1',
-        'version_minor': '2',
-        'version_revision': '3',
-        'version_build': '4',
+        'version': '1.2.3.4',
         'branch': branch,
     }
     m = Metadata(config, paths=_make_paths(tmp_path), development=True)
@@ -128,10 +122,7 @@ def test_metadata_development_from_selected_channel(app, development):
 
 def test_metadata_release_version_has_no_dev_or_local(tmp_path):
     config = {
-        'version_major': '1',
-        'version_minor': '2',
-        'version_revision': '3',
-        'version_build': '4',
+        'version': '1.2.3.4',
         'branch': 'RBBUILD-1234-my-ticket',
     }
     m = Metadata(config, paths=_make_paths(tmp_path))

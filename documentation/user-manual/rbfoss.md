@@ -83,8 +83,15 @@ rbfoss -D
 ```
 The command will read the *manifest.json* file (as a result from a local rbbuild call)
 and check each (direct and indirect) dependency object.
-If the dependency is an rbbuild object, it will be checked whether an appropriate FossID scan code is present.
-Otherwise, a component and license check will be performed.
+A dependency is cleared if:
+* it is an rbbuild package with a FossID scan of its version, or
+* otherwise, its licenses are SPDX identifiers or expressions, and each license is
+  registered in the license database of the profile (`[profile.licensedb.*]`, see
+  [rbbconf](rbbconf.md)).
+
+Set the licenses of dependencies without a manifest of their own as attributes of the
+entry, see [deps.json](deps.json.md#sbom-attributes). `rbfoss -D` fails if a dependency
+is not cleared, unless `--ignore-errors` is given.
 
 
 ## Setup FossID Project and Scan entry (-s)
@@ -148,13 +155,8 @@ by *rbfoss* at all.
 ```
 rbfoss -g
 ```
-If a FossID scan code of the package in question is present, the scan
-information is retrieved and added to the generated scan report.
-In this case, the presence of scan reports for all dependencies can be assumed.
-Thus, the dependency tree is traversed recursively and the reports for each
-dependency package is retrieved.
-The HTML report file is placed under `obj/<tcid>/rbfoss`, thus, following the usual
-*rbbuild* rules.
+The FossID scan of the package version must exist (see `-s`). The report is written to `obj/<tcid>/fossid_scan_report.<type>`, with the type of
+`--report-type` (`xlsx` or `html`, default `xlsx`).
 
 
 ## Delete / Clean (-c)
@@ -200,8 +202,8 @@ type = 'fossid'
 url  = 'https://fossid.service/'
 ```
 
-Profile-level `ignore-files`, `ignore-folders`, and `ignore-extensions` are merged with
-repository-level settings from `pyproject.toml`.
+The lists of the profile, e.g., `users` and `ignore-files`, are extended by those of `[oss]`
+in `rbbuild.toml` or `[tool.rbbuild.oss]` in `pyproject.toml` of the repository.
 
 
 ## rbfoss configuration specification

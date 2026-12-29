@@ -122,8 +122,8 @@ files = {{ python_sources }}
 # [tool.rbbuild.pandoc.developer-manual]
 # files = [ 'README.md',
 #           'documentation/developer-manual/*.md',   # By default, everything in documentation is taken as-is
-#           '$GENERATED_DEPS_DIAGRAM',               # obj/any/documentation/deps_diagram.md
-#           '$GENERATED_MANIFEST_DIAGRAM',           # obj/any/documentation/manifest_diagram.md
+#           '$GENERATED_DEPS_DIAGRAM',               # obj/documentation/deps_diagram.md
+#           '$GENERATED_MANIFEST_DIAGRAM',           # obj/documentation/manifest_diagram.md
 # ]
 
 # [tool.rbbuild.sphinx.user-manual]

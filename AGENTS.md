@@ -42,7 +42,9 @@ for the complete contribution guide.
   shall do and why. `documentation/specification` (`SPEC-GGII`) refines the
   requirements; each specification item names the requirements it refines.
   The rules for identifiers and file names are in
-  `documentation/user-manual/traceability.md`.
+  `documentation/user-manual/traceability.md`. References to items and
+  tickets in these documents are Markdown links to the file that defines
+  the item and to the GitHub issue.
 - `documentation/implementation` records the decisions that shape the code
   and are not covered by the requirements or the specification: why and how,
   not what the code does. Each section names its tickets, e.g.,

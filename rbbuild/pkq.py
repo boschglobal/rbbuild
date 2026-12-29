@@ -412,11 +412,13 @@ class PackageQueryMain:
                 continue
 
             for parent in matches:
-                found = None
-                for candidate in resolver.collect(this=parent, pkg_in=parent).packages.values():
-                    if candidate.version == pkg.version:
-                        found = True
-                        break
+                # A package does not contain itself
+                if parent.name == pkg.name:
+                    continue
+                found = any(
+                    candidate.name == pkg.name and candidate.version == pkg.version
+                    for candidate in resolver.collect(this=parent, pkg_in=parent).packages.values()
+                )
                 if found:
                     term.info(f'[{term.green("*")}] {parent!s}')
                 elif op_mode.verbose:

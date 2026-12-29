@@ -92,6 +92,34 @@ def test_document_findings(tmp_path, rel, text, error):
     assert any(error in e for e in errors), errors
 
 
+def test_links_to_items_are_references(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/specification/20-web/2000-pages.md',
+           '* [SPEC-2001] Layout. ([REQ-0001](../../requirements/0000-general.md),\n'
+           '  [REQ-0101](../../requirements/01-ui/0100-devices.md#devices))\n'
+           '* [SPEC-2002] Other. See [SPEC-2001](2000-pages.md) and [SPEC-2001]().\n')
+    result = _check(tmp_path)
+    assert result.errors == []
+    assert result.refined_by('REQ-0001') == ['SPEC-2001']
+    assert result.refined_by('REQ-0101') == ['SPEC-2001']
+    assert result.items['SPEC-2002'].refs == {'SPEC-2001'}
+
+
+@pytest.mark.parametrize('text, error', [
+    ('* [SPEC-2001] Layout. ([REQ-0001](../../requirements/01-ui/0100-devices.md))\n',
+     'link to REQ-0001 points to doc/requirements/01-ui/0100-devices.md, '
+     'but it is defined in doc/requirements/0000-general.md'),
+    ('* [SPEC-2001] Layout. ([REQ-0001](missing.md))\n',
+     'link to REQ-0001 points to doc/specification/20-web/missing.md'),
+    ('See [REQ-0009](../../requirements/0000-general.md).\n', 'link to unknown item REQ-0009'),
+])
+def test_link_findings(tmp_path, text, error):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/specification/20-web/2000-pages.md', text)
+    errors = _check(tmp_path).errors
+    assert any(error in e for e in errors), errors
+
+
 def test_reference_to_document_that_is_not_refined(tmp_path):
     _project(tmp_path)
     _write(tmp_path, 'doc/requirements/0000-general.md', '* [REQ-0001] see SPEC-2001\n')
@@ -150,6 +178,35 @@ def test_test_references(tmp_path):
             'requirements is not tested') in result.errors
 
 
+# Assembled, so that the trace scan of this file does not find them
+COMMENT = '# ' + 'trace:'
+CPP_COMMENT = '// ' + 'trace:'
+
+
+def test_test_references_in_comments(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'test/cmake/CMakeLists.txt',
+           f"add_test(NAME pages COMMAND pages)\n{COMMENT} SPEC-2002\n")
+    _write(tmp_path, 'test/cpp/test_pages.cpp',
+           f"{CPP_COMMENT} SPEC-2001, SPEC-2002 check the layout\n"
+           f"TEST(Pages, Layout) {{}}\n{CPP_COMMENT} SPEC-2099\n")
+    _write(tmp_path, 'test/cpp/notes.txt', f"{COMMENT} SPEC-2001\n")
+    result = _check(tmp_path)
+    assert result.tests == {
+        'SPEC-2001': ['test/cpp/test_pages.cpp:1', 'test/unit/test_pages.py:1'],
+        'SPEC-2002': ['test/cmake/CMakeLists.txt:2', 'test/cpp/test_pages.cpp:1'],
+    }
+    assert result.errors == ['test/cpp/test_pages.cpp:3: test references unknown item SPEC-2099']
+
+
+def test_test_files_configurable(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'test/robot/pages.robot', f"{COMMENT} SPEC-2002\n")
+    config = dict(CONFIG, test_files=['*.robot'])
+    result = _check(tmp_path, config)
+    assert result.tests == {'SPEC-2002': ['test/robot/pages.robot:1']}
+
+
 def test_marker_and_test_folders_configurable(tmp_path):
     _project(tmp_path)
     _write(tmp_path, 'checks/test_x.py', "@mark.spec('SPEC-2002')\n")
@@ -198,6 +255,27 @@ def test_report_markdown(tmp_path):
     assert 'Findings' not in report
 
 
+def test_external_links_of_items(tmp_path):
+    _project(tmp_path)
+    _write(tmp_path, 'doc/requirements/0000-general.md',
+           '# General\n\nSee [the wiki](https://wiki.example.com/rooms).\n\n'
+           '* [REQ-0001] First ([#25](https://github.com/example/rooms/issues/25),\n'
+           '  <https://jira.example.com/browse/ROOMS-1>, [local](0000-general.md)).\n'
+           '* [REQ-0002] Second.\n')
+    result = _check(tmp_path)
+    assert result.items['REQ-0001'].links == [
+        'https://github.com/example/rooms/issues/25', 'https://jira.example.com/browse/ROOMS-1']
+    assert result.items['REQ-0002'].links == []
+    report = trace.report_markdown(result, '1.0')
+    assert ('| Item | Refined by | Links |\n|---|---|---|\n| REQ-0001 | SPEC-2001 | '
+            '<https://github.com/example/rooms/issues/25>, '
+            '<https://jira.example.com/browse/ROOMS-1> |') in report
+    assert '| REQ-0002 | (not refined) |  |' in report
+    assert '| Item | Tests |\n' in report
+    data = json.loads(trace.report_json(result, '1.0'))
+    assert data['documents']['requirements']['items']['REQ-0001']['links'] == result.items['REQ-0001'].links
+
+
 def test_report_markdown_lists_findings(tmp_path):
     _project(tmp_path)
     _write(tmp_path, 'doc/requirements/0000-general.md', '* [REQ-0000] a\n')
@@ -218,6 +296,7 @@ def test_report_json(tmp_path):
         'references': ['REQ-0001', 'REQ-0101'],
         'refined_by': [],
         'tests': ['test/unit/test_pages.py:1'],
+        'links': [],
     }
     assert data['documents']['requirements']['items']['REQ-0001']['refined_by'] == ['SPEC-2001']
     assert data['errors'] == []

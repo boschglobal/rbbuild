@@ -328,3 +328,119 @@ def test_sbom_depends_on_no_duplicates(simple_manifest):
         if d['ref'] == 'pkg:rbbuild/testpkg@1.0.0'
     )
     assert top_dep['dependsOn'].count('pkg:rbbuild/child@1.0') == 1
+
+
+def _package(name: str, integration_type: str=None, **fields) -> dict:
+    package = {
+        'version_package': name,
+        'version_string': '1.0',
+        'purl': f'pkg:rbbuild/{name}@1.0',
+        'components': [],
+        **fields,
+    }
+    if integration_type:
+        package['integration_type'] = integration_type
+    return package
+
+
+# The manifest lists all installed packages at the top level: lib is
+# installed for app and statically linked into child
+@pytest.fixture
+def assembly_manifest(simple_manifest):
+    lib = {'package': _package('lib', 'static_link')}
+    simple_manifest['dependencies'] = {
+        'lib-1.0': lib,
+        'child-1.0': {
+            'package': _package('child', 'dynamic_link'),
+            'dependencies': {'lib': lib},
+        },
+        'tool-1.0': {'package': _package('tool', 'other')},
+    }
+    return simple_manifest
+
+
+def _generate(manifest: dict) -> dict:
+    sbom = SBOM(SBOMFormat.CYCLONEDX_1_6)
+    sbom.generate(manifest)
+    _assert_cdx_valid(sbom.json)
+    return sbom.json
+
+
+def test_sbom_assembly_is_nested_under_its_parent(assembly_manifest):
+    result = _generate(assembly_manifest)
+
+    assert [c['name'] for c in result['components']] == ['child', 'tool']
+    child = result['components'][0]
+    assert [c['name'] for c in child['components']] == ['lib']
+
+
+def test_sbom_package_depends_on_direct_dependencies_only(assembly_manifest):
+    result = _generate(assembly_manifest)
+
+    depends_on = {d['ref']: d['dependsOn'] for d in result['dependencies']}
+    assert depends_on['pkg:rbbuild/testpkg@1.0.0'] == ['pkg:rbbuild/child@1.0', 'pkg:rbbuild/tool@1.0']
+    assert depends_on['pkg:rbbuild/child@1.0'] == ['pkg:rbbuild/lib@1.0']
+
+
+def test_sbom_static_link_to_the_package_is_top_level(simple_manifest):
+    simple_manifest['dependencies'] = {'lib-1.0': {'package': _package('lib', 'contains')}}
+
+    result = _generate(simple_manifest)
+
+    assert [c['name'] for c in result['components']] == ['lib']
+    assert 'components' not in result['components'][0]
+
+
+def test_sbom_integration_type_property(assembly_manifest):
+    result = _generate(assembly_manifest)
+
+    tool = result['components'][1]
+    assert tool['properties'] == [{'name': 'rbbuild:integration_type', 'value': 'other'}]
+
+
+# Only packages built by rbbuild have complete dependencies
+def test_sbom_compositions(simple_manifest):
+    simple_manifest['dependencies'] = {
+        'lib-1.0': {'package': _package('lib')},
+        'six': {'package': _package('six', purl='pkg:pypi/six@1.0')},
+    }
+
+    result = _generate(simple_manifest)
+
+    assert result['compositions'] == [{
+        'aggregate': 'complete',
+        'assemblies': ['pkg:rbbuild/testpkg@1.0.0', 'pkg:rbbuild/lib@1.0'],
+        'dependencies': ['pkg:rbbuild/testpkg@1.0.0', 'pkg:rbbuild/lib@1.0'],
+    }]
+
+
+@pytest.mark.parametrize('ancestor, expected', [
+    ('pkg:github/madler/zlib@1.3.1',
+     {'type': 'library', 'name': 'zlib', 'purl': 'pkg:github/madler/zlib@1.3.1', 'version': '1.3.1'}),
+    ('pkg:github/madler/zlib',
+     {'type': 'library', 'name': 'zlib', 'purl': 'pkg:github/madler/zlib'}),
+    ('zlib-1.3.1', {'type': 'library', 'name': 'zlib', 'version': '1.3.1'}),
+    ('zlib', {'type': 'library', 'name': 'zlib'}),
+])
+def test_sbom_pedigree_ancestors(simple_manifest, ancestor, expected):
+    simple_manifest['package']['ancestors'] = [ancestor]
+
+    result = _generate(simple_manifest)
+
+    assert result['metadata']['component']['pedigree'] == {'ancestors': [expected]}
+
+
+def test_sbom_external_references(simple_manifest):
+    simple_manifest['package']['git'] = {
+        'repo': 'https://example.com/testpkg.git',
+        'hash': 'abc123',
+        'branch': 'main',
+    }
+    simple_manifest['package']['build_url'] = 'https://ci.example.com/job/1'
+
+    result = _generate(simple_manifest)
+
+    assert result['metadata']['component']['externalReferences'] == [
+        {'type': 'vcs', 'url': 'https://example.com/testpkg.git', 'comment': 'hash abc123, branch main'},
+        {'type': 'build-meta', 'url': 'https://ci.example.com/job/1'},
+    ]

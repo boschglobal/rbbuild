@@ -227,7 +227,7 @@ Some templates have additional variables:
 | `Dockerfile.in` | `python_packages` | Names of the `type = 'python'` packaging entries |
 | `Dockerfile.in` | `scripts` | Names of the `[project.scripts]` entries |
 | `Dockerfile.in` | `docker_entry` | Name of the `[docker.<name>]` entry (`app`) |
-| `sphinx-conf.py.in` | `document_title`, `author_names`, `version`, `logo` | Title and logo of the document (`logo` is `None` if not set), authors of `[project]`, package version |
+| `sphinx-conf.py.in` | `document_name`, `document_title`, `author_names`, `version`, `logo` | Name of `[sphinx.<document>]`, title and logo of the document (`logo` is `None` if not set), authors of `[project]`, package version |
 
 Example: a profile whose images are based on Ubuntu, with Python installed from the
 distribution. `profiles/myprofile/myprofile.toml`:
@@ -304,15 +304,10 @@ Furthermore, the following variables are accessible in CMakeLists.txt:
 | VERSION_SOURCES   | Generated version source files for the current package (see below) |
 | VERSION_HEADERS   | Generated version header files for the current package (see below) |
 
-The version information is written into the text file
-`obj/<tcid>/generated/build_info.properties`, where `<tcid>` is the identifier of the toolchain.
-
-
 ## Revision Determination
 
-The REVISION is the day since 2018-04-16. For example all builds on 2018-05-02
-will have a REVISION number of 17 (seventeen days have passed since 2018-04-16),
-i.e, `9.0.17.8`.
+The REVISION counts the days in UTC, starting with 1 on 2018-04-16. For
+example, all builds on 2018-05-02 have the REVISION 17, i.e., `9.0.17.8`.
 
 
 ## Versioning Code Generation
@@ -434,9 +429,12 @@ interfacing:
 |----------------------------|------------------------------------------------|
 | BRANCH_NAME                | Override branch name                           |
 | BUILD_NUMBER               | Override build number                          |
-| BUILD_REVISION             | Override revision                              |
+| GITHUB_RUN_NUMBER          | Build number if `BUILD_NUMBER` is not set (GitHub Actions) |
 | RBB_DISABLE_FETCH_PROGRESS | Suppress CLI progress output                   |
-| RBB_CREDENTIALS            | Override Artifactory credentials               |
+| RBB_DISABLE_TEST           | Skip all tests of `rbbuild -T`                 |
+| RBB_PACKAGE_NAME           | Override `name` of `[project]`                 |
+| RBB_PACKAGE_VERSION        | Override `version` of `[project]`, e.g., `2.3` |
+| RBB_CREDENTIALS            | Credentials of remote services of the profile: `<service>:<credentials>[:<user>]`, separated by `;`. Override the user configuration |
 | RBB_CHANNEL                | Select the channel or channels (`-C` has precedence) |
 | RBB_DEFAULT_CHANNEL        | (ignored)                                      |
 | RBB_TOOLCHAIN_ID           | Select the toolchain (`-t` has precedence)     |
@@ -586,7 +584,7 @@ files = ['$OBJ/my_component']
 `rbbuild -D` builds a PDF file for every `[pandoc.<document-name>]` section
 (see [rbbuild.toml.md](rbbuild.toml.md#pandocdocument-name)) if `pandoc` is
 listed in `documentation-tools`. The output is in the documentation folder,
-e.g., `obj/any/documentation/<document-name>.pdf`.
+e.g., `obj/documentation/<document-name>.pdf`.
 
 All documents are built with the same settings, which rbbuild provides in
 `share/rbbuild/pandoc/defaults.yaml`:
@@ -603,9 +601,28 @@ All documents are built with the same settings, which rbbuild provides in
 * The footer of each page shows the document name and the package version,
   e.g., `user-manual 6.1.1234.0`, so that reviewers know which version they
   read.
+* Paths of images are relative to the repository root. PlantUML diagrams
+  (`plantuml` code blocks) are rendered by `pandoc-plantuml`, whose images
+  are kept in `obj/documentation/plantuml-images`.
 
 Set the main language of a document with `lang`, e.g., `lang = 'de'`, to get
 the hyphenation and typography of that language.
+
+## Generated content
+
+The `files` of a document may list placeholders, which rbbuild replaces with
+Markdown files that it generates in the documentation folder:
+
+* `$GENERATED_DEPS_DIAGRAM`: a PlantUML diagram of all dependencies of the
+  repository and the dependencies among them (`deps_diagram.md`).
+* `$GENERATED_MANIFEST_DIAGRAM`: a PlantUML diagram of the direct dependencies
+  of the package (`manifest_diagram.md`).
+* `$GENERATED_TRACE_REPORT`: the trace report, see
+  [traceability.md](traceability.md).
+
+For the diagrams, `rbbuild -D` resolves the dependencies like `rbbuild -F`
+(see [rbbuild.toml.md](rbbuild.toml.md#dependency-resolution)), but does not
+fetch them.
 
 
 ## Installation of the tools
@@ -688,8 +705,14 @@ If a test is defined but the test fails, **rbbuild** will also fail.
 The tools are selected with `test-tools` (see [rbbuild.toml.md](rbbuild.toml.md)).
 Without it, CTest runs for CMake projects and `pytest` for projects built with `pypa`;
 to run `pytest` in a CMake project, set `test-tools = ['ctest', 'pytest']`.
-On success, rbbuild will place the results in `obj/<tcid>/Testing`.
-The xUnit XML files are then displayed in Jenkins (currently in progress).
+The results are written to `obj/<tcid>/Testing` in formats that CI and
+quality tools read:
+
+* CTest: JUnit XML in `ctest/Test.xml`, and the XML of CTest for CDash in
+  `<timestamp>/Test.xml`.
+* pytest: JUnit XML in `pytest/Test.xml` and the coverage of the source
+  folder as Cobertura XML in `pytest/Coverage.xml`. In GitHub Actions, the
+  coverage is also added to the job summary.
 
 
 ## Unittests with CTest
@@ -706,11 +729,12 @@ The tests should be separated from the normal source code in a dedicated folder
 with CMakeLists.txt. The folder should be named `unit_tests` (this is not a
 must, but helps to understand the structure of a component better).
 
-Unittests can only be executed on the `linux-native` or `win32-visualstudio` toolchain.
-Thus, the CMakeLists.txt should be configured this way to avoid failures on cross-builds:
+Unittests can only be executed on native toolchains, e.g., `linux-native` or
+`win32-visualstudio-2022-x64`. Thus, the CMakeLists.txt should be configured this
+way to avoid failures on cross-builds:
 
 ```
-if (${RBB_TOOLCHAIN_ID} STREQUAL native)
+if ("$ENV{RBB_TOOLCHAIN_ID}" STREQUAL "linux-native")
     enable_testing()
 endif()
 ```
@@ -731,7 +755,7 @@ considered:
 * To avoid that the unittest is being executed for all toolchains that are
   defined in the Jenkinsfile, the environment variable `RBB_TOOLCHAIN_ID` is
   made available for the tests. This variable contains the toolchain string,
-  e.g., "visualstudio-2017" or "yocto-armhf-2.2".
+  e.g., "linux-native" or "linux-yocto-armhf-4.0".
 * For Python projects with a venv (`staging/<tcid>/.venv/`, created by
   `rbbuild -FI`), the tests can import the packages installed in it:
   * If the venv contains `pytest` and `pytest-cov`, e.g., from the `dev`
@@ -756,7 +780,7 @@ To address this problem,
 import pytest
 import os
 
-if os.environ['RBB_TOOLCHAIN_ID'] != 'native':
+if os.environ['RBB_TOOLCHAIN_ID'] != 'linux-native':
     pytest.skip("Test with selected toolchain is not supported", allow_module_level=True)
 
 def test_mytest():
@@ -769,7 +793,7 @@ Alternatively, individual tests can be disabled conditionally
 import pytest
 import os
 
-supported_tc = pytest.mark.skipif( os.environ['RBB_TOOLCHAIN_ID'] != 'native', reason="Test with selected toolchain is not supported" )
+supported_tc = pytest.mark.skipif( os.environ['RBB_TOOLCHAIN_ID'] != 'linux-native', reason="Test with selected toolchain is not supported" )
 
 @supported_tc
 def test_mytest():
@@ -794,24 +818,9 @@ section.
   with `rbbuild -s` before.
 * Some tests also require that the test executable or the unit under test has
   been built before (with `rbbuild -b`).
-* It is possible to invoke ctest or pytest via rbbuild individually:
-  ```
-  rbbuild -T pytest
-  rbbuild -T ctest
-  ```
-* It is possible to build individual targets with this command:
-  ```
-  rbbuild -b my_target
-  ```
-* If -T is present and ctest or pytest is added, these strings will not be
-  interpreted as targets for build. Consider:
-  ```
-  rbbuild -sbT pytest
-  ```
-  This call will execute the pytest run, but not build the target "pytest".
-  To accomplish this task, one has to split the rbbuild command:
-  ```
-  rbbuild -sb pytest  # assuming this is a named target in the CMakeLists.txt
-  rbbuild -T pytest   # execute the pytest test run.
-  ```
+* The test tools are selected with `test-tools` only. Names on the command
+  line are build targets, e.g., `rbbuild -b my_target`.
+* If the environment variable `RBB_DISABLE_TEST` is set, `rbbuild -T` skips
+  all test tools with a warning, e.g., to keep a CI build of a component
+  with broken tests going for a while.
 

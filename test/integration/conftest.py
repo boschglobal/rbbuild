@@ -7,6 +7,7 @@ import json
 import pytest
 import shutil
 import site
+import subprocess
 import sys
 
 
@@ -16,6 +17,7 @@ from cyclonedx.validation import make_schemabased_validator
 from pathlib import Path
 
 import rbbuild.__main__ as rbbuild_mod
+import rbbuild.docsystem.pandoc as pandoc_module
 import rbbuild.pkq      as pkq_mod
 import rbbuild.promote  as promote_mod
 import rbbuild.rbbconf  as rbbconf_mod
@@ -176,7 +178,7 @@ class TestRBFoss(TestToolsBase):
 
     def _load_config(self, config, args):
         source_path = Path(config.paths.source())
-        config.load_pyproject_toml(source_path)
+        config.load_project_configuration(source_path)
         config.load_jenkinsfile(source_path)
         config.load_cli_profile(**vars(args))
         config.load_profile(
@@ -251,6 +253,11 @@ def promote(source_path, user_home, monkeypatch):
 
 
 @pytest.fixture
+def promote_empty(source_path, user_home_empty, monkeypatch):
+    yield TestPromote(user_home=user_home_empty, workdir=source_path, config_path=_CONFIG_PATH, monkeypatch=monkeypatch)
+
+
+@pytest.fixture
 def rbfoss(source_path, user_home, monkeypatch):
     yield TestRBFoss(user_home=user_home, workdir=source_path, config_path=_CONFIG_PATH, monkeypatch=monkeypatch)
 
@@ -278,3 +285,20 @@ class TestCycloneDXSchema:
 def cdx_1_6():
     yield TestCycloneDXSchema()
 
+
+# Records the calls of pandoc instead of building PDF files
+@pytest.fixture
+def pandoc_calls(monkeypatch):
+    calls = []
+    run = subprocess.run
+    which = shutil.which
+
+    def fake_run(argv, *args, **kwargs):
+        if argv[0] != 'pandoc':
+            return run(argv, *args, **kwargs)
+        calls.append([str(arg) for arg in argv])
+        return subprocess.CompletedProcess(argv, 0)
+    monkeypatch.setattr(pandoc_module.subprocess, 'run', fake_run)
+    monkeypatch.setattr(pandoc_module.shutil, 'which',
+                        lambda name: name if name == pandoc_module.PDF_ENGINE else which(name))
+    return calls

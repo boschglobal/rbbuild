@@ -26,6 +26,7 @@ def test_missing_repository_is_empty(pkq_empty, user_home_empty):
     assert not (user_home_empty / '.cache/rbbuild/local').exists()
 
 
+@pytest.mark.trace('SPEC-1301', 'SPEC-1302')
 @_skip_without_toolchain
 @pytest.mark.parametrize('spaces_in_path', [False, True])
 def test_publish_and_list(
@@ -50,3 +51,16 @@ def test_publish_and_list(
 
     pkq_empty.run(['-l'])
     assert '[*] project' in pkq_empty.read_console()
+
+
+# rbbuild --upload publishes single files as the components of a package
+@pytest.mark.trace('SPEC-6014')
+def test_upload_files_as_package(rbbuild_empty, pkq_empty, user_home_empty):
+    (rbbuild_empty.workdir / 'notes.txt').write_text('notes')
+    (rbbuild_empty.workdir / 'data.bin').write_bytes(b'\x00')
+    rbbuild_empty.run(['--upload', 'local:files-1.0', 'notes.txt', 'data.bin'])
+
+    version = user_home_empty / '.cache/rbbuild/local/default/components/files/1.0'
+    published = sorted(f.name for f in version.iterdir())
+    assert 'notes.txt' in published and 'data.bin' in published
+    assert any(name.endswith('-manifest.json') for name in published)

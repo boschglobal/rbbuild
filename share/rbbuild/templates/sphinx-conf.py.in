@@ -14,19 +14,31 @@ release = '{{ version }}'
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
-# extensions = ['rst2pdf.pdfbuilder']
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-latex_documents
-rinoh_documents = [
-    dict(
-        doc='index',
-        target='{{ project_name }}',
-        title='{{ document_title }}',
-        author='{{ author_names | join("\\n") }}',
-        toctree_only=False,
-        template='Article',
-        {% if logo %}logo={{ logo | tojson }},{% else %}# logo='logo.png',{% endif %}
+# -- Options for LaTeX output ------------------------------------------------
+# https://www.sphinx-doc.org/en/master/latex.html
+
+latex_engine = 'lualatex'
+# rbbuild runs makeindex; xindy is often not installed
+latex_use_xindy = False
+# The fonts and paper size of pandoc documents
+latex_elements = {
+    'papersize': 'a4paper',
+    'fontpkg': r'''
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+''',
+}
+latex_documents = [
+    (
+        'index',
+        '{{ document_name }}.tex',
+        {{ document_title | tojson }},
+        {{ author_names | join(' \\and ') | tojson }},
+        'manual',
     ),
 ]
+{% if logo %}latex_logo = {{ logo | tojson }}{% else %}# latex_logo = 'logo.png'{% endif %}
 
 templates_path = ['_templates']
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']

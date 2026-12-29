@@ -12,7 +12,7 @@ from pathlib import Path
 from rbbuild.container.application import Application
 from rbbuild.container.configuration import RBBuildConfiguration
 from rbbuild.package.license import License
-from rbbuild.package.package import Package, PackageInstallAction, Supplier, Tool
+from rbbuild.package.package import IntegrationType, Package, PackageInstallAction, PackageType, Supplier, Tool
 from rbbuild.package.component import Component
 from rbbuild.service.issuetracker.issuetracker_manager import Issue
 
@@ -395,4 +395,65 @@ def test_merge_args_same_key():
     assert pkg_a.ancestors == ['parent_a']
 
 
+def _package_with_sbom_attributes() -> Package:
+    pkg = Package(name='pkg', version='1.0')
+    pkg.licenses = 'MIT'
+    pkg.copyright = '(C) Example'
+    pkg.cpe = 'cpe:2.3:a:example:pkg:1.0:*:*:*:*:*:*:*'
+    pkg.ancestors = ['zlib-1.3.1']
+    pkg.supplier = {'name': 'Example'}
+    pkg.integration_type = 'dynamic_link'
+    pkg.component_type = 'library'
+    return pkg
 
+
+def test_apply_sbom_attributes_overrides():
+    pkg = _package_with_sbom_attributes()
+    entry = Package(name='pkg')
+    entry.licenses = 'Zlib'
+    entry.copyright = '(C) Other'
+    entry.cpe = 'cpe:2.3:a:other:pkg:1.0:*:*:*:*:*:*:*'
+    entry.ancestors = ['zlib-1.3.2']
+    entry.supplier = {'name': 'Other'}
+    entry.integration_type = 'static_link'
+    entry.component_type = 'application'
+
+    pkg.apply_sbom_attributes(entry)
+
+    assert pkg.licenses == [License(expression='Zlib')]
+    assert pkg.copyright == '(C) Other'
+    assert pkg.cpe == 'cpe:2.3:a:other:pkg:1.0:*:*:*:*:*:*:*'
+    assert pkg.ancestors == ['zlib-1.3.2']
+    assert pkg.supplier == Supplier(name='Other')
+    assert pkg.integration_type == IntegrationType.STATIC_LINK
+    assert pkg.component_type == PackageType.APPLICATION
+
+
+def test_apply_sbom_attributes_keeps_unset():
+    pkg = _package_with_sbom_attributes()
+
+    pkg.apply_sbom_attributes(Package(name='pkg'))
+
+    assert pkg.licenses == [License(expression='MIT')]
+    assert pkg.copyright == '(C) Example'
+    assert pkg.ancestors == ['zlib-1.3.1']
+    assert pkg.supplier == Supplier(name='Example')
+    assert pkg.integration_type == IntegrationType.DYNAMIC_LINK
+    assert pkg.component_type == PackageType.LIBRARY
+
+
+def test_component_type_defaults_to_application():
+    assert Package(name='pkg').component_type == PackageType.APPLICATION
+
+
+
+@pytest.mark.parametrize('package_type, name', [
+    (PackageType.LIBRARY, 'library'),
+    (PackageType.OPERATING_SYSTEM, 'operating-system'),
+    (PackageType.DEVICE_DRIVER, 'device-driver'),
+    (PackageType.MACHINE_LEARNING_MODEL, 'machine-learning-model'),
+    (PackageType.CRYPTOGRAPHIC_ASSET, 'cryptographic-asset'),
+])
+def test_package_type_cyclonedx_names(package_type, name):
+    assert str(package_type) == name
+    assert PackageType.from_string(name) == package_type

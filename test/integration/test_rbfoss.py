@@ -7,12 +7,12 @@
 
 import json
 import pytest
-import sys
 
 from pathlib import Path
 
 # Platform-specific toolchain ID (mirrors what load_cli selects from the profile)
-_TOOLCHAIN_ID = 'win32-mingw' if sys.platform == 'win32' else 'linux-native'
+# A repository without C or C++ sources needs no toolchain
+_TOOLCHAIN_ID = 'none-any'
 
 _FOSSID_API_URL  = 'https://fossid.example.com/15/api.php'
 _PROJECT_ORG     = 'EXAMPLE'
@@ -88,12 +88,11 @@ def test_rbfoss_no_oss_config(rbfoss_empty):
 
 
 # --setup: project and scan are both absent → create both, then add ignore rules
+@pytest.mark.trace('SPEC-5302')
 def test_rbfoss_setup_creates_project_and_scan(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
     # The profile has ignore_files=['.gitignore','Jenkinsfile'] and ignore_folders=['.git']
-    # Sets are used internally so the order of the 3 ignore_rules_add calls is not fixed;
-    # all return status '1' so any order is fine.
     requests_mock.post(
         url=_FOSSID_API_URL,
         response_list=[
@@ -116,6 +115,7 @@ def test_rbfoss_setup_creates_project_and_scan(rbfoss, requests_mock):
 
 
 # --setup: project and scan already exist → retrieve only, no create/ignore calls
+@pytest.mark.trace('SPEC-5302')
 def test_rbfoss_setup_finds_existing(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -136,6 +136,7 @@ def test_rbfoss_setup_finds_existing(rbfoss, requests_mock):
 
 
 # --clean: project not found → warning logged, no error raised
+@pytest.mark.trace('SPEC-5305')
 def test_rbfoss_clean_project_not_found(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -153,6 +154,7 @@ def test_rbfoss_clean_project_not_found(rbfoss, requests_mock):
 
 
 # --clean: project and scan found → cancel run, delete scan; console confirms deletion
+@pytest.mark.trace('SPEC-5305')
 def test_rbfoss_clean(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -173,6 +175,7 @@ def test_rbfoss_clean(rbfoss, requests_mock):
 
 
 # --clean --force: after scan deletion, also delete the project
+@pytest.mark.trace('SPEC-5305')
 def test_rbfoss_clean_force(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -197,6 +200,7 @@ def test_rbfoss_clean_force(rbfoss, requests_mock):
 
 
 # --setup --upload: git source is transferred to FossID
+@pytest.mark.trace('SPEC-5303')
 def test_rbfoss_upload(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -219,6 +223,7 @@ def test_rbfoss_upload(rbfoss, requests_mock):
 
 
 # --setup --run: FossID scan is executed
+@pytest.mark.trace('SPEC-5303')
 def test_rbfoss_run_scan(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -242,6 +247,7 @@ def test_rbfoss_run_scan(rbfoss, requests_mock):
 
 
 # --setup --generate-report --report-type=html: FossID scan report is written to the build directory
+@pytest.mark.trace('SPEC-5304')
 def test_rbfoss_generate_report(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -265,6 +271,7 @@ def test_rbfoss_generate_report(rbfoss, requests_mock):
 
 
 # --cancel-run: sends a request to abort an ongoing FossID scan
+@pytest.mark.trace('SPEC-5303')
 def test_rbfoss_cancel_run(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
@@ -284,8 +291,110 @@ def test_rbfoss_cancel_run(rbfoss, requests_mock):
 
 
 # -D --dependencies: walks the dependency tree; no FossID calls when deps list is empty
+@pytest.mark.trace('SPEC-5301')
 def test_rbfoss_dependencies_check(rbfoss, requests_mock):
     _write_manifest(rbfoss.workdir)
 
     # manifest has no dependencies → dependency loop is empty → no FossID API calls
     rbfoss.run(['-D'])
+
+
+# The lists of [oss] of the repository are added to those of the profile
+@pytest.mark.trace('SPEC-1005')
+@pytest.mark.parametrize('config_file, content', [
+    ('rbbuild.toml', "[oss]\nignore-files = ['notes.txt']\nignore-extensions = ['ism']\n"),
+    ('pyproject.toml', "[tool.rbbuild.oss]\nignore-files = ['notes.txt']\nignore-extensions = ['ism']\n"),
+    ('pyproject.toml', "[tool.rbfoss]\nignore-files = ['notes.txt']\nignore-extensions = ['ism']\n"),
+])
+@pytest.mark.trace('SPEC-5302')
+def test_rbfoss_setup_adds_ignore_rules_of_repository(rbfoss, requests_mock, config_file, content):
+    _write_manifest(rbfoss.workdir)
+    (rbfoss.workdir / config_file).write_text(content)
+    requests_mock.post(
+        url=_FOSSID_API_URL,
+        response_list=[
+            {'json': _RESP_NOT_FOUND},       # get_project → not found
+            {'json': _RESP_PROJECT_CREATED}, # create_project
+            {'json': _RESP_OK},              # assign_member (testuser)
+            {'json': _RESP_NOT_FOUND},       # get_scan → not found
+            {'json': _RESP_SCAN_CREATED},    # create_scan
+            {'json': _RESP_OK},              # ignore_rules_add, repeated
+        ],
+    )
+
+    rbfoss.run(['-s'])
+
+    output = rbfoss.read_console()
+    for kind, rule in [('file', '.gitignore'), ('file', 'Jenkinsfile'), ('file', 'notes.txt'),
+                       ('folder', '.git'), ('extension', 'ism')]:
+        assert f'Added {kind} ignore rule {rule}' in output
+
+
+_LICENSEDB_URL = 'https://licensedb.example.com/api/v2/licenses'
+
+
+def _write_manifest_with_dependencies(workdir: Path, licenses):
+    zlib = {'version_package': 'zlib', 'version_string': '1.3.1', 'purl': 'pkg:generic/zlib@1.3.1'}
+    if licenses:
+        zlib['licenses'] = licenses
+    manifest = {**_MANIFEST, 'dependencies': {
+        'lib': {'package': {'version_package': 'lib', 'version_string': '1.0.0.1',
+                            'purl': 'pkg:rbbuild/lib@1.0.0.1', 'components': []}},
+        'zlib': {'package': zlib},
+    }}
+    build_dir = workdir / f'obj/{_TOOLCHAIN_ID}'
+    build_dir.mkdir(parents=True)
+    (build_dir / 'manifest.json').write_text(json.dumps(manifest))
+
+
+def _mock_fossid_scan_found(requests_mock):
+    requests_mock.post(url=_FOSSID_API_URL, response_list=[
+        {'json': _RESP_PROJECT_FOUND},
+        {'json': _RESP_SCAN_FOUND},
+    ])
+
+
+# An rbbuild package needs a FossID scan, any other dependency registered licenses
+@pytest.mark.trace('SPEC-5301')
+def test_rbfoss_dependencies_are_cleared(rbfoss, requests_mock):
+    _write_manifest_with_dependencies(rbfoss.workdir, [{'expression': 'Zlib OR (MIT AND BSD-3-Clause)'}])
+    _mock_fossid_scan_found(requests_mock)
+    requests_mock.get(_LICENSEDB_URL, json=[
+        {'spdx_short_identifier': identifier, 'category': 'Permissive'}
+        for identifier in ('Zlib', 'MIT', 'BSD-3-Clause')])
+
+    rbfoss.run(['-D'])
+
+    output = rbfoss.read_console()
+    assert 'FossID scan found' in output
+    assert '[Zlib, MIT, BSD-3-Clause] (permissive license)' in output
+
+
+@pytest.mark.trace('SPEC-5301')
+@pytest.mark.parametrize('licenses, reason', [
+    ([{'expression': 'Zlib OR MIT'}], 'License MIT is not registered'),
+    (None, 'No license'),
+    ([{'license': {'name': 'Custom'}}], 'License Custom has no SPDX identifier'),
+])
+def test_rbfoss_dependencies_are_not_cleared(rbfoss, requests_mock, licenses, reason):
+    _write_manifest_with_dependencies(rbfoss.workdir, licenses)
+    _mock_fossid_scan_found(requests_mock)
+    requests_mock.get(_LICENSEDB_URL, json=[{'spdx_short_identifier': 'Zlib', 'category': 'Permissive'}])
+
+    with pytest.raises(RuntimeError, match='1 dependencies are not cleared'):
+        rbfoss.run(['-D'])
+
+    output = rbfoss.read_console()
+    assert reason in output
+    assert 'FossID scan found' in output
+
+
+@pytest.mark.trace('SPEC-5301')
+def test_rbfoss_dependencies_ignore_errors(rbfoss, requests_mock):
+    _write_manifest_with_dependencies(rbfoss.workdir, None)
+    _mock_fossid_scan_found(requests_mock)
+    requests_mock.get(_LICENSEDB_URL, json=[])
+
+    rbfoss.run(['-D', '--ignore-errors'])
+
+    assert '1 dependencies are not cleared' in rbfoss.read_console()

@@ -1,0 +1,63 @@
+<!--
+SPDX-FileCopyrightText: 2026 Tolga Dalman
+SPDX-FileContributor: Tolga Dalman
+
+SPDX-License-Identifier: MIT
+-->
+
+# Configuration
+
+## Repository settings over the profile
+
+* Tickets: NOTICKET-0008
+* Specification: [SPEC-1004](../../specification/10-repository/1000-repository.md), [SPEC-1005](../../specification/10-repository/1000-repository.md)
+* Why: a repository adapts the settings of its profile without replacing
+  them. Replacing a list drops what the profile requires, e.g., the folders
+  that the OSS scan of every repository ignores.
+* How: there is no general rule for all settings; each kind of setting
+  defines how the repository overrides it.
+  * The ruff settings of the repository are written into a `ruff.toml` in
+    the build folder that extends the `ruff.toml` of the profile. A
+    repository that sets `extend` itself keeps its own configuration.
+  * The lists of `[oss]` are added to those of the profile; other values of
+    the repository win. `[tool.rbfoss]` of earlier versions is read like
+    `[tool.rbbuild.oss]`, which wins if both exist. Before, rbfoss read only
+    `[tool.rbfoss]` and only its ignore lists, with keys that never
+    matched the documented spelling.
+
+
+## Build tools in the manifest
+
+* Tickets: NOTICKET-0009
+* Specification: [SPEC-1106](../../specification/11-profiles/1100-profiles.md)
+* Why: the version of CMake, uv, npm, or the container engine changes the
+  result of a build, so the manifest and the SBOM name them.
+* How: each build tool lists the programs it ran. Their version is the
+  first dotted number of the output of `<program> --version`. A program
+  that is not found is left out, one whose version cannot be read is named
+  without version; neither fails the build. The
+  vendor is set only where it is known, because CycloneDX requires no
+  manufacturer.
+
+
+## Documentation of settings
+
+* Tickets: NOTICKET-0010
+* Specification: [SPEC-1006](../../specification/10-repository/1000-repository.md), [SPEC-1205](../../specification/12-settings/1200-settings.md)
+* Why: the user manual described input variables and a handling of
+  dependency files that the code does not implement.
+* How: the user manual was changed to match the code: `BUILD_REVISION` is
+  not read, `GITHUB_RUN_NUMBER`, `RBB_PACKAGE_NAME`, and
+  `RBB_PACKAGE_VERSION` are, and `[dependencies]` together with a
+  dependency file is an error.
+
+
+## Tasks of Visual Studio Code
+
+* Tickets: NOTICKET-0036
+* Specification: [SPEC-1301](../../specification/13-scaffolding/1300-scaffolding.md)
+* Why: the tasks called `rbbuild.py` on Windows, which pip and uv do not
+  install: they install `rbbuild.exe`.
+* How: all tasks call `rbbuild`; only the problem matcher depends on the
+  platform.
+

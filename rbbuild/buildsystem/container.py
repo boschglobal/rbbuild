@@ -31,6 +31,7 @@ class BuildSystemContainer(containers.DeclarativeContainer):
         DepsFile,
         deps_parser = deps.parser,
         resolver    = resolver.resolver,
+        metadata    = package.metadata,
     )
 
     packaging = providers.Singleton(

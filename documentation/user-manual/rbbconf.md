@@ -170,6 +170,7 @@ configuration, see [Managing Project Profiles](#managing-project-profiles).
 | `[settings]`                 |                              |                                  | Top-level settings section                              |
 |                              | channel                      | sample-development               | Default channel for all deps entries for this profile   |
 |                              | profile-version              | 1.0.0                            | Version of a profile in the user configuration. The manifest names a profile package with its version, and a profile of rbbuild with the version of rbbuild |
+|                              | ci                           | PROJECT                          | Key of `[profile.ci.KEY]`. The manifest names the URL of the CI job (Jenkins: `BUILD_URL`; GitHub Actions: from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, and `GITHUB_RUN_ID`) |
 |                              | toolchain-linux              | linux-native                     | Default toolchain that is used on Linux                 |
 |                              | toolchain-win32              | win32-visualstudio-2017          | Default toolchain that is used on Windows               |
 | `[profile]`                  |                              |                                  | Optional                                                |
@@ -207,7 +208,7 @@ overrides the shared one.
 | Section                      | Entry                        | Value (example)                  | Comment                                                 |
 |------------------------------|------------------------------|----------------------------------|---------------------------------------------------------|
 | `[profile.services.NAME]`    |                              | `[profile.services.git]`         |                                                         |
-|                              | type                         | artifactory                      | Valid values: artifactory, s3, google\_drive, ssh, local\_file\_service, github, bitbucket, jira, jenkins, fossid, or a type provided by a plugin package |
+|                              | type                         | artifactory                      | Valid values: artifactory, s3, google\_drive, ssh, local\_file\_service, github, bitbucket, jira, jenkins, github\_actions, fossid, or a type provided by a plugin package |
 |                              | url                          | https://path.to/                 | Service URL                                             |
 |                              | auth-method                  | bearer-token                     | none (default), basic, bearer-token, or oauth2 (google\_drive only). See below |
 |                              | truststore                   | true                             | (Optional) Verify TLS certificates with the operating system trust store. Default: false |

@@ -9,6 +9,8 @@
 import json
 import re
 
+from fnmatch import fnmatch
+
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,6 +25,19 @@ DIR_RE    = re.compile(r'(\d{2})-[a-z-]+')
 FILE_RE   = re.compile(r'(\d{4})-[a-z-]+\.md')
 STRING_RE = re.compile(r'''['"]([^'"]*)['"]''')
 FENCE_RE  = re.compile(r'^\s*(```|~~~)')
+
+# Target of a Markdown link after its text, e.g., (../file.md#anchor)
+LINK_RE   = re.compile(r'\(([^)\s#]*)(#[^)\s]*)?\)')
+
+# External links of items, e.g., [#25](https://...) or <https://...>
+URL_RE    = re.compile(r'\]\((https?://[^)\s]+)\)|<(https?://[^>\s]+)>')
+
+# References of tests without pytest marker, e.g., "# trace: SPEC-2001" in
+# CMake or "// trace: SPEC-2001, SPEC-2002" in C++
+COMMENT_RE = re.compile(r'(?:#|//)\s*trace:([^\n]*)')
+COMMENT_ID_RE = re.compile(r'[A-Z][A-Z0-9]*-[\w-]+')
+TEST_FILES = ['*.py', 'CMakeLists.txt', '*.cmake', '*.c', '*.cc', '*.cpp',
+              '*.cxx', '*.h', '*.hh', '*.hpp']
 
 # Lines that end the text of the current item
 ITEM_END_RE = re.compile(r'^\s*($|#|[*+-]\s|\d+\.\s)')
@@ -58,6 +73,7 @@ class Item:
     line: int
     status: str = ''
     refs: set[str] = field(default_factory=set)
+    links: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -141,6 +157,7 @@ class _Checker:
         self.root = root
         self.marker = trace_config.get('marker', 'trace')
         self.test_dirs = [root / t for t in trace_config.get('tests', ['test'])]
+        self.test_files = trace_config.get('test_files', TEST_FILES)
         self.result = TraceResult(load_documents(trace_config, root))
         self.by_prefix = {d.prefix: d for d in self.result.documents}
 
@@ -149,6 +166,8 @@ class _Checker:
         self.any_id_re = re.compile(rf'\b({prefixes})-[\d-]*\d')
         self.marker_re = re.compile(
             rf'\bmark\.{re.escape(self.marker)}\(([^)]*)\)')
+        # Links to items: (path, line, item ID, target file)
+        self.links: list[tuple[Path, int, str, Path]] = []
 
 
     def error(self, path: Path, line: int, text: str):
@@ -200,11 +219,20 @@ class _Checker:
                 item_id = match.group(0)
                 bracketed = (line[match.start() - 1:match.start()] == '['
                              and line[match.end():match.end() + 1] == ']')
-                if not bracketed:
+                link = LINK_RE.match(line, match.end() + 1) if bracketed else None
+                if link:
+                    target = path.parent / link.group(1) if link.group(1) else path
+                    self.links.append((path, lineno, item_id, target))
+                if not bracketed or link:
                     if current:
                         current.refs.add(item_id)
                     continue
                 current = self.define(doc, path, lineno, item_id, match, file_match)
+            if current:
+                for match in URL_RE.finditer(line):
+                    url = match.group(1) or match.group(2)
+                    if url not in current.links:
+                        current.links.append(url)
 
 
     def define(self, doc, path, lineno, item_id, match, file_match) -> Item | None:
@@ -248,15 +276,35 @@ class _Checker:
                                f'refine {target.document.name} ({ref})')
 
 
+    # A link to an item must point to the file that defines it
+    def check_links(self):
+        for path, lineno, item_id, target in self.links:
+            item = self.result.items.get(item_id)
+            if item is None:
+                if not self.retired_doc(item_id):
+                    self.error(path, lineno, f'link to unknown item {item_id}')
+            elif target.resolve() != item.path.resolve():
+                self.error(path, lineno, f'link to {item_id} points to '
+                           f'{_relative(target, self.root)}, but it is defined in '
+                           f'{item.path.relative_to(self.root)}')
+
+
     def parse_tests(self):
         for test_dir in self.test_dirs:
             if not test_dir.is_dir():
                 continue
-            for path in sorted(test_dir.rglob('*.py')):
-                text = path.read_text(encoding='utf-8')
-                for marker in self.marker_re.finditer(text):
-                    lineno = text.count('\n', 0, marker.start()) + 1
-                    for item_id in STRING_RE.findall(marker.group(1)):
+            for path in sorted(test_dir.rglob('*')):
+                if not path.is_file() or not any(fnmatch(path.name, p) for p in self.test_files):
+                    continue
+                text = path.read_text(encoding='utf-8', errors='replace')
+                if path.suffix == '.py':
+                    for marker in self.marker_re.finditer(text):
+                        lineno = text.count('\n', 0, marker.start()) + 1
+                        for item_id in STRING_RE.findall(marker.group(1)):
+                            self.test_reference(path, lineno, item_id)
+                for comment in COMMENT_RE.finditer(text):
+                    lineno = text.count('\n', 0, comment.start()) + 1
+                    for item_id in COMMENT_ID_RE.findall(comment.group(1)):
                         self.test_reference(path, lineno, item_id)
 
 
@@ -289,6 +337,7 @@ class _Checker:
             for path in sorted(doc.path.rglob('*.md')):
                 self.parse_document(doc, path)
         self.check_refs()
+        self.check_links()
         self.parse_tests()
         self.check_complete()
         return self.result
@@ -308,6 +357,13 @@ class _Checker:
                     self.error(item.path, item.line, f'{item.id}: no test')
 
 
+def _relative(path: Path, root: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(root.resolve()))
+    except ValueError:
+        return str(path)
+
+
 def check(trace_config: dict, root: Path) -> TraceResult:
     return _Checker(trace_config or {}, Path(root)).run()
 
@@ -324,6 +380,9 @@ def report_markdown(result: TraceResult, version: str) -> str:
             columns.append('Refined by')
         if doc.tested:
             columns.append('Tests')
+        links = any(item.links for item in result.items_of(doc))
+        if links:
+            columns.append('Links')
         lines.extend(['', f'## {doc.name}', '',
                       '| ' + ' | '.join(columns) + ' |',
                       '|' + '---|' * len(columns)])
@@ -333,6 +392,8 @@ def report_markdown(result: TraceResult, version: str) -> str:
                 row.append(', '.join(result.refined_by(item.id)) or '(not refined)')
             if doc.tested:
                 row.append(', '.join(result.tests.get(item.id, [])) or '(no test)')
+            if links:
+                row.append(', '.join(f'<{url}>' for url in item.links))
             lines.append('| ' + ' | '.join(row) + ' |')
     if result.errors:
         lines.extend(['', '## Findings', ''])
@@ -356,6 +417,7 @@ def report_json(result: TraceResult, version: str) -> str:
                         'references': sorted(item.refs),
                         'refined_by': result.refined_by(item.id),
                         'tests': result.tests.get(item.id, []),
+                        'links': item.links,
                     }
                     for item in result.items_of(doc)
                 },

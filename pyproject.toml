@@ -28,7 +28,7 @@ dependencies = [
     'cmake>=4.4',
     'packageurl-python>=0.13.4',
     'packaging>=25.0',
-    'rinohtype>=0.5.5',
+    'sphinx>=9.0',
     'dependency-injector>=4.48',
     'gitpython>=3.2',
     'tomlkit>=0.13',
@@ -114,10 +114,22 @@ sca-tools           = ['ruff', 'reuse']
 documentation-tools = ['pandoc']
 
 
+[tool.rbbuild.trace]
+# The specification is verified through the tools, by integration tests
+tests = ['test/integration']
+
+
 [tool.rbbuild.trace.documents.requirements]
 path    = 'documentation/requirements'
 prefix  = 'REQ'
 retired = ['REQ-0403']
+
+
+[tool.rbbuild.trace.documents.specification]
+path    = 'documentation/specification'
+prefix  = 'SPEC'
+refines = ['requirements']
+tested  = true
 
 
 [tool.rbbuild.oss]
@@ -139,8 +151,30 @@ shared-data = [
 
 
 [tool.rbbuild.pandoc.requirements]
+[tool.rbbuild.pandoc.developer-manual]
+files = [
+    'CONTRIBUTING.md',
+    'documentation/developer-manual/**/*.md',
+    '$GENERATED_DEPS_DIAGRAM',       # obj/any/documentation/deps_diagram.md
+    '$GENERATED_MANIFEST_DIAGRAM',   # obj/any/documentation/manifest_diagram.md
+]
 files = [
     'documentation/requirements/**/*.md',
+]
+
+
+[tool.rbbuild.pandoc.specification]
+files = [
+    'documentation/specification/**/*.md',
+    '$GENERATED_TRACE_REPORT',
+]
+
+
+[tool.rbbuild.pandoc.implementation]
+files = [
+    'documentation/implementation/**/*.md',
+    '$GENERATED_DEPS_DIAGRAM',
+    '$GENERATED_MANIFEST_DIAGRAM',
 ]
 
 
@@ -151,10 +185,3 @@ files = [
 ]
 
 
-[tool.rbbuild.pandoc.developer-manual]
-files = [
-    'CONTRIBUTING.md',
-    'documentation/developer-manual/**/*.md',
-    '$GENERATED_DEPS_DIAGRAM',       # obj/any/documentation/deps_diagram.md
-    '$GENERATED_MANIFEST_DIAGRAM',   # obj/any/documentation/manifest_diagram.md
-]

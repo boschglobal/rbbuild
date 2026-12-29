@@ -25,6 +25,10 @@ ignore-files       = ['.gitignore', 'Jenkinsfile']
 ignore-folders     = ['.git']
 
 
+[profile.licensedb.test]
+remote-service = 'licensedb_service'
+
+
 [profile.issuetracker.PROJECT]
 remote-service = 'jira_service'
 

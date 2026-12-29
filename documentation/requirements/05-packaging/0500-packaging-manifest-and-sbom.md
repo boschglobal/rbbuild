@@ -17,7 +17,7 @@ SPDX-License-Identifier: MIT
 * [REQ-0503] Every package shall contain a manifest in the native format of
   the rbbuild suite, which the rbbuild suite also reads. It shall name
   everything needed to trace the package to its sources and dependencies
-  (REQ-0006) and to reuse it as a dependency.
+  ([REQ-0006](../0000-general.md)) and to reuse it as a dependency.
 * [REQ-0504] Every package shall contain an SBOM in a standard format,
   generated from the manifest, for tools outside the rbbuild suite, e.g., to
   meet legal requirements for commercial products such as the EU Cyber

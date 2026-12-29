@@ -1,0 +1,30 @@
+<!--
+SPDX-FileCopyrightText: 2026 Tolga Dalman
+SPDX-FileContributor: Tolga Dalman
+
+SPDX-License-Identifier: MIT
+-->
+
+# Configuration of a repository
+
+The entries are described in [rbbuild.toml](../../user-manual/rbbuild.toml.md).
+
+* [SPEC-1001] A repository shall be configured in `rbbuild.toml` or in the
+  sections `[tool.rbbuild.*]` of `pyproject.toml`. `[project]` of
+  `pyproject.toml` shall be used as is. With both files, the entries of
+  `rbbuild.toml` shall be merged over those of `pyproject.toml`.
+  ([REQ-0003](../../requirements/0000-general.md), [REQ-0101](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1002] `actions`, `build-tools`, `test-tools`, `sca-tools`, and
+  `documentation-tools` of the repository shall replace the defaults of
+  rbbuild. ([REQ-0101](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1003] The profile shall be, in this order: `-P`, `profile` of the
+  `rbbuild` block of `Jenkinsfile.rbbuild` or `Jenkinsfile`, `settings.profile`
+  of the user configuration, else `standalone`. ([REQ-0110](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1004] The ruff settings of the repository shall extend the
+  `ruff.toml` of the profile and override its entries. ([REQ-0110](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1005] The lists of `[oss]` shall be added to those of the OSS
+  settings of the profile. ([REQ-0110](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1006] Without `[dependencies]`, the dependencies shall be read from
+  `deps.json`, else from the files `deps` and `deps.<suffix>` of earlier
+  versions of rbbuild. `[dependencies]` together with such a file shall be
+  an error. ([REQ-0111](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))

@@ -1,0 +1,343 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+# Configuration of repositories, profiles, and users, and the files that
+# rbbuild -g creates
+
+import json
+import sys
+import tomllib
+
+from pathlib import Path
+
+import jinja2
+import pytest
+
+import rbbuild.container.configuration as configuration
+
+from rbbuild.version import __version__
+
+
+_PROJECT = '''
+[project]
+name    = 'site'
+version = '1.2'
+
+[packaging.html]
+type  = 'archive'
+files = ['site/index.html']
+'''
+
+# A profile that replaces the profile test needs the channels of another one
+_IMPORT_STANDALONE = "[profile]\nimport = 'standalone'\n\n"
+
+_skip_on_windows = pytest.mark.skipif(
+    sys.platform == 'win32', reason='the toolchains of the tests are for Linux')
+
+
+def _write_project(rbbuild, project: str = _PROJECT):
+    (rbbuild.workdir / 'rbbuild.toml').write_text(project)
+    (rbbuild.workdir / 'site').mkdir(exist_ok=True)
+    (rbbuild.workdir / 'site/index.html').write_text('<h1>site</h1>')
+
+
+# Builds and packages the project and returns its manifest
+def _package(rbbuild, *options) -> dict:
+    rbbuild.run(['-sbp', *options])
+    manifests = list((rbbuild.workdir / 'obj').glob('*/*-manifest.json'))
+    assert len(manifests) == 1
+    return json.loads(manifests[0].read_text())
+
+
+def _profile_tool(manifest: dict) -> dict:
+    tools = [tool for tool in manifest['tools'] if tool['name'] != 'rbbuild']
+    return tools[0]
+
+
+# Writes the profile <name> into the folder profiles of root
+def _write_profile(root: Path, name: str, content: str) -> Path:
+    folder = root / 'profiles' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f'{name}.toml').write_text(content)
+    return folder
+
+
+def _user_config(rbbuild) -> Path:
+    return rbbuild.user_home / '.config/rbbuild'
+
+
+def _read_indexdb(rbbuild) -> dict:
+    return json.loads((rbbuild.workdir / 'staging/staging-indexdb.json').read_text())
+
+
+@pytest.mark.trace('SPEC-1001')
+def test_project_files_are_merged(rbbuild):
+    (rbbuild.workdir / 'pyproject.toml').write_text(
+        "[project]\nname = 'site'\nversion = '1.0'\n"
+        "\n[tool.rbbuild]\nbuild-tools = ['rbbuild']\n"
+        "\n[tool.rbbuild.packaging.html]\ntype = 'archive'\nfiles = ['site/index.html']\n")
+    _write_project(rbbuild, "[project]\nversion = '2.0'\n")
+
+    manifest = _package(rbbuild)
+
+    assert manifest['package']['version_package'] == 'site'
+    assert manifest['package']['version_string'].startswith('2.0')
+    assert 'html' in [c['name'] for c in manifest['package']['components']]
+
+
+# CMakeLists.txt would select CMake, which needs a toolchain
+@pytest.mark.trace('SPEC-1002')
+def test_build_tools_replace_defaults(rbbuild):
+    _write_project(rbbuild, _PROJECT + "\n[rbbuild]\nbuild-tools = ['rbbuild']\n")
+    (rbbuild.workdir / 'CMakeLists.txt').write_text('project(site)\n')
+
+    rbbuild.run(['-sbp'])
+
+    assert [path.name for path in (rbbuild.workdir / 'obj').iterdir()] == ['none-any']
+
+
+@pytest.mark.trace('SPEC-1003')
+@pytest.mark.parametrize('options, jenkinsfiles, user_profile, profile', [
+    ([], {}, 'test', 'test'),
+    ([], {}, None, 'standalone'),
+    ([], {'Jenkinsfile': 'standalone'}, 'test', 'standalone'),
+    ([], {'Jenkinsfile': 'test', 'Jenkinsfile.rbbuild': 'standalone'}, 'test', 'standalone'),
+    (['-P', 'test'], {'Jenkinsfile': 'standalone'}, None, 'test'),
+])
+def test_profile_order(rbbuild, options, jenkinsfiles, user_profile, profile):
+    _write_project(rbbuild)
+    for name, jenkinsfile_profile in jenkinsfiles.items():
+        (rbbuild.workdir / name).write_text(f'rbbuild() {{\n    profile = "{jenkinsfile_profile}"\n}}\n')
+    settings = f"[settings]\nprofile = '{user_profile}'\n" if user_profile else ''
+    (_user_config(rbbuild) / 'rbbuild.toml').write_text(settings)
+
+    assert _profile_tool(_package(rbbuild, *options))['name'] == profile
+
+
+@pytest.mark.trace('SPEC-1101', 'SPEC-1106')
+@pytest.mark.parametrize('roots, tool', [
+    ([], {'vendor': 'Example Corp', 'name': 'test', 'version': __version__}),
+    (['plugin'], {'vendor': 'Plugin Corp', 'name': 'acme-profiles', 'version': '2.1'}),
+    (['plugin', 'user'], {'vendor': 'User Corp', 'name': 'test', 'version': '3.0'}),
+])
+def test_profile_locations(rbbuild, tmp_path, monkeypatch, roots, tool):
+    plugin = tmp_path / 'plugin'
+    monkeypatch.setattr(configuration, 'load_config_roots', lambda: [plugin])
+    monkeypatch.setattr(configuration, 'config_root_packages',
+                        lambda: {plugin: ('acme-profiles', '2.1')})
+    if 'plugin' in roots:
+        _write_profile(plugin, 'test', _IMPORT_STANDALONE + "[profile.supplier]\nname = 'Plugin Corp'\n")
+    if 'user' in roots:
+        _write_profile(_user_config(rbbuild), 'test',
+                       _IMPORT_STANDALONE + "[settings]\nprofile-version = '3.0'\n\n"
+                       "[profile.supplier]\nname = 'User Corp'\n")
+    _write_project(rbbuild)
+
+    assert _profile_tool(_package(rbbuild)) == tool
+
+
+@pytest.mark.trace('SPEC-1102')
+def test_profile_import(rbbuild):
+    _write_profile(_user_config(rbbuild), 'base',
+                   "[profile]\nimport = 'test'\n\n[profile.supplier]\nname = 'Base Corp'\nurl = 'https://base.example.com/'\n")
+    _write_profile(_user_config(rbbuild), 'mine',
+                   "[profile]\nimport = 'base'\n\n[profile.supplier]\nname = 'Mine Corp'\n")
+    _write_project(rbbuild)
+
+    manifest = _package(rbbuild, '-P', 'mine')
+
+    assert _profile_tool(manifest)['vendor'] == 'Mine Corp'
+    # The channel of the profile test
+    assert manifest['package']['channel'] == 'example-development'
+
+
+@pytest.mark.trace('SPEC-1102')
+def test_profile_import_is_circular(rbbuild):
+    _write_profile(_user_config(rbbuild), 'one', "[profile]\nimport = 'two'\n")
+    _write_profile(_user_config(rbbuild), 'two', "[profile]\nimport = 'one'\n")
+    _write_project(rbbuild)
+
+    with pytest.raises(RuntimeError, match='circular'):
+        rbbuild.run(['-P', 'one', '-sbp'])
+
+
+# remote-services of a configuration root are shared by its profiles; a
+# profile overrides a service of the same name
+@pytest.mark.trace('SPEC-1103')
+def test_profile_remote_services(rbbconf, tmp_path, monkeypatch):
+    plugin = tmp_path / 'plugin'
+    monkeypatch.setattr(configuration, 'load_config_roots', lambda: [plugin])
+    (plugin / 'remote-services').mkdir(parents=True)
+    for name in ('shared', 'own'):
+        (plugin / f'remote-services/{name}.toml').write_text(
+            f"[profile.services.{name}]\ntype = 'url'\nurl = 'https://root.example.com/{name}/'\n")
+    own = _write_profile(plugin, 'mine', "[profile]\nimport = 'test'\n")
+    (own / 'remote-services').mkdir()
+    (own / 'remote-services/own.toml').write_text(
+        "[profile.services.own]\ntype = 'url'\nurl = 'https://profile.example.com/own/'\n")
+
+    rbbconf.run(['-P', 'mine', '-l', 'services'])
+
+    services = {line.split()[0]: line.split()[-1] for line in rbbconf.read_console().splitlines()
+                if line.strip()}
+    assert services['shared'] == 'https://root.example.com/shared/'
+    assert services['own'] == 'https://profile.example.com/own/'
+    assert 'fake_artifactory' in services
+
+
+@pytest.mark.trace('SPEC-1104')
+def test_profiles_of_rbbuild(rbbconf_empty):
+    rbbconf_empty.run(['-l', 'profiles'])
+
+    profiles = [line.split()[1].lstrip('*') for line in rbbconf_empty.read_console().splitlines()
+                if line.startswith('[')]
+    assert sorted(profiles) == ['standalone', 'test']
+
+
+@pytest.mark.trace('SPEC-1105')
+def test_standalone_profile(rbbuild_empty, user_home_empty):
+    _write_project(rbbuild_empty)
+
+    manifest = _package(rbbuild_empty, '--publish')
+
+    assert _profile_tool(manifest)['name'] == 'standalone'
+    assert (user_home_empty / '.cache/rbbuild/local/default/components/site').is_dir()
+    rbbuild_empty.run(['-n', '--publish', 'local-install-archive'])
+    rbbuild_empty.run(['-n', '--publish', 'local-install-pip'])
+
+
+@pytest.mark.trace('SPEC-1106')
+def test_manifest_names_rbbuild(rbbuild):
+    _write_project(rbbuild)
+
+    tools = _package(rbbuild)['tools']
+
+    assert {'vendor': 'Robert Bosch GmbH', 'name': 'rbbuild', 'version': __version__} in [
+        {key: tool[key] for key in ('vendor', 'name', 'version')} for tool in tools]
+
+
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_credentials(rbbconf, tmp_path):
+    rbbconf.run(['-g', 'service.fossid_service.credentials'])
+    assert 'test_user_credentials' not in rbbconf.read_console()
+    assert '********' in rbbconf.read_console()
+
+    outfile = tmp_path / 'config.toml'
+    rbbconf.run(['-g', 'service.fossid_service.credentials', '-o', str(outfile)])
+    assert "credentials = 'test_user_credentials'" in outfile.read_text()
+
+
+@_skip_on_windows
+@pytest.mark.trace('SPEC-1204', 'SPEC-2105')
+def test_user_default_toolchain(rbbuild):
+    config = _user_config(rbbuild) / 'rbbuild.toml'
+    config.write_text(config.read_text().replace(
+        '[settings]', "[settings]\ntoolchain-linux = 'linux-ubuntu-armhf'"))
+    (rbbuild.workdir / 'deps.json').write_text('{"/": {"deps": ["libbar"]}}')
+
+    rbbuild.run(['-FI'])
+
+    assert _read_indexdb(rbbuild)['libbar@linux-ubuntu-armhf']['package']['version_string'] == '3.0.0.3'
+
+
+@_skip_on_windows
+@pytest.mark.trace('SPEC-1205', 'SPEC-2105')
+@pytest.mark.parametrize('options, toolchain', [
+    ([], 'linux-ubuntu-armhf'),
+    (['-t', 'linux-native'], 'linux-native'),
+])
+def test_toolchain_from_environment(rbbuild, monkeypatch, options, toolchain):
+    monkeypatch.setenv('RBB_TOOLCHAIN_ID', 'linux-ubuntu-armhf')
+    (rbbuild.workdir / 'deps.json').write_text('{"/": {"deps": ["libbar"]}}')
+
+    rbbuild.run(['-FI', *options])
+
+    assert f'libbar@{toolchain}' in _read_indexdb(rbbuild)
+
+
+@pytest.mark.trace('SPEC-1205')
+def test_package_name_and_version_from_environment(rbbuild, monkeypatch):
+    monkeypatch.setenv('RBB_PACKAGE_NAME', 'webshop')
+    monkeypatch.setenv('RBB_PACKAGE_VERSION', '7.1')
+    _write_project(rbbuild)
+
+    manifest = _package(rbbuild)
+
+    assert manifest['package']['version_package'] == 'webshop'
+    assert manifest['package']['version_string'].startswith('7.1')
+
+
+@pytest.mark.trace('SPEC-1301')
+@pytest.mark.parametrize('sources, files', [
+    ({}, ['.vscode', 'Jenkinsfile', 'rbbuild.toml']),
+    ({'main.c': 'int main() {return 0;}'},
+     ['.vscode', 'CMakeLists.txt', 'Jenkinsfile', 'main.c', 'rbbuild.toml']),
+    ({'tool/main.py': 'print()'},
+     ['.vscode', 'Jenkinsfile', 'project', 'pyproject.toml', 'tool']),
+])
+def test_generate_files(rbbuild, sources, files):
+    for name, content in sources.items():
+        (rbbuild.workdir / name).parent.mkdir(exist_ok=True)
+        (rbbuild.workdir / name).write_text(content)
+
+    rbbuild.run(['-g', '.'])
+
+    assert sorted(path.name for path in rbbuild.workdir.iterdir()) == files
+    tasks = json.loads((rbbuild.workdir / '.vscode/tasks.json').read_text())['tasks']
+    # rbbuild is installed as rbbuild.exe on Windows
+    assert {task['command'] for task in tasks} == {'rbbuild'}
+
+
+@pytest.mark.trace('SPEC-1301')
+def test_generate_selected_files(rbbuild):
+    (rbbuild.workdir / 'Jenkinsfile').write_text('// own\n')
+
+    rbbuild.run(['-g', '.', '--generate-files', 'Jenkinsfile', '.gitignore'])
+
+    assert sorted(path.name for path in rbbuild.workdir.iterdir()) == ['.gitignore', 'Jenkinsfile']
+    assert (rbbuild.workdir / 'Jenkinsfile').read_text() == '// own\n'
+
+
+@pytest.mark.trace('SPEC-1303')
+@pytest.mark.parametrize('project, images', [
+    ('', ['app']),
+    ("[docker.web]\nfile = 'web.Dockerfile'\n", ['web']),
+])
+def test_generate_dockerfile(rbbuild, project, images):
+    (rbbuild.workdir / 'rbbuild.toml').write_text(project)
+
+    rbbuild.run(['-g', '.', '--generate-files', 'Dockerfile'])
+
+    assert (rbbuild.workdir / 'Dockerfile').exists()
+    with open(rbbuild.workdir / 'rbbuild.toml', 'rb') as fd:
+        assert list(tomllib.load(fd)['docker']) == images
+
+
+@pytest.mark.trace('SPEC-1304')
+def test_generate_from_templates_of_profiles(rbbuild):
+    base = _write_profile(_user_config(rbbuild), 'base', "[profile]\nimport = 'test'\n")
+    (base / 'templates').mkdir()
+    (base / 'templates/Jenkinsfile.in').write_text('base\n')
+    (base / 'templates/rbbuild.toml.in').write_text('# base {{ project_name }}\n')
+    mine = _write_profile(_user_config(rbbuild), 'mine',
+                          "[profile]\nimport = 'base'\n\n[profile.template-variables]\nteam = 'blue'\n")
+    (mine / 'templates').mkdir()
+    (mine / 'templates/Jenkinsfile.in').write_text('mine {{ variables.team }}\n')
+
+    rbbuild.run(['-P', 'mine', '-g', '.'])
+
+    assert (rbbuild.workdir / 'Jenkinsfile').read_text() == 'mine blue\n'
+    assert (rbbuild.workdir / 'rbbuild.toml').read_text() == '# base project\n'
+    assert (rbbuild.workdir / '.vscode/tasks.json').exists()
+
+
+@pytest.mark.trace('SPEC-1304')
+def test_generate_with_undefined_variable(rbbuild):
+    mine = _write_profile(_user_config(rbbuild), 'mine', "[profile]\nimport = 'test'\n")
+    (mine / 'templates').mkdir()
+    (mine / 'templates/Jenkinsfile.in').write_text('{{ variables.team }}\n')
+
+    with pytest.raises(jinja2.UndefinedError):
+        rbbuild.run(['-P', 'mine', '-g', '.'])

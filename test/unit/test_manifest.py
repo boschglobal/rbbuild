@@ -479,3 +479,13 @@ def test_component_type_round_trip(manifest):
     assert 'type' not in data['package']['components'][1]
     parsed = manifest.manifest_parser.parse(data)
     assert [c.type for c in parsed.components] == ['archive', None]
+
+
+def test_manifest_supplier_omits_undefined_fields(manifest):
+    pkg = Package(name='test_package_name', version='1.0')
+    pkg.supplier = Supplier(name='Example Corp')
+
+    result = manifest.from_package(pkg)
+
+    assert result['package']['supplier'] == {'name': 'Example Corp'}
+

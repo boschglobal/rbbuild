@@ -107,7 +107,7 @@ class Package:
         self._purl                                   = None
         self.url                                     = None
         self._licenses: List[License]                = []
-        self._component_type: PackageType            = PackageType.APPLICATION
+        self._component_type: PackageType            = None   # None: application
         self.ancestors: List[str]                    = None
         self._supplier: Supplier                     = None
         self._integration_type: IntegrationType      = None
@@ -158,7 +158,7 @@ class Package:
 
     @property
     def component_type(self) -> 'PackageType':
-        return self._component_type
+        return self._component_type or PackageType.APPLICATION
 
     @component_type.setter
     def component_type(self, value):
@@ -352,6 +352,18 @@ class Package:
             self.integration_type = other.integration_type
         if not self.tools:
             self.tools = other.tools
+
+
+    # The SBOM attributes given in a deps entry override those of the manifest
+    def apply_sbom_attributes(self, entry: 'Package'):
+        for name in ('copyright', 'cpe', 'ancestors', 'supplier', 'integration_type'):
+            value = getattr(entry, name)
+            if value is not None:
+                setattr(self, name, value)
+        if entry.licenses:
+            self.licenses = entry.licenses
+        if entry._component_type is not None:
+            self.component_type = entry._component_type
 
 
     @property

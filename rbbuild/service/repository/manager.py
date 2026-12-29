@@ -307,6 +307,8 @@ class RepositoryManager:
                                 components_filtered.append(comp)
                         pkg_out.components = components_filtered
 
+                pkg_out.apply_sbom_attributes(pkg)
+
             # Map input pkg parameters to the output
             pkg_out.channel = service.channel
             pkg_out.toolchain = toolchain
@@ -371,6 +373,7 @@ class RepositoryManager:
 
 
     def upload(self, pkg: Package) -> Iterator[Component]:
+        check_upload_permission(pkg.channel)
         if pkg.channel.publish is False and self.op_mode.force is not True:
             term.info(f'[{term.yellow("skipped")}]', 'Upload is disabled in profile configuration')
             return
@@ -421,6 +424,10 @@ class RepositoryManager:
         if pkg.channel.permissions != 'delete':
             raise PermissionError(f'No permission to delete from {term.bright_white(pkg.channel.name)}: maximum permission level is set to {term.red(pkg.channel.permissions)}')
 
+        if self.op_mode.dry_run is True:
+            term.info(f'[{term.yellow("x")}] Delete {pkg.name}-{pkg.version} from {pkg.channel.name} ({term.cyan("dry run")})')
+            return
+
         service = self.service(pkg.channel)
         service.delete(name=pkg.name, version=pkg.version)
 
@@ -433,17 +440,22 @@ class RepositoryManager:
         pkg: Package,
         destination_channel: Channel,
     ) -> Iterator[Optional[Component]]:
+        check_upload_permission(destination_channel)
         if destination_channel.is_install:
-            if destination_channel.permissions not in ('delete', 'overwrite', 'upload'):
-                raise PermissionError(
-                    f'No permission to install on {term.bright_white(destination_channel.name)}: '
-                    f'maximum permission level is set to {term.red(destination_channel.permissions)}'
-                )
             yield from self.deploy(pkg, destination_channel, list(self.download(pkg)))
             return
 
         src_service = self.service(pkg.channel)
         dst_service = self.service(destination_channel)
+
+        manifest_filename = dst_service.manifest.make_filename(
+            name=pkg.name,
+            version=pkg.version,
+            toolchain=pkg.toolchain,
+        )
+        if manifest_filename in dst_service.list_manifest_names(pkg.name, pkg.version):
+            term.info(f'[{term.yellow("skipped")}] {pkg} exists in {destination_channel.name}')
+            return
 
         # Use server-side copy when the source service can copy to the
         # destination service (e.g., same Artifactory instance).
@@ -487,11 +499,6 @@ class RepositoryManager:
         pkg_dst.channel = destination_channel
         pkg_dst.url = dst_service.resource_url(pkg_dst)
         manifest_data = dst_service.manifest.from_package(pkg_dst)
-        manifest_filename = dst_service.manifest.make_filename(
-            name=pkg_dst.name,
-            version=pkg_dst.version,
-            toolchain=pkg_dst.toolchain,
-        )
         manifest_tmp = dst_service.tmpdir / manifest_filename
         try:
             with open(manifest_tmp, 'w') as fd:
@@ -510,4 +517,13 @@ class RepositoryManager:
             yield manifest_comp
         finally:
             manifest_tmp.unlink(missing_ok=True)
+
+
+def check_upload_permission(channel: Channel):
+    if channel.permissions not in ('delete', 'overwrite', 'upload'):
+        action = 'install on' if channel.is_install else 'upload to'
+        raise PermissionError(
+            f'No permission to {action} {term.bright_white(channel.name)}: '
+            f'maximum permission level is set to {term.red(channel.permissions)}'
+        )
 

@@ -44,8 +44,8 @@ A channel selects a location in a remote service. Its entries in `[profile.chann
 | `root-path` | (Optional) Path in the repository. Packages are stored in `<root-path>/<name>/<version>/` |
 | `redirect-repos` | (Optional, type `rbbuild`) Names of channels that are searched if a package is not found (reading). Install channels are not allowed. The redirect channels' own `redirect-repos` are not followed |
 | `publish-also` | (Optional) Names of channels that `rbbuild --publish` publishes to together with this channel (writing), e.g., an install channel of a staging host. Each gets the complete package. A channel listed here must not have `publish-also` itself. All repository channels of a publish must have the same `development` value |
-| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing needs at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
-| `publish` | (Optional) `false` disables publishing to the channel, unless `--force` is used. Default: true |
+| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing, uploading, and promoting into the channel need at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
+| `publish` | (Optional) `false` disables `rbbuild --publish` and `rbbuild --upload` to the channel, unless `--force` is used. `promote` is not affected, e.g., for a release channel that only gets promoted packages. Default: true |
 | `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix. Default: false |
 | `branch-pattern` | (Optional) List of patterns, e.g., `['develop', 'release/*']`. If no channel is selected (`-C`, `RBB_CHANNEL`), the channel whose pattern matches the branch is selected, else the default channel. The branch is `BRANCH_NAME` (set by CI, also to the tag of tag builds), else the branch of the git checkout. At most one channel may match a branch |
 
@@ -331,11 +331,11 @@ verify       = ['curl -fsS http://localhost:8000/health']
 | `method` | `archive`, `docker`, `dpkg`, `opkg`, `pip`, or `rpm`, see below |
 | `repository`, `root-path` | Folder of the installation, built like the folder of other channels of the service (see below). `$PACKAGE` in `root-path` is replaced by the package name (like `$OBJ` in `[packaging]`), which gives each package its own folder. Without it, the packages share the folder |
 | `rollback` | (Optional) `never` (default): no rollback. `copy`: the folder is copied before the installation and restored on failure (`archive` and `pip`) |
-| `toolchains` | (Optional) Toolchains whose packages fit the host, e.g., `['linux-aarch64-gcc-13']`. Packages of other toolchains are skipped |
+| `toolchains` | (Optional) Toolchains whose packages fit the host, e.g., `['linux-aarch64-gcc-13']`. Packages of other toolchains are skipped, packages without toolchain fit |
 | `sudo` | (Optional) Run the commands on the host with `sudo -n`. Default: false |
 | `pre-install`, `post-install`, `verify` | (Optional) Lists of commands run in this order on the host. The first error stops the installation |
 | `permissions` | Installing the version that is already installed needs `overwrite` or `delete` (default). With `upload`, it is an error |
-| `publish` | As for other channels. With `publish = false`, the channel is only used with `--force` |
+| `publish` | As for other channels. With `publish = false`, `rbbuild --publish` only installs with `--force` |
 
 `redirect-repos`, `publish-also`, and `development` are not used.
 

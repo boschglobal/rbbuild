@@ -363,6 +363,20 @@ def test_profile_import_reuses_and_overrides_services(dirs):
     assert services['only_base']['url'] == 'base'
 
 
+# A device of a developer: the own profile adds an install channel and links
+# it to a channel of the imported profile, whose other entries stay
+def test_profile_import_merges_channels(dirs):
+    _import_profile(dirs, 'product', '[profile.channels.development]\n'
+                    'type = "rbbuild"\nrepository = "dev"\n')
+    _import_profile(dirs, 'my-device', '[profile]\nimport = "product"\n'
+                    '[profile.channels.development]\npublish-also = ["mydevice"]\n'
+                    '[profile.channels.mydevice]\ntype = "install"\n', base='user')
+    channels = _load(dirs, 'my-device', roots=()).profile.channels()
+    assert channels['development']['repository'] == 'dev'
+    assert channels['development']['publish_also'] == ['mydevice']
+    assert channels['mydevice']['type'] == 'install'
+
+
 def test_profile_import_of_profile_from_config_root(dirs):
     _profile(dirs['root1'], 'base', 'root1')
     _import_profile(dirs, 'p', '[profile]\nimport = "base"\n', base='user')

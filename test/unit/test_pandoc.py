@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+import os
 import shutil
 import subprocess
 
@@ -116,7 +117,7 @@ def test_build_documentation_passes_options(tmp_path, monkeypatch):
     def run(argv, **kwargs):
         if argv[0] != 'pandoc':
             return font_lookup(argv, **kwargs)
-        calls.append(argv)
+        calls.append((argv, kwargs))
         return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setattr(subprocess, 'run', run)
@@ -124,10 +125,12 @@ def test_build_documentation_passes_options(tmp_path, monkeypatch):
     outfiles = list(docs.build_documentation({}, None))
 
     assert outfiles == [tmp_path / 'doc' / 'manual.pdf']
-    argv = calls[0]
-    assert argv[:5] == ['pandoc', '-o', str(outfiles[0]),
-                        '--filter', 'pandoc-plantuml']
-    assert ['--pdf-engine', 'lualatex'] == argv[7:9]
+    argv, kwargs = calls[0]
+    assert argv[:7] == ['pandoc', '-o', str(outfiles[0]),
+                        '--filter', 'pandoc-plantuml', '--resource-path',
+                        f'.{os.pathsep}{tmp_path}']
+    assert kwargs['cwd'] == tmp_path / 'doc'
+    assert ['--pdf-engine', 'lualatex'] == argv[9:11]
     assert 'mainfontfallback=Noto Serif:mode=harf' in argv
     assert 'lang=de' in argv
     assert argv[-1] == str(tmp_path / 'doc.md')

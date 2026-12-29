@@ -34,6 +34,12 @@ from .deps_file import DepsFile
 from .packaging import Packaging
 
 
+# Key of a dependency in the manifest
+def _dependency_key(namespace: str, pkg: Package) -> str:
+    key = f'{namespace}/{pkg}' if namespace else str(pkg)
+    return f'{key}@{pkg.toolchain}' if pkg.toolchain else key
+
+
 # This class implements rbbuild-specific methods:
 # fetch, install_deps, package, publish, and clean.
 class RBBuild:
@@ -112,11 +118,7 @@ class RBBuild:
 
                     term.info(msg)
 
-                key = f'{namespace}/' if namespace else ''
-                key += str(pkg)
-                if pkg.toolchain:
-                    key += f'@{pkg.toolchain}'
-                mypkg.dependencies[key] = pkg
+                mypkg.dependencies[_dependency_key(namespace, pkg)] = pkg
 
 
     def install_deps(
@@ -148,7 +150,7 @@ class RBBuild:
                     skipped_components=self.settings.skipped_components,
                     install_build_only=pkgid in result.top_level,
                 )
-                mypkg.dependencies[f'{namespace}/{str(pkg)}'] = pkg
+                mypkg.dependencies[_dependency_key(namespace, pkg)] = pkg
             term.print_line()
 
         staging_folder.index_db.store()
@@ -193,11 +195,7 @@ class RBBuild:
             if result.problems:
                 raise RuntimeError('\n'.join(result.problems))
             for pkg in result.packages.values():
-                key = f'{namespace}/' if namespace else ''
-                key += str(pkg)
-                if pkg.toolchain:
-                    key += f'@{pkg.toolchain}'
-                mypkg.dependencies[key] = pkg
+                mypkg.dependencies[_dependency_key(namespace, pkg)] = pkg
 
         # Components
         components = self.packaging.build_components(mypkg)
@@ -276,8 +274,7 @@ class RBBuild:
         if extra_args:
             cmd.extend(extra_args)
         env = os.environ.copy()
-        env['PATH'] += os.pathsep.join([ str(self.paths.build),
-                                         str(install_prefix) ])
+        env['PATH'] = os.pathsep.join([env.get('PATH', ''), str(self.paths.build), str(install_prefix)])
         # Extend library paths:
         # * obj/<tcid>/
         # * obj/<tcid>/lib/
@@ -299,7 +296,7 @@ class RBBuild:
         term.info(f'LD_LIBRARY_PATH={env.get("LD_LIBRARY_PATH")}')
         proc = subprocess.run(cmd, env=env)
         if proc.returncode != 0:
-            term.error('failed', 'returned with %d' % proc.returncode)
+            raise RuntimeError(f'{exe} returned with {proc.returncode}')
 
 
     # This method generates Package.Tool objects to identify rbbuild and the

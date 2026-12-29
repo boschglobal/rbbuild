@@ -7,6 +7,13 @@ SPDX-License-Identifier: MIT
 
 # Version 6.1 (not yet released)
 
+## Breaking changes
+
+- `version-major`, `version-minor`, `version-revision`, `version-build`, and
+  `[tool.rbbuild.version]` are deprecated and ignored: use `version` of `[project]`
+
+## Changes
+
 - Remote services can use the operating system trust store (corporate CA certificates) with
  `truststore = true` entry of `[profile.services.NAME]`.
  - Added the dependency attribute `localversion=<name>` (also usable with `pkq`) to select only
@@ -48,12 +55,36 @@ SPDX-License-Identifier: MIT
 - `rbbuild -FI` sets up the project venv like `uv sync`: with all dependency groups and the
   project in edit mode. The manifest lists only the runtime and build-only dependencies
 - Added the test tool `trace` (opt-in via `test-tools`): `rbbuild -T` checks the traceability
-  of requirements, specification, and tests, optionally for complete coverage (#25)
+  of requirements, specification, and tests, optionally for complete coverage (#25). Tests
+  reference items with a pytest marker or a `trace:` comment, e.g., for CTest
 - `rbbuild -F` does not fetch the Python packages listed in the manifest of a dependency
 - The manifest and the SBOM name the package of the profile and its version, e.g.,
   `example-profiles 1.2.3`, instead of the `profile-version` of the profile
 - Removed the tool `concat_files`
 - `pkq` lists the commits and issues of repositories on GitHub between two package versions
+- `rbbuild -D` builds Sphinx documents with LaTeX and lualatex instead of rinohtype. Templates
+  `sphinx-conf.py.in` of profiles set `latex_documents` instead of `rinoh_documents`
+- Credentials in project files and profiles are an error. `RBB_CREDENTIALS` works without user
+  configuration and names remote services of the profile
+- The manifest and the SBOM name the build programs with their version, e.g., CMake, uv, npm,
+  and the container engine
+- `rbfoss` reads `[oss]` of `rbbuild.toml` and `[tool.rbbuild.oss]`; their lists extend those of
+  the profile
+- Dependency entries replace the variables `$PACKAGE_*` with the values of the repository
+- The resolution of dependencies without version no longer depends on the order of the entries
+- A third and a fourth part of `version`, e.g., `1.2.3.4`, pin the revision and the build number
+- Pandoc documents can contain diagrams of the dependencies and of the manifest
+- `rbbuild -x` fails if the program fails
+- CTest writes its results also as JUnit XML to `obj/<tcid>/Testing/ctest/Test.xml`
+- `RBB_DISABLE_TEST` skips all tests of `rbbuild -T`, not only pytest
+- The manifest and the SBOM name the license and the copyright of every package from
+  `license`, `authors`, and `maintainers` of `[project]`
+- The SBOM attributes of dependency entries, e.g., `licenses` or `integration_type`, reach the
+  manifest and the SBOM
+- The SBOM names how each dependency is used, the sources and the CI job of a package, and its
+  ancestors
+- `rbfoss -D` fails if a dependency is not cleared, unless `--ignore-errors` is given
+- `promote` and `rbbuild --upload` respect the `permissions` of the destination channel
 
 
 # Version 6.0 (released 2026-10-28)

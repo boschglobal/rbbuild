@@ -340,7 +340,7 @@ def test_build_components_default_type_is_auto(tmp_path, monkeypatch):
     components = p.build_components(mypkg)
     assert len(components) == 1
     assert components[0].name == 'pkg'
-    assert components[0].suffix == 'gz'
+    assert components[0].suffix == 'tar.gz'
 
 
 def test_build_components_multi_file_creates_archive(tmp_path, monkeypatch):
@@ -419,6 +419,17 @@ def test_build_components_plain_type_single_file(tmp_path, monkeypatch):
     assert len(components) == 1
     assert components[0].suffix == ''
     assert components[0].filename == 'my_component'
+
+
+# A plain component outside the build folder is copied into it for publishing
+def test_build_components_plain_file_is_copied_to_build(tmp_path, monkeypatch):
+    (tmp_path / 'image.tar').write_bytes(b'data')
+    monkeypatch.chdir(tmp_path)
+    paths = _make_paths(tmp_path)
+    p = Packaging({'pkg': {'files': ['image.tar']}}, paths)
+    components = p.build_components(MagicMock())
+    assert (paths.build / 'image.tar').read_bytes() == b'data'
+    assert components[0].localpath == 'obj/test'
 
 
 def test_build_components_plain_type_with_suffix_raises(tmp_path, monkeypatch):

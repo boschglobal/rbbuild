@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 from rbbuild.buildsystem.packaging import Packaging
+from rbbuild.buildsystem.program_tool import program_tool
 from rbbuild.core.paths import Paths
 from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
 from rbbuild.package.component import Component
-from rbbuild.package.package import Package
+from rbbuild.package.package import Package, Tool
 
 
 # Compression of the saved image; docker load and podman load read all of them
@@ -69,6 +70,12 @@ class Docker:
     @property
     def available(self) -> bool:
         return bool(self._config)
+
+
+    # Engines of the images for the manifest and the SBOM
+    def tools(self) -> List[Tool]:
+        engines = sorted({cfg.get('engine', 'docker') for cfg in self._config.values()})
+        return [program_tool(engine, engine) for engine in engines]
 
 
     def _context_root(self) -> Path:

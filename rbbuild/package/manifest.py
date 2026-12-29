@@ -105,7 +105,8 @@ class Manifest:
             manifest['package']['integration_type'] = str(pkg.integration_type)
 
         if pkg.supplier:
-            manifest['package']['supplier'] = asdict(pkg.supplier)
+            supplier = asdict(pkg.supplier).items()
+            manifest['package']['supplier'] = {k: v for k, v in supplier if v}
 
         # components
         if pkg.components:

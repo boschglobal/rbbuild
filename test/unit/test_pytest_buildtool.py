@@ -129,7 +129,6 @@ def test_command_with_same_or_unknown_python_version_in_venv(tmp_path, monkeypat
 # The command of PyTest.command() is the one that is executed.
 def test_run_tests_uses_command(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.delenv('RBB_DISABLE_TEST', raising=False)
     monkeypatch.setattr(subprocess, 'run', lambda argv, **kwargs: calls.append((argv, kwargs)) or MagicMock(returncode=0))
     monkeypatch.setattr(shutil, 'which', lambda name: f'/rbbuild/bin/{name}')
     assert _pytest_tool(tmp_path, ['requests']).run_tests() is True

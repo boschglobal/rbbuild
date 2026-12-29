@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import List
 
+from rbbuild.buildsystem.program_tool import program_tool
 from rbbuild.core.paths import Paths
 from rbbuild.core.runtime_settings import RuntimeSettings
 from rbbuild.core.toolchain import Toolchain
@@ -19,7 +20,7 @@ from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
 from rbbuild.package.component import Component, archive_type
 from rbbuild.package.metadata import Metadata
-from rbbuild.package.package import Package
+from rbbuild.package.package import Package, Tool
 
 
 # For the different generators, we need to pass specific parameters to the
@@ -105,6 +106,11 @@ class CMake:
             # Fall back to the directory of the running interpreter (venv)
             found = shutil.which('cmake', path=str(Path(sys.executable).parent))
         return found
+
+
+    # Programs of the build for the manifest and the SBOM
+    def tools(self) -> List[Tool]:
+        return [program_tool(self.cmake_executable, 'cmake', 'Kitware')]
 
 
     @property

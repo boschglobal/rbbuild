@@ -271,6 +271,52 @@ def test_invalid_max_line(project, value):
     assert 'unrecognized' not in project.err
 
 
+# Both spellings of the key are accepted, like for all settings
+@pytest.mark.trace('SPEC-4262')
+@pytest.mark.parametrize('key', ['max-line', 'max_line'])
+def test_max_line_of_user(project, rbbconf_empty, key):
+    text = 'The page shows' + ' many words' * 50 + '. (REQ-0001)'
+    project.replace(_PAGES_FILE, 'The page shows photos. (REQ-0001)', text)
+    assert len(project.run('-s', 'many').splitlines()[1]) == 80
+
+    rbbconf_empty.run(['-s', f'rbreq.{key}=30'])
+    assert len(project.run('-s', 'many').splitlines()[1]) == 30
+    rbbconf_empty.run(['-s', f'rbreq.{key}=0'])
+    assert project.run('-s', 'many').splitlines()[1] == f'[SPEC-1004] {text}'
+    assert project.run('SPEC-1004').splitlines()[1] == f'    {text}'
+    assert len(project.run('-s', 'many', '--max-line=40').splitlines()[1]) == 40
+
+
+def _write_user_max_line(user_home, value):
+    config_file = user_home / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True)
+    config_file.write_text(f'[rbreq]\nmax-line = {value}\n')
+
+
+@pytest.mark.trace('SPEC-4262')
+@pytest.mark.parametrize('value', ['40', "'40'"])
+def test_max_line_of_user_as_number_or_string(project, user_home_empty, value):
+    _write_user_max_line(user_home_empty, value)
+    assert '[SPEC-1001] The page lists the rooms....' in project.run('-l')
+
+
+@pytest.mark.trace('SPEC-4262')
+@pytest.mark.parametrize('value', ['19', '-2', "'19'", "'wide'"])
+def test_invalid_max_line_of_user(project, user_home_empty, value):
+    _write_user_max_line(user_home_empty, value)
+    project.run('-l', status=1)
+    assert 'rbreq.max-line' in project.err
+    assert project.run('-l', '--max-line=80')
+
+
+@pytest.mark.trace('SPEC-4262')
+def test_max_line_of_repository_is_ignored(project, rbbconf_empty):
+    project.write('rbbuild.toml', '[rbreq]\nmax-line = 30\n')
+    assert '[SPEC-1001] The page lists the rooms. (REQ-0001)' in project.run('-l')
+    rbbconf_empty.run(['-s', 'rbreq.max-line=40'])
+    assert '[SPEC-1001] The page lists the rooms....' in project.run('-l')
+
+
 @pytest.mark.trace('SPEC-4227')
 def test_groups_of_a_query_have_headers(project):
     assert project.run('SPEC-1001', 'REQ-0002', '--referenced-by').splitlines() == [

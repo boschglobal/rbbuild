@@ -45,6 +45,7 @@ SPDX-License-Identifier: MIT
 - New tool `rbreq`: queries, tests, and edits the items of requirements and specifications (#35)
 - Traceability across repositories, with a check of the complete release (#35)
 - `--offline` only uses the download cache; changing a channel on a server fails
+- `rbbconf -s rbreq.max-line=<n>` sets the default of `rbreq --max-line` (#35)
 
 
 # Version 6.0 (released 2026-10-28)

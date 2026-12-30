@@ -20,6 +20,9 @@ documentation-root = 'obj'
 # Downloaded files will be cached in this folder.
 dist = '${RBB_DIST_PATH:$HOME/.cache/rbbuild/dist}'
 
+[rbreq]
+max-line = 80
+
 [tool.rbbuild]
 actions = ['setup', 'build']
 build-tools = ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']

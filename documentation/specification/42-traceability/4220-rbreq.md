@@ -40,9 +40,17 @@ The rules for identifiers and documents are described in
   `rbreq <ID>` shows the full text.
   ([REQ-0409](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md))
 * [SPEC-4255] `--max-line <n>` shall set the maximum number of characters of a
-  line for lists and `rbreq <ID>`, by default 80. `0` and `-1` shall mean no
-  limit. Other values below 20 shall be an error.
+  line for lists and `rbreq <ID>`, by default the value of
+  [SPEC-4262](4220-rbreq.md). `0` and `-1` shall mean no limit. Other values below
+  20 shall be an error.
   ([REQ-0409](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md))
+* [SPEC-4262] `rbreq.max-line` of the user configuration shall set the default of
+  `--max-line`, with the same values, e.g., with `rbbconf -s rbreq.max-line=0`.
+  Without this setting, the default shall be 80. An invalid value shall be an
+  error that names the setting. The setting shall not be read from the
+  configuration of a repository, since it is a preference of the user.
+  ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md),
+  [REQ-0409](../../requirements/04-tests-and-analysis/0400-tests-and-static-code-analysis.md))
 * [SPEC-4228] With `--json`, queries and `-c` shall print only JSON to the
   standard output. Each item shall have the keys `id`, `document`, `status`,
   `text`, `location`, `references`, `refined_by`, `tests`, and `links`. Queries

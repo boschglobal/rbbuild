@@ -267,6 +267,7 @@ def test_offline(rbbuild_empty, requests_mock, tmp_path):
     ('rbbuild -P ', 'standalone'),
     ('rbbconf -P test -l ', 'channels'),
     ('rbbuild -P test -C ', 'example-development'),
+    ('rbbconf -s rbreq.', 'rbreq.max-line='),
     ('rbreq --ret', '--retire'),
     ('rbreq SPEC-420', 'SPEC-4201'),
 ])

@@ -129,7 +129,7 @@ SPDX-License-Identifier: MIT
 ## Items on the command line
 
 * Tickets: [#35](https://github.com/boschglobal/rbbuild/issues/35)
-* Specification: [SPEC-1007](../../specification/10-repository/1000-repository.md), [SPEC-4224](../../specification/42-traceability/4220-rbreq.md), [SPEC-4225](../../specification/42-traceability/4220-rbreq.md), [SPEC-4226](../../specification/42-traceability/4220-rbreq.md), [SPEC-4231](../../specification/42-traceability/4220-rbreq.md), [SPEC-4237](../../specification/42-traceability/4220-rbreq.md), [SPEC-4238](../../specification/42-traceability/4220-rbreq.md), [SPEC-4254](../../specification/42-traceability/4220-rbreq.md)
+* Specification: [SPEC-1007](../../specification/10-repository/1000-repository.md), [SPEC-4224](../../specification/42-traceability/4220-rbreq.md), [SPEC-4225](../../specification/42-traceability/4220-rbreq.md), [SPEC-4226](../../specification/42-traceability/4220-rbreq.md), [SPEC-4231](../../specification/42-traceability/4220-rbreq.md), [SPEC-4237](../../specification/42-traceability/4220-rbreq.md), [SPEC-4238](../../specification/42-traceability/4220-rbreq.md), [SPEC-4254](../../specification/42-traceability/4220-rbreq.md), [SPEC-4262](../../specification/42-traceability/4220-rbreq.md)
 * Why: finding or changing one item needed reading and editing whole files,
   which is slow for developers and expensive for AI coding assistants.
 * How:
@@ -157,6 +157,9 @@ SPDX-License-Identifier: MIT
   * All lists shorten the items, also those of a search: they only show which
     items match, and `rbreq <ID>` shows the details. Locations of tests are not
     shortened, so that they can be copied.
+  * The default line length is a setting of the user, who knows the terminal. It
+    is read before the configuration of the repository and the profile, which
+    could replace it otherwise.
   * `rbreq` checks the standard output for colors, not the standard error like
     `term`: its results are often piped to `grep`.
 

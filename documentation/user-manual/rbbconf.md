@@ -145,6 +145,8 @@ Application settings for all rbbuild tools are stored here. The file shipped wit
 |                              | staging-root                 | staging                | Downloaded dependencies are extracted in this folder    |
 |                              | documentation-root           | obj                    | Documentation output, relative to the source path       |
 |                              | dist                         | $HOME/.cache/rbbuild/dist | Download cache. Override by `RBB_DIST_PATH`          |
+| `[rbreq]`                    |                              |                        |                                                         |
+|                              | max-line                     | 80                     | Default of `rbreq --max-line`. `0` or `-1`: no limit. Ignored in a repository |
 | `[tool.rbbuild]`             |                              |                        |                                                         |
 |                              | actions                      | ['setup', 'build']     | Actions if rbbuild is called without parameters         |
 |                              | build\_tools                 | ['rbbuild', 'cmake']   | Build tools that are considered                         |

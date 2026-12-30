@@ -49,6 +49,7 @@ The items are listed by file, below its group and heading. Lists are an
 overview: they shorten items to 80 characters, so that a word that was found
 may not be visible. `rbreq <ID>` shows the full text. `--max-line=<n>` changes
 the limit (`0` or `-1`: no limit), and `--json` always prints the full text.
+`rbbconf -s rbreq.max-line=<n>` changes the default for all your repositories.
 
 Write search words that start with a dash with `=`: `rbreq --search=--offline`.
 

@@ -612,6 +612,17 @@ class Query:
             raise RuntimeError(f'trace: {len(errors)} finding(s)')
 
 
+def _check_max_line(name: str, value: int | str) -> int:
+    try:
+        max_line = int(value)
+    except ValueError:
+        max_line = None
+    if max_line is None or max_line < 20 and max_line not in (0, -1):
+        raise SyntaxError(f'{name} needs at least 20 characters, or 0 for no limit, '
+                          f'not {value}')
+    return max_line
+
+
 # Returns the selected operation, or None to show or list items
 def _check_arguments(args) -> str | None:
     def is_set(name: str) -> bool:
@@ -629,8 +640,8 @@ def _check_arguments(args) -> str | None:
             raise SyntaxError(f'{item} is no identifier of an item, e.g., REQ-0101. '
                               'Use -p <package> for a package, and -s <words> to search')
 
-    if args.max_line < 20 and args.max_line not in (0, -1):
-        raise SyntaxError('--max-line needs at least 20 characters, or 0 for no limit')
+    if args.max_line is not None:
+        _check_max_line('--max-line', args.max_line)
 
     if args.package and operation in _PROJECT_OPERATIONS:
         raise SyntaxError(f'{_option(operation)} works on the documents of the project, '
@@ -698,7 +709,7 @@ def parse_command_line(cmdline=None):
     parser.add_argument( '-n', '--dry-run',       action='store_const', const=True, default=False, help='Only show the changes of an edit' )
     parser.add_argument(       '--json',          action='store_const', const=True, default=False, help='Print the result as JSON' )
     parser.add_argument( '-o', '--output',        action='store', metavar='FILE',     help='Write the result to a file, without colors' )
-    parser.add_argument(       '--max-line',      action='store', metavar='N', type=int, default=80, help='Maximum number of characters per line of lists and rbreq <ID>, 0 or -1: no limit (default: 80)' )
+    parser.add_argument(       '--max-line',      action='store', metavar='N', type=int, help='Maximum number of characters per line of lists and rbreq <ID>, 0 or -1: no limit (default: rbreq.max-line of the user configuration, or 80)' )
     parser.add_argument(       '--source-path',   action='store',                     help='Path of the project (default: current directory)' )
     parser.add_argument( '-P', '--profile',       action='store',                     help='Select profile' )
     parser.add_argument(       '--offline',       action='store_const', const=True, default=False, help='Do not connect to a server, work with download cache only' )
@@ -719,6 +730,11 @@ def _load_config(args) -> RBBuildConfiguration:
 
     config = RBBuildConfiguration()
     config.load_configuration(rbbuild_root_path, rbbuild_config_path)
+    # Before the configuration of the repository is loaded, which may not set it
+    if args.max_line is None:
+        max_line = config.rbreq.max_line()
+        args.max_line = _check_max_line('rbreq.max-line',
+                                        80 if max_line is None else max_line)
     config.load_cli_source_path(**vars(args))
     source_path = Path(config.paths.source())
     config.load_project_configuration(source_path)

@@ -86,6 +86,9 @@ class RBBuildConfiguration(providers.Configuration):
     # toolchain-<platform> settings of the user config; they override the profile
     _user_toolchain_defaults: dict = None
 
+    # The profile is selected by the user config, not by -P or the Jenkinsfile
+    _is_user_profile: bool = False
+
     # Remote services of RBB_CREDENTIALS
     _env_credentials: frozenset = frozenset()
 
@@ -107,6 +110,7 @@ class RBBuildConfiguration(providers.Configuration):
         user_config = user_config_path / 'rbbuild.toml'
         if user_config.exists():
             self._load_toml_file(user_config, profile=False, user=True)
+            self._is_user_profile = True
             self._user_toolchain_defaults = {
                 key: value for key, value in (self.settings() or {}).items()
                 if key.startswith('toolchain_')
@@ -273,6 +277,7 @@ class RBBuildConfiguration(providers.Configuration):
         # [settings.profile]
         if 'profile' in jenkinsfile:
             self.settings.profile.from_value(jenkinsfile['profile'])
+            self._is_user_profile = False
 
 
     # We need to do this before loading files from source path (Jenkinsfile, pyproject.toml)
@@ -283,6 +288,7 @@ class RBBuildConfiguration(providers.Configuration):
     def load_cli_profile(self, **kwargs):
         if kwargs.get('profile'):
             self.settings.profile.from_value(kwargs['profile'])
+            self._is_user_profile = False
 
 
     # A toolchain is only needed if an active build tool needs one. The tools
@@ -435,6 +441,13 @@ class RBBuildConfiguration(providers.Configuration):
 
         self.profiles.from_dict(profiles)
 
+        if profile_name not in profiles and self._is_user_profile:
+            from rbbuild.librbb.term import term
+            term.warning('profile', f'Could not find profile {profile_name} of the user configuration, '
+                                    'using standalone. Available profiles: rbbconf -l profiles')
+            profile_name = 'standalone'
+            self.settings.profile.from_value(profile_name)
+
         if profile_name not in profiles:
             raise LookupError(f'Could not find profile {profile_name}')
 
@@ -481,9 +494,7 @@ class RBBuildConfiguration(providers.Configuration):
         })
 
         # Toolchains
-        toolchains = {}
-        for path in profile_paths:
-            toolchains.update(self._load_toolchains(path))
+        toolchains = self.profile_toolchains(profile_name, profiles)
         self.from_dict({'profile': {'toolchains': toolchains}})
 
         # Channels - handler for URL (not configurable)
@@ -525,6 +536,14 @@ class RBBuildConfiguration(providers.Configuration):
             with open(profiles[profile_name], 'rb') as fd:
                 profile_name = tomllib.load(fd).get('profile', {}).get('import')
         return chain
+
+
+    # Toolchains of a profile and the profiles it imports
+    def profile_toolchains(self, profile_name: str, profiles: dict) -> dict:
+        toolchains = {}
+        for name in self._profile_chain(profile_name, profiles):
+            toolchains.update(self._load_toolchains(profiles[name].parent))
+        return toolchains
 
 
     # A toolchain is defined by toolchains/<platform>-<tcid>.toml. Tool-specific

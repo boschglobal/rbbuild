@@ -14,7 +14,7 @@ from dataclasses import asdict
 from dependency_injector.wiring import Provide, inject
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 from rbbuild import data_path
 from rbbuild.container.application import Application
@@ -30,24 +30,50 @@ from rbbuild.librbb.term import term, LogLevel
 
 class RBBConfMain:
 
+    # Returns the settings of -s as (key, value), with keys as written in the
+    # user configuration. Unknown profiles and toolchains are an error.
+    def _parse_settings(self, config_string: str, platform: str, profiles: dict,
+                        toolchains: dict) -> List[Tuple[str, str]]:
+        settings = []
+        for cfg in config_string.split(','):
+            if '=' not in cfg:
+                raise SyntaxError(f'Invalid string "{config_string}"\nExpected "[<section>.]<key>=<value"')
+
+            key, value = cfg.split('=', maxsplit=1)
+            settings.append((key, value))
+
+        for key, value in settings:
+            if key in ('profile', 'settings.profile'):
+                if value not in profiles:
+                    raise LookupError(f'Could not find profile "{value}". '
+                                      f'Available profiles: {", ".join(sorted(profiles))}')
+                toolchains = RBBuildConfiguration().profile_toolchains(value, profiles)
+
+        settings = [default_toolchain_setting(key, value, platform, toolchains)
+                    for key, value in settings]
+        for key, value in settings:
+            if key.startswith('settings.toolchain-') and value not in toolchains:
+                raise LookupError(f'Could not find toolchain "{value}" in the profile. '
+                                  f'Available toolchains: {", ".join(sorted(toolchains))}')
+        return settings
+
+
     @inject
     def setconf(
         self,
         config_string: str,
         user_config_path: Path = Provide[Application.config.paths.user_config],
         platform: str = Provide[Application.config.settings.platform],
+        profiles: dict = Provide[Application.config.profiles],
         toolchains: dict = Provide[Application.config.profile.toolchains],
     ):
+        settings = self._parse_settings(config_string, platform, profiles, toolchains or {})
+
         # Variable to beautify --getconf
         previous_secstr: str = None
 
         with UserConfigFile(user_conf_path=user_config_path) as user_data:
-            for cfg in config_string.split(','):
-                if '=' not in cfg:
-                    raise SyntaxError(f'Invalid string "{config_string}"\nExpected "[<section>.]<key>=<value"')
-
-                (key, value) = cfg.split('=', maxsplit=1)
-                key, value = default_toolchain_setting(key, value, platform, toolchains or {})
+            for key, value in settings:
                 user_data[key] = value
 
                 # User output
@@ -61,7 +87,6 @@ class RBBConfMain:
                     term.info(f'[{term.bright_white(displayed_section)}]')
                 term.info(f'{displayed_key} = {self._safe_value(displayed_key, value)}')
                 previous_secstr = displayed_section
-
 
 
     # Avoid displaying sensitive information such as user credentials

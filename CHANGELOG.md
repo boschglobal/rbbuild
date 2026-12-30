@@ -46,6 +46,7 @@ SPDX-License-Identifier: MIT
 - Traceability across repositories, with a check of the complete release (#35)
 - `--offline` only uses the download cache; changing a channel on a server fails
 - `rbbconf -s rbreq.max-line=<n>` sets the default of `rbreq --max-line` (#35)
+- `rbbconf -s` rejects unknown profiles and toolchains; a missing profile of the user falls back to `standalone`
 
 
 # Version 6.0 (released 2026-10-28)

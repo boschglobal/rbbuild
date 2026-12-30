@@ -61,3 +61,19 @@ SPDX-License-Identifier: MIT
 * How: all tasks call `rbbuild`; only the problem matcher depends on the
   platform.
 
+
+## Unknown profiles and toolchains of the user
+
+* Tickets: NOTICKET-0002
+* Specification: [SPEC-1206](../../specification/12-settings/1200-settings.md), [SPEC-1207](../../specification/12-settings/1200-settings.md), [SPEC-1208](../../specification/12-settings/1200-settings.md)
+* Why: `rbbconf -s` stored any profile and toolchain. With an unknown profile,
+  all tools failed, also the call of `rbbconf` that would have corrected it.
+* How:
+  * Only a profile of the user configuration is replaced by `standalone`. `-P`
+    and the `Jenkinsfile` ask for a certain profile, so that another one would
+    give a wrong result.
+  * An unknown toolchain is not replaced when it is used: the packages could be
+    built for a wrong target.
+  * `rbbconf -s` checks all settings before it writes the first one. A stored
+    toolchain is not checked again if only the profile changes, since a
+    `Jenkinsfile` can select another profile anyway.

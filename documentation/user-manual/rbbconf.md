@@ -300,6 +300,9 @@ The following calls are equivalent and store `toolchain-linux = 'linux-yocto-arm
    rbbconf -s toolchain=linux-yocto-armhf-4.0
    rbbconf -s toolchain=yocto-armhf-4.0      # for the current platform
 ```
+The toolchain must exist in the selected profile, or in the profile that the same
+call sets (`rbbconf -s profile=myprofile,toolchain-linux=...`). `rbbconf -l toolchains`
+lists the toolchains.
 
 The following syntax is accepted for `rbbconf --setconf` (`-s` for short):
 ```
@@ -362,6 +365,10 @@ group of projects.
 With `rbbconf --list profiles` (or `-l profiles` for short), users can retrieve
 the list of installed profiles. The currently selected profile will be marked
 with a green `*` symbol.
+
+`rbbconf -s profile=<name>` only accepts an available profile. If this profile is
+removed later, all tools print a warning and use `standalone`, also `promote` and
+`rbbuild --publish`. An unknown profile of `-P` or of the `Jenkinsfile` is an error.
 
 Profiles are usually provided by installed profile packages. These register
 themselves as configuration roots (entry-point group `rbbuild.config`, see

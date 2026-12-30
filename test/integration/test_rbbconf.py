@@ -155,25 +155,25 @@ def test_getconf_json_output(rbbconf):
 # setconf stores a settings key in the user rbbuild.toml and reports it.
 @pytest.mark.trace('SPEC-1201')
 def test_setconf_simple_key(rbbconf_empty, user_home_empty):
-    rbbconf_empty.run(['-s', 'toolchain-linux=yocto-armhf-4.0'])
+    rbbconf_empty.run(['-s', 'toolchain-linux=ubuntu-armhf'])
     out = rbbconf_empty.read_console()
     assert 'toolchain-linux' in out
-    assert 'yocto-armhf-4.0' in out
+    assert 'ubuntu-armhf' in out
 
     # Verify the value was written to the user config file
     config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
     assert config_file.exists()
     with open(config_file, 'rb') as fd:
         saved = tomllib.load(fd)
-    assert saved['settings']['toolchain-linux'] == 'linux-yocto-armhf-4.0'
+    assert saved['settings']['toolchain-linux'] == 'linux-ubuntu-armhf'
 
 
 # All spellings of a default toolchain are stored as settings.toolchain-<platform> = <platform>-<tcid>
 @pytest.mark.parametrize('setting', [
-    'toolchain-linux=linux-yocto-armhf-4.0',
-    'toolchain-linux=yocto-armhf-4.0',
-    'toolchain=linux-yocto-armhf-4.0',
-    'toolchain=yocto-armhf-4.0',
+    'toolchain-linux=linux-ubuntu-armhf',
+    'toolchain-linux=ubuntu-armhf',
+    'toolchain=linux-ubuntu-armhf',
+    'toolchain=ubuntu-armhf',
 ])
 @pytest.mark.trace('SPEC-1201')
 def test_setconf_default_toolchain_is_canonical(rbbconf_empty, user_home_empty, setting):
@@ -181,7 +181,7 @@ def test_setconf_default_toolchain_is_canonical(rbbconf_empty, user_home_empty, 
 
     with open(user_home_empty / '.config/rbbuild/rbbuild.toml', 'rb') as fd:
         saved = tomllib.load(fd)
-    assert saved['settings'] == {'toolchain-linux': 'linux-yocto-armhf-4.0'}
+    assert saved['settings'] == {'toolchain-linux': 'linux-ubuntu-armhf'}
 
 
 # setconf with a multi-part dotted key writes into the correct TOML section.
@@ -211,16 +211,83 @@ def test_setconf_credentials_masked(rbbconf_empty, user_home_empty):
 # setconf accepts multiple comma-separated key=value pairs in a single call.
 @pytest.mark.trace('SPEC-1201')
 def test_setconf_multiple_keys(rbbconf_empty, user_home_empty):
-    rbbconf_empty.run(['-s', 'toolchain-linux=linux-yocto,toolchain-win32=win32-vs2022'])
+    rbbconf_empty.run(['-s', 'toolchain-linux=linux-native,toolchain-win32=win32-mingw'])
     out = rbbconf_empty.read_console()
-    assert 'linux-yocto' in out
-    assert 'win32-vs2022' in out
+    assert 'linux-native' in out
+    assert 'win32-mingw' in out
 
     config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
     with open(config_file, 'rb') as fd:
         saved = tomllib.load(fd)
-    assert saved['settings']['toolchain-linux'] == 'linux-yocto'
-    assert saved['settings']['toolchain-win32'] == 'win32-vs2022'
+    assert saved['settings']['toolchain-linux'] == 'linux-native'
+    assert saved['settings']['toolchain-win32'] == 'win32-mingw'
+
+
+@pytest.mark.trace('SPEC-1207')
+@pytest.mark.parametrize('setting', [
+    'profile=missing', 'settings.profile=missing', 'profile=',
+    'toolchain-linux=linux-native,profile=missing'])
+def test_setconf_unknown_profile(rbbconf_empty, user_home_empty, setting):
+    with pytest.raises(LookupError, match='standalone, test'):
+        rbbconf_empty.run(['-s', setting])
+    assert not (user_home_empty / '.config/rbbuild/rbbuild.toml').exists()
+
+
+# Also repairs a configuration with an unknown profile
+@pytest.mark.trace('SPEC-1206', 'SPEC-1207')
+def test_setconf_available_profile(rbbconf_empty, user_home_empty):
+    config_path = user_home_empty / '.config/rbbuild'
+    (config_path / 'profiles/mine').mkdir(parents=True)
+    (config_path / 'profiles/mine/mine.toml').write_text('')
+    config_file = config_path / 'rbbuild.toml'
+    config_file.write_text("[settings]\nprofile = 'missing'\n")
+    for profile in ('mine', 'test'):
+        rbbconf_empty.run(['-s', f'profile={profile}'])
+        with open(config_file, 'rb') as fd:
+            assert tomllib.load(fd) == {'settings': {'profile': profile}}
+
+
+@pytest.mark.trace('SPEC-1208')
+@pytest.mark.parametrize('setting', [
+    'toolchain-linux=missing', 'settings.toolchain-linux=linux-missing',
+    'toolchain=linux-missing', 'toolchain-linux=',
+    'toolchain-linux=mingw', 'toolchain-win32=mingw,toolchain-linux=missing'])
+def test_setconf_unknown_toolchain(rbbconf_empty, user_home_empty, setting):
+    with pytest.raises(LookupError, match='linux-native, .*win32-mingw'):
+        rbbconf_empty.run(['-s', setting])
+    assert not (user_home_empty / '.config/rbbuild/rbbuild.toml').exists()
+
+
+# The toolchain linux-board only exists in the profile mine, and
+# linux-cpython314 only in standalone. The order of the settings has no
+# influence.
+@pytest.mark.trace('SPEC-1208')
+@pytest.mark.parametrize('args, is_valid', [
+    (['-s', 'toolchain-linux=board'],                     False),
+    (['-P', 'mine', '-s', 'toolchain-linux=board'],       True),
+    (['-s', 'profile=mine,toolchain-linux=board'],        True),
+    (['-s', 'toolchain-linux=board,profile=mine'],        True),
+    (['-s', 'toolchain-linux=cpython314'],                True),
+    (['-P', 'mine', '-s', 'toolchain-linux=cpython314'],  False),
+    (['-s', 'profile=mine,toolchain-linux=cpython314'],   False),
+])
+def test_setconf_toolchain_of_profile(rbbconf_empty, user_home_empty, args, is_valid):
+    config_path = user_home_empty / '.config/rbbuild'
+    toolchains_path = config_path / 'profiles/mine/toolchains'
+    (toolchains_path / 'cmake').mkdir(parents=True)
+    (config_path / 'profiles/mine/mine.toml').write_text('')
+    (toolchains_path / 'linux-board.toml').write_text('')
+    (toolchains_path / 'cmake/linux-board.cmake').write_text('')
+
+    if is_valid:
+        rbbconf_empty.run(args)
+        with open(config_path / 'rbbuild.toml', 'rb') as fd:
+            toolchain = tomllib.load(fd)['settings']['toolchain-linux']
+        assert toolchain == 'linux-' + args[-1].partition('toolchain-linux=')[2].split(',')[0]
+    else:
+        with pytest.raises(LookupError):
+            rbbconf_empty.run(args)
+        assert not (config_path / 'rbbuild.toml').exists()
 
 
 # setconf with a value that contains no '=' raises SyntaxError.

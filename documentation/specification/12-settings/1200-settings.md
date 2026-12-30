@@ -23,3 +23,20 @@ environment variables in [rbbuild](../../user-manual/rbbuild.md#input-variables)
 * [SPEC-1205] `RBB_TOOLCHAIN_ID` shall select the toolchain unless `-t` is
   given. `RBB_PACKAGE_NAME` and `RBB_PACKAGE_VERSION` shall override `name`
   and `version` of `[project]`. ([REQ-0109](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1206] If `settings.profile` of the user configuration selects the
+  profile ([SPEC-1003](../10-repository/1000-repository.md)), but this profile
+  is not found ([SPEC-1101](../11-profiles/1100-profiles.md)), the tools shall
+  print a warning that names it, and use `standalone`. An unknown profile of
+  `-P` or of the `Jenkinsfile` shall be an error.
+  ([REQ-0105](../../requirements/01-configuration/0100-configuration-and-scaffolding.md),
+  [REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1207] `rbbconf -s profile=<name>` shall fail if this profile is not
+  found ([SPEC-1101](../11-profiles/1100-profiles.md)), and list the available
+  profiles. No setting of this call shall be written then.
+  ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1208] `rbbconf -s toolchain-<platform>=<toolchain>` shall fail if the
+  profile has no such toolchain, and list the available ones of the profile.
+  The profile shall be the one that the same call sets, else the selected one
+  ([SPEC-1003](../10-repository/1000-repository.md)). No setting of this call
+  shall be written then.
+  ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))

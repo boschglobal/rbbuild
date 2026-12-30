@@ -118,8 +118,27 @@ def test_profile_order(rbbuild, options, jenkinsfiles, user_profile, profile):
     assert _profile_tool(_package(rbbuild, *options))['name'] == profile
 
 
-# Runs the real entry point of a tool: an unknown profile in the Jenkinsfile
-# is only an error for the tools that read it
+# Runs the real entry point of a tool, and returns its standard output and
+# standard error
+def _run_tool(monkeypatch, capsys, workdir, tool, *args):
+    monkeypatch.chdir(workdir)
+    monkeypatch.setattr(sys, 'argv', [tool, *args])
+    monkeypatch.setattr(term, 'log_file', sys.stderr)
+    monkeypatch.setattr(term, 'out_file', sys.stdout)
+    try:
+        importlib.import_module(f'rbbuild.{tool}').run()
+    except SystemExit:
+        pass
+    return capsys.readouterr()
+
+
+def _set_unknown_user_profile(rbbuild):
+    _user_config(rbbuild).mkdir(parents=True)
+    (_user_config(rbbuild) / 'rbbuild.toml').write_text("[settings]\nprofile = 'missing'\n")
+
+
+# An unknown profile in the Jenkinsfile is only an error for the tools that
+# read it
 @pytest.mark.trace('SPEC-1007')
 @pytest.mark.parametrize('tool, args, is_read', [
     ('__main__', ['-l'],                     True),
@@ -133,17 +152,69 @@ def test_profile_order(rbbuild, options, jenkinsfiles, user_profile, profile):
 def test_tools_that_read_jenkinsfile(rbbuild_empty, monkeypatch, capsys, tool, args, is_read):
     _write_project(rbbuild_empty)
     (rbbuild_empty.workdir / 'Jenkinsfile').write_text('rbbuild() {\n    profile = "missing"\n}\n')
-    monkeypatch.chdir(rbbuild_empty.workdir)
-    monkeypatch.setattr(sys, 'argv', [tool, *args])
-    monkeypatch.setattr(term, 'log_file', sys.stderr)
-    monkeypatch.setattr(term, 'out_file', sys.stdout)
 
-    try:
-        importlib.import_module(f'rbbuild.{tool}').run()
-    except SystemExit:
-        pass
+    _, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, tool, *args)
 
-    assert ('Could not find profile missing' in capsys.readouterr().err) == is_read
+    assert ('Could not find profile missing' in err) == is_read
+
+
+@pytest.mark.trace('SPEC-1206')
+@pytest.mark.parametrize('tool, args', [
+    ('__main__', ['-l']),
+    ('rbfoss',   ['-D']),
+    ('rbreq',    ['-l']),
+    ('pkq',      ['-l']),
+    ('promote',  ['-n', 'site-1.0']),
+    ('rbbconf',  ['-l', 'profiles']),
+])
+def test_unknown_profile_of_user(rbbuild_empty, monkeypatch, capsys, tool, args):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+
+    out, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, tool, *args)
+
+    warnings = [line for line in err.splitlines() if 'missing' in line]
+    assert len(warnings) == 1
+    assert 'standalone' in warnings[0]
+    assert '[failed]' not in warnings[0]
+    assert 'missing' not in out
+
+
+@pytest.mark.trace('SPEC-1206')
+def test_unknown_profile_of_user_is_replaced(rbbuild_empty):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+    assert _profile_tool(_package(rbbuild_empty))['name'] == 'standalone'
+
+
+# The profile of the user is not used, so it needs no warning
+@pytest.mark.trace('SPEC-1206')
+@pytest.mark.parametrize('options, jenkinsfile_profile', [
+    (['-P', 'test'], None), ([], 'test')])
+def test_unknown_profile_of_user_is_overridden(rbbuild_empty, options, jenkinsfile_profile):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+    if jenkinsfile_profile:
+        (rbbuild_empty.workdir / 'Jenkinsfile').write_text(
+            f'rbbuild() {{\n    profile = "{jenkinsfile_profile}"\n}}\n')
+
+    assert _profile_tool(_package(rbbuild_empty, *options))['name'] == 'test'
+    assert 'missing' not in rbbuild_empty.read_console()
+
+
+# Also if the user configuration has the same unknown profile
+@pytest.mark.trace('SPEC-1206')
+@pytest.mark.parametrize('options, jenkinsfile_profile', [
+    (['-P', 'missing'], None), ([], 'missing')])
+def test_unknown_profile_of_call_or_repository(rbbuild_empty, options, jenkinsfile_profile):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+    if jenkinsfile_profile:
+        (rbbuild_empty.workdir / 'Jenkinsfile').write_text(
+            f'rbbuild() {{\n    profile = "{jenkinsfile_profile}"\n}}\n')
+
+    with pytest.raises(LookupError, match='Could not find profile missing'):
+        rbbuild_empty.run(['-l', *options])
 
 
 @pytest.mark.trace('SPEC-1101', 'SPEC-1106')

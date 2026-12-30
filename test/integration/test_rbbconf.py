@@ -150,6 +150,20 @@ def test_getconf_json_output(rbbconf):
     assert data['settings']['profile'] == 'test'
 
 
+@pytest.mark.trace('SPEC-1202')
+@pytest.mark.parametrize('options', [[], ['--format=toml']])
+def test_getconf_types(rbbconf_empty, user_home_empty, options):
+    config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True)
+    config_file.write_text("[profile.channels.mine]\npublish = false\nproject = '80'\n")
+
+    rbbconf_empty.run(['-g', 'rbreq', *options])
+    assert tomllib.loads(rbbconf_empty.read_console()) == {'rbreq': {'max-line': 80}}
+    rbbconf_empty.run(['-g', 'profile.channels.mine', *options])
+    assert tomllib.loads(rbbconf_empty.read_console()) == {
+        'profile': {'channels': {'mine': {'publish': False, 'project': '80'}}}}
+
+
 # --- setconf tests ---
 
 # setconf stores a settings key in the user rbbuild.toml and reports it.
@@ -223,6 +237,53 @@ def test_setconf_multiple_keys(rbbconf_empty, user_home_empty):
     assert saved['settings']['toolchain-win32'] == 'win32-mingw'
 
 
+# Keys are stored with dashes, and a key replaces its other spelling. Names,
+# e.g., of services, are not changed.
+@pytest.mark.trace('SPEC-1201')
+@pytest.mark.parametrize('first, second', [
+    ('max-line', 'max_line'), ('max_line', 'max-line'), ('max_line', 'max_line')])
+def test_setconf_spelling_of_keys(rbbconf_empty, user_home_empty, first, second):
+    config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True, exist_ok=True)
+    config_file.write_text(
+        f"[rbreq]\n{first} = 30\n\n[service.my_service]\nauth_method = 'basic'\n")
+
+    rbbconf_empty.run(['-s', f'rbreq.{second}=0,service.my_service.user=jdoe'])
+
+    with open(config_file, 'rb') as fd:
+        saved = tomllib.load(fd)
+    assert saved == {'rbreq': {'max-line': 0},
+                     'service': {'my_service': {'auth_method': 'basic', 'user': 'jdoe'}}}
+
+
+# The other settings of a section with the other spelling are kept
+@pytest.mark.trace('SPEC-1201')
+def test_setconf_spelling_of_sections(rbbconf_empty, user_home_empty):
+    config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True, exist_ok=True)
+    config_file.write_text("[profile.template_variables]\nbase_image = 'debian'\n")
+
+    rbbconf_empty.run(['-s', 'profile.template-variables.user=jdoe'])
+
+    with open(config_file, 'rb') as fd:
+        saved = tomllib.load(fd)
+    assert saved == {'profile': {'template-variables': {'base_image': 'debian', 'user': 'jdoe'}}}
+
+
+@pytest.mark.trace('SPEC-1201')
+def test_setconf_toolchain_with_underscore(rbbconf_empty, user_home_empty):
+    rbbconf_empty.run(['-s', 'toolchain_linux=ubuntu-armhf'])
+    with open(user_home_empty / '.config/rbbuild/rbbuild.toml', 'rb') as fd:
+        saved = tomllib.load(fd)
+    assert saved['settings'] == {'toolchain-linux': 'linux-ubuntu-armhf'}
+
+
+@pytest.mark.trace('SPEC-1201')
+def test_setconf_masks_refresh_token_with_underscore(rbbconf_empty):
+    rbbconf_empty.run(['-s', 'service.my_service.refresh_token=MY_SECRET_KEY'])
+    assert 'MY_SECRET_KEY' not in rbbconf_empty.read_console()
+
+
 @pytest.mark.trace('SPEC-1207')
 @pytest.mark.parametrize('setting', [
     'profile=missing', 'settings.profile=missing', 'profile=',
@@ -250,7 +311,7 @@ def test_setconf_available_profile(rbbconf_empty, user_home_empty):
 @pytest.mark.trace('SPEC-1208')
 @pytest.mark.parametrize('setting', [
     'toolchain-linux=missing', 'settings.toolchain-linux=linux-missing',
-    'toolchain=linux-missing', 'toolchain-linux=',
+    'toolchain=linux-missing', 'toolchain_linux=missing', 'toolchain-linux=',
     'toolchain-linux=mingw', 'toolchain-win32=mingw,toolchain-linux=missing'])
 def test_setconf_unknown_toolchain(rbbconf_empty, user_home_empty, setting):
     with pytest.raises(LookupError, match='linux-native, .*win32-mingw'):
@@ -288,6 +349,84 @@ def test_setconf_toolchain_of_profile(rbbconf_empty, user_home_empty, args, is_v
         with pytest.raises(LookupError):
             rbbconf_empty.run(args)
         assert not (config_path / 'rbbuild.toml').exists()
+
+
+@pytest.mark.trace('SPEC-1209')
+@pytest.mark.parametrize('setting, value', [
+    ('rbreq.max-line=-1',                          -1),
+    ('rbreq.max_line=40',                          40),
+    ('tool.rbbuild.actions=build',                 ['build']),
+    ('profile.services.my_service.truststore=true', True),
+    ('profile.channels.mine.publish=false',        False),
+    ('profile.channels.mine.development=true',     True),
+    ('profile.channels.mine.sudo=false',           False),
+    ('profile.channels.mine.publish=False',        False),
+    ('profile.channels.mine.publish=TRUE',         True),
+    ('profile.channels.mine.publish=0',            False),
+    ('profile.channels.mine.publish=1',            True),
+    # Strings that look like another type
+    ('paths.dist=80',                              '80'),
+    ('service.my_service.credentials=12345',       '12345'),
+    ('service.my_service.user=true',               'true'),
+    ('profile.template-variables.publish=true',    'true'),
+])
+def test_setconf_types(rbbconf_empty, user_home_empty, setting, value):
+    rbbconf_empty.run(['-s', setting])
+    with open(user_home_empty / '.config/rbbuild/rbbuild.toml', 'rb') as fd:
+        saved = tomllib.load(fd)
+    for key in setting.partition('=')[0].replace('max_line', 'max-line').split('.'):
+        saved = saved[key]
+    assert saved == value
+    assert type(saved) is type(value)
+
+
+# Settings that were written by hand are kept with their types
+@pytest.mark.trace('SPEC-1201')
+def test_setconf_keeps_types_of_other_settings(rbbconf_empty, user_home_empty):
+    config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True)
+    config_file.write_text(
+        "[profile.channels.mine]\npublish = false\nproject = '80'\npublish-also = ['a', 'b']\n"
+        "\n[rbreq]\nmax-line = 40\n")
+    with open(config_file, 'rb') as fd:
+        expected = tomllib.load(fd)
+
+    rbbconf_empty.run(['-s', 'service.my_service.user=jdoe'])
+
+    with open(config_file, 'rb') as fd:
+        assert tomllib.load(fd) == {**expected, 'service': {'my_service': {'user': 'jdoe'}}}
+
+
+# The type is taken from rbbuild, not from the current value of the user
+@pytest.mark.trace('SPEC-1209')
+def test_setconf_replaces_string(rbbconf_empty, user_home_empty):
+    config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True)
+    config_file.write_text("[rbreq]\nmax-line = '0'\n")
+    rbbconf_empty.run(['-s', 'rbreq.max-line=40'])
+    with open(config_file, 'rb') as fd:
+        assert tomllib.load(fd) == {'rbreq': {'max-line': 40}}
+
+
+@pytest.mark.trace('SPEC-1209')
+@pytest.mark.parametrize('setting', [
+    'rbreq.max-line=wide', 'rbreq.max-line=',
+    'profile.services.my_service.truststore=xxx', 'profile.channels.mine.publish=2',
+    'profile.channels.mine.sudo='])
+def test_setconf_invalid_type(rbbconf_empty, user_home_empty, setting):
+    with pytest.raises(SyntaxError, match=setting.partition('=')[0]):
+        rbbconf_empty.run(['-s', f'service.my_service.user=jdoe,{setting}'])
+    assert not (user_home_empty / '.config/rbbuild/rbbuild.toml').exists()
+
+
+@pytest.mark.trace('SPEC-1107')
+def test_setconf_corrects_boolean(rbbconf_empty, user_home_empty):
+    config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
+    config_file.parent.mkdir(parents=True)
+    config_file.write_text("[profile.channels.mine]\npublish = 'xxx'\n")
+    rbbconf_empty.run(['-s', 'profile.channels.mine.publish=false'])
+    with open(config_file, 'rb') as fd:
+        assert tomllib.load(fd) == {'profile': {'channels': {'mine': {'publish': False}}}}
 
 
 # setconf with a value that contains no '=' raises SyntaxError.

@@ -11,13 +11,38 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from rbbuild.container.config_keys import file_path
 from rbbuild.librbb.term import term
+
+
+# Renames the other spellings of a key and its sections (max_line -> max-line).
+# Otherwise, the file has both, and the last one is used.
+def _rename_aliases(data: dict, path: list[str]):
+    for n, name in enumerate(path):
+        for key in [key for key in data if key != name]:
+            if file_path([*path[:n], key])[-1] == name:
+                value = data.pop(key)
+                if isinstance(value, dict):
+                    value = {**data.get(name, {}), **value}
+                data[name] = value
+        data = data.get(name)
+        if not isinstance(data, dict):
+            break
+
+
+def toml_value(value) -> str:
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return f'[{", ".join(toml_value(v) for v in value)}]'
+    return repr(value)
 
 
 class UserConfigFile(UserDict):
     def __init__(self, user_conf_path: Path):
         super().__init__()
         self.user_conf_path = user_conf_path
+        self._changed_paths = []
 
 
     def __enter__(self):
@@ -44,6 +69,10 @@ class UserConfigFile(UserDict):
         else:
             sections = key.split('.')
 
+        sections = file_path(sections)
+        self._changed_paths.append(sections)
+        _rename_aliases(self.data, sections)
+
         # Sections of sections (section.subsection) are orgnized
         # as nested dicts.
         data = self.data
@@ -68,6 +97,9 @@ class UserConfigFile(UserDict):
             # Ensure that the .config folder exists (especially on Windows, this may be an issue)
             self.user_conf_path.mkdir(mode=0o700, parents=True, exist_ok=True)
             config_out = {}
+
+        for path in self._changed_paths:
+            _rename_aliases(config_out, path)
 
         def _update_config(in_item=self.data, out_item=config_out):
             for key, value in in_item.items():
@@ -98,11 +130,7 @@ class UserConfigFile(UserDict):
                 if section != prev_section:
                     text += f'\n[{section}]\n'
                     prev_section = section
-                if isinstance(value, list):
-                    items = ', '.join(repr(v) for v in value)
-                    text += f'{key} = [{items}]\n'
-                else:
-                    text += f'{key} = {value!r}\n'
+                text += f'{key} = {toml_value(value)}\n'
 
             text += '\n'
             tmpfd.write(text)

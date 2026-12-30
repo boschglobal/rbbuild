@@ -9,6 +9,7 @@ import sys
 import os
 import argparse
 import json
+import tomllib
 
 from dataclasses import asdict
 from dependency_injector.wiring import Provide, inject
@@ -18,13 +19,13 @@ from typing import List, Tuple
 
 from rbbuild import data_path
 from rbbuild.container.application import Application
-from rbbuild.container.config_keys import file_keys
+from rbbuild.container.config_keys import BOOLEAN_KEYS, file_keys, file_path, parse_boolean
 from rbbuild.container.configuration import RBBuildConfiguration
 
 from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import default_toolchain_setting
 
-from rbbuild.librbb.user_config_file import UserConfigFile
+from rbbuild.librbb.user_config_file import UserConfigFile, toml_value
 from rbbuild.librbb.term import term, LogLevel
 
 
@@ -33,13 +34,14 @@ class RBBConfMain:
     # Returns the settings of -s as (key, value), with keys as written in the
     # user configuration. Unknown profiles and toolchains are an error.
     def _parse_settings(self, config_string: str, platform: str, profiles: dict,
-                        toolchains: dict) -> List[Tuple[str, str]]:
+                        toolchains: dict, defaults: dict) -> List[Tuple[str, str]]:
         settings = []
         for cfg in config_string.split(','):
             if '=' not in cfg:
                 raise SyntaxError(f'Invalid string "{config_string}"\nExpected "[<section>.]<key>=<value"')
 
             key, value = cfg.split('=', maxsplit=1)
+            key = '.'.join(file_path(key.split('.')))
             settings.append((key, value))
 
         for key, value in settings:
@@ -55,7 +57,31 @@ class RBBConfMain:
             if key.startswith('settings.toolchain-') and value not in toolchains:
                 raise LookupError(f'Could not find toolchain "{value}" in the profile. '
                                   f'Available toolchains: {", ".join(sorted(toolchains))}')
-        return settings
+        return [(key, self._typed_value(key, value, defaults)) for key, value in settings]
+
+
+    # -s only has strings: the type is the one of the default, or a known boolean
+    def _typed_value(self, key: str, value: str, defaults: dict):
+        path = key.split('.') if '.' in key else ['settings', key]
+        default = defaults
+        for name in path:
+            default = default.get(name) if isinstance(default, dict) else None
+
+        is_boolean = (len(path) == 4 and path[0] == 'profile'
+                      and path[3] in BOOLEAN_KEYS.get(path[1], ()))
+        if is_boolean or isinstance(default, bool):
+            try:
+                return parse_boolean(value)
+            except ValueError as ex:
+                raise SyntaxError(f'{key}: invalid value {ex}') from None
+        if isinstance(default, int):
+            try:
+                return int(value)
+            except ValueError:
+                raise SyntaxError(f'{key}: invalid value "{value}" (valid: a number)') from None
+        if isinstance(default, list):
+            return [value]
+        return value
 
 
     @inject
@@ -63,11 +89,14 @@ class RBBConfMain:
         self,
         config_string: str,
         user_config_path: Path = Provide[Application.config.paths.user_config],
+        rbbuild_config: Path = Provide[Application.config.paths.rbbuild_config],
         platform: str = Provide[Application.config.settings.platform],
         profiles: dict = Provide[Application.config.profiles],
         toolchains: dict = Provide[Application.config.profile.toolchains],
     ):
-        settings = self._parse_settings(config_string, platform, profiles, toolchains or {})
+        with open(rbbuild_config, 'rb') as fd:
+            defaults = tomllib.load(fd)
+        settings = self._parse_settings(config_string, platform, profiles, toolchains or {}, defaults)
 
         # Variable to beautify --getconf
         previous_secstr: str = None
@@ -85,6 +114,8 @@ class RBBConfMain:
 
                 if displayed_section != previous_secstr:
                     term.info(f'[{term.bright_white(displayed_section)}]')
+                if not isinstance(value, str):
+                    value = toml_value(value)
                 term.info(f'{displayed_key} = {self._safe_value(displayed_key, value)}')
                 previous_secstr = displayed_section
 
@@ -163,10 +194,10 @@ class RBBConfMain:
                     else:
                         output_text += f'[{section}]\n'
 
-                if type(value) in [dict, list, set]:
+                if type(value) in [dict, set]:
                     output_text += f'{key} = {value}\n'
-                elif type(value) is str:
-                    output_text += f'{key} = {value!r}\n'
+                elif type(value) in [str, bool, int, float, list]:
+                    output_text += f'{key} = {toml_value(value)}\n'
                 elif type(value) is None:
                     output_text += f'{key} = None\n'
                 else:

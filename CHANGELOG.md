@@ -47,6 +47,7 @@ SPDX-License-Identifier: MIT
 - `--offline` only uses the download cache; changing a channel on a server fails
 - `rbbconf -s rbreq.max-line=<n>` sets the default of `rbreq --max-line` (#35)
 - `rbbconf -s` rejects unknown profiles and toolchains; a missing profile of the user falls back to `standalone`
+- `rbbconf -s` stores numbers and booleans with their type; strings are accepted for booleans, e.g., `publish = 'False'`
 
 
 # Version 6.0 (released 2026-10-28)

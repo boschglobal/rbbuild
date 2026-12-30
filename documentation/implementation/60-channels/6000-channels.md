@@ -139,12 +139,31 @@ SPDX-License-Identifier: MIT
 
 ## Keys of configuration files
 
-* Tickets: [#17](https://github.com/boschglobal/rbbuild/issues/17)
-* Specification: [SPEC-6001](../../specification/60-channels/6000-channels.md)
+* Tickets: [#17](https://github.com/boschglobal/rbbuild/issues/17), NOTICKET-0003
+* Specification: [SPEC-1201](../../specification/12-settings/1200-settings.md), [SPEC-6001](../../specification/60-channels/6000-channels.md)
 * Why: keys were spelled with underscores and dashes, e.g., `remote_service`
   and `auth-method`.
 * How: all keys are written with dashes; the spelling with underscores is
-  accepted as an alias.
+  accepted as an alias. `rbbconf -s` stores a key with dashes and renames its
+  other spelling, since the last one in the file is used. Other keys of the
+  file keep their spelling: older versions of rbbuild may read it as well.
+
+
+## Types of settings
+
+* Tickets: NOTICKET-0003
+* Specification: [SPEC-1107](../../specification/11-profiles/1100-profiles.md), [SPEC-1202](../../specification/12-settings/1200-settings.md), [SPEC-1209](../../specification/12-settings/1200-settings.md)
+* Why: `rbbconf -s` stored all values as strings. `publish = 'false'` did not
+  stop publishing, and `sudo = 'false'` enabled `sudo`.
+* How:
+  * `rbbconf -s` takes the type from the default in the `rbbuild.toml` of
+    rbbuild, not from the value: a password can be a number. Booleans without
+    a default are listed in the code.
+  * Published profiles can contain strings and numbers instead of booleans, so
+    these are accepted when a setting is read. Python's `ast.literal_eval`
+    does not know `false`, and accepts values that are no booleans.
+  * Booleans are checked when a channel or service is used, not when the file
+    is loaded, so that `rbbconf -s` can correct them.
 
 
 ## Permissions of every write

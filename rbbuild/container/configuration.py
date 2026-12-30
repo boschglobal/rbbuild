@@ -12,7 +12,7 @@ from dependency_injector import providers
 from pathlib import Path
 from typing import List
 
-from rbbuild.container.config_keys import internal_keys
+from rbbuild.container.config_keys import boolean_option, internal_keys
 from rbbuild.container.config_roots import config_root_packages, load_config_roots
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
 from rbbuild.deps.converter import deps_json_to_config, load_deps_json
@@ -574,7 +574,7 @@ class RBBuildConfiguration(providers.Configuration):
                 'platform': platform,
                 'tcid': tcid,
                 'cmake_file': cmake_file,
-                'native': data.get('toolchain', {}).get('native', False),
+                'native': boolean_option(data.get('toolchain', {}), 'native', False, f'Toolchain {name}'),
             }
             python_sections[name] = data.get('python', {})
             wheel = data.get('wheel', {})

@@ -493,6 +493,40 @@ def test_profile_of_developer_device(channels, user_home_empty):
     assert (channels.root / 'device/device/apps/site/index.html').exists()
 
 
+# Sets a value of a channel in the profile
+def _set_channel_value(user_home, channel, key, value):
+    profile = user_home / '.config/rbbuild/profiles/test/test.toml'
+    head, section, tail = profile.read_text().partition(f'[profile.channels.{channel}]\n')
+    tail, separator, rest = tail.partition('\n[')
+    tail = ''.join(line for line in tail.splitlines(True) if not line.startswith(key))
+    profile.write_text(f'{head}{section}{key} = {value}\n{tail}{separator}{rest}')
+
+
+@pytest.mark.trace('SPEC-1107')
+@pytest.mark.parametrize('value, is_on', [
+    ("'False'", False), ("'false'", False), ("'0'", False), ('0', False),
+    ("'True'", True), ("'true'", True), ("'1'", True), ('1', True)])
+def test_channel_settings_of_other_types(channels, user_home_empty, value, is_on):
+    for channel, key in (('rel', 'publish'), ('dev', 'development'), ('web-sudo', 'sudo')):
+        _set_channel_value(user_home_empty, channel, key, value)
+
+    assert ('.dev1' in channels.package()) == is_on
+    channels.rbbuild.run(['--publish', '-C', 'rel'])
+    assert bool(channels.versions('rel')) == is_on
+    channels.rbbuild.run(['--publish', '-C', 'web-sudo'])
+    assert bool(channels.log('sudo.log')) == is_on
+
+
+@pytest.mark.trace('SPEC-1107')
+@pytest.mark.parametrize('channel, key', [
+    ('rel', 'publish'), ('rel', 'development'), ('web-sudo', 'sudo')])
+@pytest.mark.parametrize('value', ["'xxx'", "''", '2'])
+def test_invalid_channel_settings(channels, user_home_empty, channel, key, value):
+    _set_channel_value(user_home_empty, channel, key, value)
+    with pytest.raises(SyntaxError, match=rf'profile\.channels\.{channel}.*{key}'):
+        channels.package('--publish', '-C', channel)
+
+
 # Publishes the package site to rel, with the dependency lib
 def _publish_with_dependency(channels) -> str:
     rbbuild = channels.rbbuild

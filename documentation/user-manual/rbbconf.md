@@ -312,6 +312,15 @@ If `<section>` is not present, "settings" will be assumed.
 For example, `rbbconf -s settings.profile=myprofile` can be abbreviated
 to `rbbconf -s profile=myprofile`.
 
+Keys are stored with dashes: `rbbconf -s rbreq.max_line=0` sets `max-line` and
+replaces an existing `max_line`.
+
+Values are stored with the type of the setting: `rbreq.max-line` as a number,
+`truststore` of a service and `publish`, `development`, and `sudo` of a channel as
+`true` or `false`, and lists, e.g., `tool.rbbuild.actions`, with the value as their
+only entry. Invalid values are an error. All other values are stored as strings.
+Edit the file to set a list with several entries.
+
 Multiple settings can be set with a single command as shown in the following
 example:
 ```

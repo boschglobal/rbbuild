@@ -4,12 +4,11 @@
         {
             "label": "rbbuild -sb",
             "type": "shell",
+            "command": "rbbuild",
             "linux": {
-                "command": "rbbuild",
                 "problemMatcher": ["$gcc"]
             },
             "windows": {
-                "command": "rbbuild.py",
                 "problemMatcher": ["$msCompile"]
             },
             "args": [
@@ -24,12 +23,7 @@
         {
             "label": "rbbuild -FI",
             "type": "shell",
-            "linux": {
-                "command": "rbbuild"
-            },
-            "windows": {
-                "command": "rbbuild.py"
-            },
+            "command": "rbbuild",
             "args": [
                 "-F",
                 "-I"
@@ -38,12 +32,7 @@
         {
             "label": "rbbuild -c",
             "type": "shell",
-            "linux": {
-                "command": "rbbuild"
-            },
-            "windows": {
-                "command": "rbbuild.py"
-            },
+            "command": "rbbuild",
             "args": [
                 "-c"
             ]
@@ -51,12 +40,7 @@
         {
             "label": "rbbuild -cf",
             "type": "shell",
-            "linux": {
-                "command": "rbbuild"
-            },
-            "windows": {
-                "command": "rbbuild.py"
-            },
+            "command": "rbbuild",
             "args": [
                 "-c",
                 "-f"
@@ -64,4 +48,3 @@
         }
     ]
 }
-

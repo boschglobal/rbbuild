@@ -4,12 +4,14 @@
 # SPDX-License-Identifier: MIT
 
 import functools
+import os
 import re
 import shutil
 import subprocess
 
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Dict, Iterator, List
 
 from rbbuild import data_path
 from rbbuild.buildsystem import trace
@@ -37,6 +39,15 @@ FONT_FALLBACKS = {
     ],
 }
 
+# HarfBuzz shapes the glyphs of a fallback font as the default script unless
+# the script is given; Arabic letters would not be joined.
+FONT_SCRIPTS = {
+    'Noto Naskh Arabic': 'arab',
+    'Noto Sans Arabic':  'arab',
+    'Noto Serif Hebrew': 'hebr',
+    'Noto Sans Hebrew':  'hebr',
+}
+
 INSTALL_HINT = ('Hint: see "Pandoc documents" in the user manual of rbbuild '
                 'for the packages to install.')
 
@@ -57,7 +68,10 @@ def font_fallback_args() -> list[str]:
     for variable, fonts in FONT_FALLBACKS.items():
         for font in fonts:
             if font_installed(font):
-                args.extend(['-V', f'{variable}={font}:mode=harf'])
+                features = 'mode=harf'
+                if font in FONT_SCRIPTS:
+                    features += f';script={FONT_SCRIPTS[font]}'
+                args.extend(['-V', f'{variable}={font}:{features}'])
     return args
 
 
@@ -92,6 +106,19 @@ def metadata_args(config: dict) -> list[str]:
     return args
 
 
+
+# Resolved dependencies of a repository: all packages by id, and the ids of
+# the entries of the repository
+@dataclass
+class Dependencies:
+    packages: Dict[str, Package] = field(default_factory=dict)
+    top_level: List[str] = field(default_factory=list)
+
+
+# PlantUML identifier of a package, e.g., zlib_1_3_1_0 for zlib-1.3.1.0
+def _node_id(name: str) -> str:
+    return re.sub(r'\W', '_', name)
+
 class Pandoc:
     def __init__(
         self,
@@ -101,51 +128,46 @@ class Pandoc:
         trace_config: dict,
     ):
         self.paths = paths
-        self.source_path = paths.source
-        self.documentation_path = paths.documentation
+        self.source_path = Path(paths.source).resolve()
+        self.documentation_path = Path(paths.documentation).resolve()
         self.pandoc_config = pandoc_config if pandoc_config else {}
         self.trace_config = trace_config if trace_config else {}
 
 
-    def generate_from_deps(self, deps_map: dict) -> Path:
-        deps_md = self.documentation_path / 'deps_diagram.md'
-
-        if 'rbbuild' not in deps_map:
-            return None
-
-        if not deps_md.parent.exists():
-            deps_md.parent.mkdir(parents=True)
-
-        with open(deps_md, 'w') as fd:
-            fd.write( '# Dependencies Package Diagram\n'
-                      '```plantuml\n')
-            for name, pkg in deps_map['rbbuild'].items():
-                fd.write(f'package "{repr(pkg)}" << {pkg.version} >> #lightblue ' + '{\n}\n')
-                for dname, dpkg in pkg.dependencies.items():
-                    fd.write(f'"{dname}" ..> "{repr(pkg)}" : "<color:green> dynamic"\n')
-
-            fd.write('```\n')
-
-        return deps_md
+    # PlantUML diagram of the package and the dependencies of the edges
+    def _write_diagram(self, path: Path, title: str, mypkg: Package, edges: list) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        nodes = {str(mypkg): mypkg}
+        for parent, child in edges:
+            nodes[str(parent)] = parent
+            nodes[str(child)] = child
+        lines = [f'# {title}', '```plantuml']
+        for name, pkg in nodes.items():
+            lines.append(f'package "{pkg.name}" as {_node_id(name)} << {pkg.version} >> {{\n}}')
+        for parent, child in edges:
+            lines.append(f'{_node_id(str(parent))} ..> {_node_id(str(child))}')
+        lines.append('```')
+        path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        return path
 
 
-    def generate_from_manifest(self, mypkg: Package):
-        if not mypkg.dependencies:
-            return None
-        manifest_md = self.documentation_path / 'manifest_diagram.md'
-        if not manifest_md.parent.exists():
-            manifest_md.parent.mkdir(parents=True)
+    # The resolved dependencies, with the dependencies of each package
+    def generate_from_deps(self, mypkg: Package, dependencies: Dependencies) -> Path:
+        resolved = {pkg.name: pkg for pkg in dependencies.packages.values()}
+        edges = [(mypkg, dependencies.packages[pkgid]) for pkgid in dependencies.top_level]
+        for pkg in dependencies.packages.values():
+            for child in pkg.dependencies.values():
+                if child.name in resolved:
+                    edges.append((pkg, resolved[child.name]))
+        return self._write_diagram(self.documentation_path / 'deps_diagram.md',
+                                   'Dependencies', mypkg, edges)
 
-        with open(manifest_md, 'w') as fd:
-            fd.write( '# Manifest Package Diagram\n'
-                      '```plantuml\n')
-            for child, pkg in mypkg.dependencies.items():
-                fd.write(f'package "{repr(pkg)}" << {pkg.version} >> #lightblue ' + '{\n}\n')
-                fd.write(f'"{repr(mypkg)}" ..> "{repr(pkg)}" : "<color:green> dynamic"\n')
 
-            fd.write('```\n')
-
-        return manifest_md
+    # The direct dependencies of the package, as listed in its manifest
+    def generate_from_manifest(self, mypkg: Package, dependencies: Dependencies) -> Path:
+        edges = [(mypkg, dependencies.packages[pkgid]) for pkgid in dependencies.top_level]
+        return self._write_diagram(self.documentation_path / 'manifest_diagram.md',
+                                   'Manifest', mypkg, edges)
 
 
     def options(self, config: dict) -> list[str]:
@@ -166,7 +188,9 @@ class Pandoc:
         return ['--include-in-header', str(header)]
 
 
-    def build_documentation(self, deps_map: dict, mypkg: Package) -> Iterator[Path]:
+    # dependencies returns the resolved dependencies of the repository
+    def build_documentation(self, dependencies: Callable[[], Dependencies],
+                            mypkg: Package) -> Iterator[Path]:
         if self.pandoc_config and not shutil.which(PDF_ENGINE):
             raise FileNotFoundError(
                 f'PDF engine {PDF_ENGINE} of pandoc not found!\n{INSTALL_HINT}')
@@ -180,6 +204,7 @@ class Pandoc:
                 'pandoc',
                 '-o', str(outfile),
                 '--filter', 'pandoc-plantuml',
+                '--resource-path', f'.{os.pathsep}{self.source_path}',
                 *self.options(config),
                 *self.version_options(docname, mypkg),
             ]
@@ -187,18 +212,14 @@ class Pandoc:
             md_files = []
             for md in config['files']:
                 if md == '$GENERATED_DEPS_DIAGRAM':
-                    deps_md = self.generate_from_deps(deps_map)
-                    if deps_md and deps_md.exists():
-                        md_files.append(str(deps_md))
+                    md_files.append(str(self.generate_from_deps(mypkg, dependencies())))
                 elif md == '$GENERATED_TRACE_REPORT':
                     # Findings are listed in the report; rbbuild -T fails on them
                     version = str(mypkg.version) if mypkg else ''
                     trace.write_reports(self.trace_config, self.paths, version)
                     md_files.append(str(self.paths.build / trace.REPORT_DIR / 'trace.md'))
                 elif md == '$GENERATED_MANIFEST_DIAGRAM':
-                    manifest_md = self.generate_from_manifest(mypkg)
-                    if manifest_md and manifest_md.exists():
-                        md_files.append(str(manifest_md))
+                    md_files.append(str(self.generate_from_manifest(mypkg, dependencies())))
                 else:
                     for p in sorted(self.source_path.glob(md)):
                         md_files.append(str(p))
@@ -208,7 +229,9 @@ class Pandoc:
 
             argv.extend(md_files)
 
-            proc = subprocess.run(argv)
+            # pandoc-plantuml writes its images to plantuml-images in the
+            # working folder, which is the build folder of the documents
+            proc = subprocess.run(argv, cwd=self.documentation_path)
             if proc.returncode != 0:
                 raise RuntimeError(f'Command failed: {" ".join(argv)}:\n{proc.stderr}')
 

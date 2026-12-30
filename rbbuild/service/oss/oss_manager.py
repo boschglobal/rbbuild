@@ -66,14 +66,17 @@ class OSSManager:
 
 
     # Combined OSS config from profile settings (section [profile.oss.<name>])
-    # and project config (rbbuild.toml or pyproject.toml: [oss] section)
+    # and project config (rbbuild.toml or pyproject.toml: [oss] section).
+    # Lists of the project are added to those of the profile, other values
+    # of the project win.
     def oss_config(self, name: str) -> dict:
-        cfg = self._profile_config.get('oss', {}).get(name, {})
-        # overwrite profile configuration with settings from project settings
-        # (rbbuild.toml), if any
-        if self._oss_config:
-            cfg = cfg.copy()
-            cfg.update(self._oss_config)
+        cfg = dict(self._profile_config.get('oss', {}).get(name, {}))
+        for key, value in self._oss_config.items():
+            if isinstance(value, list):
+                profile_values = list(cfg.get(key, []))
+                cfg[key] = profile_values + [v for v in value if v not in profile_values]
+            else:
+                cfg[key] = value
         return cfg
 
 

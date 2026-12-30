@@ -47,7 +47,9 @@ def test_run_tests_calls_ctest_in_build_folder(tmp_path, monkeypatch):
     ctest.run_tests()
 
     argv, kwargs = calls[0]
-    assert argv == ['ctest', '-T', 'test', '--no-compress-output', str(ctest.paths.build)]
+    assert argv == ['ctest', '-T', 'test', '--no-compress-output',
+                    '--output-junit', str(ctest.paths.build / 'Testing/ctest/Test.xml'),
+                    str(ctest.paths.build)]
     assert kwargs['cwd'] == ctest.paths.build
 
 

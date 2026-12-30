@@ -19,14 +19,15 @@ class RBBuildVersion(Metadata):
             with open(pyproject_toml_path, 'rb') as fd:
                 data = tomllib.load(fd)
 
-            v = data['project']['version']
+            self.installed_version = None
+            config = {'version': data['project']['version']}
         else:
             from importlib.metadata import version
-            v = Version(version("rbbuild"))
+            self.installed_version = Version(version('rbbuild'))
+            config = {'version': self.installed_version.base_version}
 
-        config = {
-            'version': str(v),
-        }
+        if os.environ.get('BRANCH_NAME'):
+            config['branch'] = os.environ['BRANCH_NAME']
         if 'BUILD_NUMBER' in os.environ:
             config['version_build'] = os.environ['BUILD_NUMBER']
         elif 'GITHUB_RUN_NUMBER' in os.environ:
@@ -42,6 +43,11 @@ class RBBuildVersion(Metadata):
     @property
     def root_path(self) -> Path:
         return Path(__file__).resolve().parent.parent
+
+
+    @property
+    def version(self) -> Version:
+        return self.installed_version or super().version
 
 
 __version__ = str(RBBuildVersion().version)

@@ -5,7 +5,7 @@
 
 [project]
 name            = 'rbbuild'
-version         = '6.0'
+version         = '6.1.dev1'
 requires-python = '>= 3.14'
 description     = 'Robert Bosch build tool'
 license         = 'MIT'
@@ -25,10 +25,10 @@ dependencies = [
     'requests>=2.34.0',
     'truststore>=0.10',
     'ninja>=1.13',
-    'cmake>=4.4',
+    'cmake>=4.5',
     'packageurl-python>=0.13.4',
     'packaging>=25.0',
-    'rinohtype>=0.5.5',
+    'sphinx>=9.0',
     'dependency-injector>=4.48',
     'gitpython>=3.2',
     'tomlkit>=0.13',
@@ -54,7 +54,6 @@ rbbuild      = 'rbbuild.__main__:run'
 rbbuild-gui  = 'rbbuild.rbbuild_gui:run'
 pkq          = 'rbbuild.pkq:run'
 promote      = 'rbbuild.promote:run'
-concat_files = 'rbbuild.concat_files:run'
 rbbconf      = 'rbbuild.rbbconf:run'
 rbfoss       = 'rbbuild.rbfoss:run'
 
@@ -106,10 +105,31 @@ testpaths = [
     'test',
 ]
 pythonpath = '.'
+markers = ['trace(*ids): items of the documents that the test verifies']
 
 
 [tool.rbbuild]
-sca-tools = ['ruff', 'reuse']
+test-tools          = ['pytest', 'trace']
+sca-tools           = ['ruff', 'reuse']
+documentation-tools = ['pandoc']
+
+
+[tool.rbbuild.trace]
+# The specification is verified through the tools, by integration tests
+tests = ['test/integration']
+
+
+[tool.rbbuild.trace.documents.requirements]
+path    = 'documentation/requirements'
+prefix  = 'REQ'
+retired = ['REQ-0403']
+
+
+[tool.rbbuild.trace.documents.specification]
+path    = 'documentation/specification'
+prefix  = 'SPEC'
+refines = ['requirements']
+tested  = true
 
 
 [tool.rbbuild.oss]
@@ -130,6 +150,27 @@ shared-data = [
 ]
 
 
+[tool.rbbuild.pandoc.requirements]
+files = [
+    'documentation/requirements/**/*.md',
+]
+
+
+[tool.rbbuild.pandoc.specification]
+files = [
+    'documentation/specification/**/*.md',
+    '$GENERATED_TRACE_REPORT',
+]
+
+
+[tool.rbbuild.pandoc.implementation]
+files = [
+    'documentation/implementation/**/*.md',
+    '$GENERATED_DEPS_DIAGRAM',
+    '$GENERATED_MANIFEST_DIAGRAM',
+]
+
+
 [tool.rbbuild.pandoc.user-manual]
 files = [
     'README.md',
@@ -137,10 +178,3 @@ files = [
 ]
 
 
-[tool.rbbuild.pandoc.developer-manual]
-files = [
-    'CONTRIBUTING.md',
-    'documentation/developer-manual/**/*.md',
-    '$GENERATED_DEPS_DIAGRAM',       # obj/any/documentation/deps_diagram.md
-    '$GENERATED_MANIFEST_DIAGRAM',   # obj/any/documentation/manifest_diagram.md
-]

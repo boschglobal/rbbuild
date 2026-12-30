@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+import shutil
 import tarfile
 import zipfile
 
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 from rbbuild.core.paths import Paths
-from rbbuild.package.component import Component, resolve_traverse
+from rbbuild.package.component import ARCHIVE_SUFFIXES, Component, resolve_traverse
 from rbbuild.package.package import Package
 from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
@@ -209,8 +210,15 @@ class Packaging:
                 if 'suffix' in comp:
                     raise SyntaxError(f'[packaging.{cname}]: "suffix" must not be used with a plain component')
                 suffix = ''
-                if '.' in fpath.name:
+                archive_suffixes = [s for s in ARCHIVE_SUFFIXES if fpath.name.endswith(s)]
+                if archive_suffixes:
+                    suffix = max(archive_suffixes, key=len)[1:]
+                elif '.' in fpath.name:
                     _, suffix = fpath.name.rsplit('.', maxsplit=1)
+                # Publishing reads the components from the build folder
+                if fpath.parent != self.paths.build:
+                    self.paths.build.mkdir(parents=True, exist_ok=True)
+                    fpath = Path(shutil.copy2(fpath, self.paths.build / fpath.name))
             else:
                 suffix = comp.get('suffix', 'tar.xz')
                 tcstr = f'-{mypkg.toolchain}' if mypkg.toolchain else ''

@@ -18,9 +18,10 @@ def _make_component(name, suffix='tar.gz'):
     return c
 
 
-def _make_pkg(name, version, components):
+def _make_pkg(name, version, components, toolchain='linux-native'):
     pkg = Package(name=name, version=version)
     pkg.components = components
+    pkg.toolchain = toolchain
     return pkg
 
 
@@ -212,3 +213,19 @@ def test_remove_keeps_other_toolchains_and_updates_index(tmp_path):
     assert (tmp_path / 'tc-b').exists()
     assert list(index_db.data) == [repr(pkg_b)]
     index_db.store.assert_called_once()
+
+
+# A package without toolchain is installed once per staging folder
+def test_install_package_without_toolchain_per_staging_toolchain(tmp_path):
+    comp = _make_component('libfoo')
+    pkg = _make_pkg('libfoo', '1.0.0', [comp], toolchain=None)
+    index = {}
+    for toolchain in ('linux-native', 'linux-ubuntu-armhf'):
+        staging, repoman, _ = _make_staging_folder(index)
+        staging.toolchain = toolchain
+        repoman.download.return_value = [comp]
+        with patch.object(staging, 'install_component') as mock_install:
+            staging.install_package(pkg, tmp_path / toolchain, skipped_components=[])
+        mock_install.assert_called_once()
+
+    assert sorted(index) == ['libfoo@linux-native', 'libfoo@linux-ubuntu-armhf']

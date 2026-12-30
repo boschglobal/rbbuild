@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: MIT
 
+import re
+
 from packaging.version import Version
 
 from rbbuild.version import __version__, RBBuildVersion
@@ -15,13 +17,9 @@ from rbbuild.package.metadata import Metadata
 # __version__
 # ---------------------------------------------------------------------------
 
-# __version__ is a non-empty string in the form major.minor.revision.build.
+# major.minor.revision.build, with .devN+branch before a release
 def test_version_string_format():
-    assert isinstance(__version__, str)
-    assert len(__version__) > 0
-    parts = __version__.split('.')
-    assert len(parts) == 4
-    assert all(part.isdigit() for part in parts)
+    assert re.fullmatch(r'\d+\.\d+\.\d+\.\d+(\.dev\d+\+[a-z0-9.]+)?', __version__)
 
 
 # ---------------------------------------------------------------------------

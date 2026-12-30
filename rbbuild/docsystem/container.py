@@ -15,6 +15,7 @@ class DocumentationContainer(containers.DeclarativeContainer):
     config = providers.Configuration()
     core = providers.DependenciesContainer()
     issuetracker = providers.DependenciesContainer()
+    buildsystem = providers.DependenciesContainer()
 
     pandoc = providers.Singleton(
         Pandoc,
@@ -39,4 +40,5 @@ class DocumentationContainer(containers.DeclarativeContainer):
         rbbuild_config=config.rbbuild,
         pandoc=pandoc,
         sphinx=sphinx,
+        rbbuild=buildsystem.rbbuild,
     )

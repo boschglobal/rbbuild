@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+# Commits of public repositories on GitHub, e.g., for pkq --diff-mode=commits
+[profile.services.github]
+type        = 'github'
+auth-method = 'none'
+url         = 'https://api.github.com/'

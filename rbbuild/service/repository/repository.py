@@ -34,6 +34,11 @@ class VersionConflictError(RuntimeError):
 
 # abstract class implemented by repository instances (Artifactory, ...)
 class Repository(RemoteService, metaclass=ABCMeta):
+    # Components that come over a network are checked against the checksum of
+    # the manifest; local files and the cache are trusted.
+    verify_checksums = True
+
+
     def __init__(
         self,
         cache: LocalFileStorage,
@@ -214,6 +219,14 @@ class Repository(RemoteService, metaclass=ABCMeta):
                 downloaded = self.get_component(pkg, comp)
                 if not downloaded:
                     continue
+                if self.verify_checksums and comp.checksum:
+                    sha1sum = compute_sha1sum(downloaded)
+                    if sha1sum.lower() != comp.checksum.lower():
+                        downloaded.unlink(missing_ok=True)
+                        raise RuntimeError(
+                            f'Checksum mismatch of {comp.filename} '
+                            f'({pkg.name}-{pkg.version}): expected '
+                            f'{comp.checksum}, got {sha1sum}')
 
                 # Add to cache
                 localfile.parent.mkdir(parents=True, exist_ok=True)

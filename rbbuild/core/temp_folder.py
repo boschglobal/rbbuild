@@ -16,14 +16,14 @@ class TempFolder:
     @cached_property
     def path(self) -> Path:
         if not self._path:
-            return Path(tempfile.mkdtemp(prefix='rbbuild-'))
+            self._path = Path(tempfile.mkdtemp(prefix='rbbuild-'))
         else:
             self._path.mkdir(exist_ok=True)
-            return self._path
+        return self._path
 
 
     def __del__(self):
-        if self._path:
+        if self._path and self._path.exists():
             if list(self._path.iterdir()):
                 raise ResourceWarning(f'Temporary folder "{self._path}" is not empty!')
             self._path.rmdir()

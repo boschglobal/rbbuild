@@ -11,10 +11,11 @@ import subprocess
 
 from copy import copy
 from pathlib import Path
-from typing import Dict
+from typing import Dict, List
 
+from rbbuild.buildsystem.program_tool import program_tool
 from rbbuild.core.paths import Paths
-from rbbuild.package.package import Package
+from rbbuild.package.package import Package, Tool
 from rbbuild.librbb.term import term
 from rbbuild.sourcedir.staging_folder import StagingFolder
 
@@ -113,4 +114,9 @@ class NPM:
     @property
     def available(self) -> bool:
         return self.package_json.exists()
+
+
+    # Programs of the build for the manifest and the SBOM
+    def tools(self) -> List[Tool]:
+        return [program_tool(shutil.which('npm'), 'npm')]
 

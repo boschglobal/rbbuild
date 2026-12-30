@@ -11,6 +11,7 @@ from typing import Iterator, List
 
 from rbbuild.core.paths import Paths
 from rbbuild.core.templates import template_environment, template_search_path
+from rbbuild.docsystem.pandoc import PDF_ENGINE
 from rbbuild.librbb.term import term
 from rbbuild.package.package import Package
 from rbbuild.service.issuetracker.issuetracker_manager import IssueTrackerManager
@@ -49,6 +50,7 @@ class Sphinx:
                 conf_py_content = self._env.get_template('sphinx-conf.py.in').render(
                     project_name   = mypkg.name,
                     author_names   = [author['name'] for author in authors],
+                    document_name  = docname,
                     document_title = config.get('title', mypkg.name),
                     version        = mypkg.version,
                     logo           = logo,
@@ -62,7 +64,7 @@ class Sphinx:
     def _do_generate_changelog(self, changelog_jira, outfile: Path):
         jira_project_id, jira_release_version = changelog_jira.split(':', maxsplit=1)
         jira_service = self.issueman.service(jira_project_id)
-        jira_url = jira_service.url
+        jira_url = jira_service.url.rstrip('/')
 
         with open(outfile, 'w') as fd:
             fd.write(
@@ -95,7 +97,7 @@ class Sphinx:
                     self._do_generate_changelog(changelog_jira, outfile)
 
 
-    def build_documentation(self, deps_map: dict, mypkg: Package) -> Iterator[Path]:
+    def build_documentation(self, dependencies, mypkg: Package) -> Iterator[Path]:
         self._setup(mypkg)
         self._generate_changelog()
         self.documentation_path.mkdir(parents=True, exist_ok=True)
@@ -103,14 +105,26 @@ class Sphinx:
             outpath = self.documentation_path / 'sphinx' / docname
             filename = f'{docname}.pdf'
 
-            argv = ['sphinx-build',
-                    '-c', str(outpath),
-                    config['sourcedir'],
-                    str(outpath),
-                    '-b', 'rinoh']
-
-            proc = subprocess.run(argv)
-            if proc.returncode != 0:
-                raise RuntimeError(f'Command failed: {" ".join(argv)}:\n{proc.stderr}')
+            self._run(['sphinx-build',
+                       '-c', str(outpath),
+                       config['sourcedir'],
+                       str(outpath),
+                       '-b', 'latex'])
+            self._latex(outpath, docname)
 
             yield outpath / filename
+
+
+    # Two runs of the engine resolve the table of contents and references
+    def _latex(self, outpath: Path, docname: str):
+        engine = [PDF_ENGINE, '-interaction=nonstopmode', '-halt-on-error', f'{docname}.tex']
+        self._run(engine, cwd=outpath)
+        if (outpath / f'{docname}.idx').exists():
+            self._run(['makeindex', '-s', 'python.ist', f'{docname}.idx'], cwd=outpath)
+        self._run(engine, cwd=outpath)
+
+
+    def _run(self, argv: List[str], cwd: Path = None):
+        proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f'Command failed: {" ".join(argv)}:\n{proc.stdout}{proc.stderr}')

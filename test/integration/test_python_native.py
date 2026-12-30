@@ -67,6 +67,7 @@ def _run_python(code: str, cwd: Path) -> str:
 
 
 # The library is loaded with ctypes: the tag only depends on the platform.
+@pytest.mark.trace('SPEC-3002', 'SPEC-3302')
 @_skip_without_c_toolchain
 def test_python_ctypes_c_example(rbbuild, source_path, tmp_path):
     _setup_example(source_path, 'python-ctypes-c')
@@ -83,6 +84,7 @@ def test_python_ctypes_c_example(rbbuild, source_path, tmp_path):
 
 
 # The extension module depends on the Python version and the platform.
+@pytest.mark.trace('SPEC-3002', 'SPEC-3302')
 @_skip_without_c_toolchain
 @_skip_without_python_headers
 def test_python_cext_c_example(rbbuild, source_path, tmp_path):

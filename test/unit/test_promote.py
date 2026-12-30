@@ -40,6 +40,7 @@ def _channel(name: str, is_install: bool = False) -> Channel:
     ch.repository = 'libs-local'
     ch.root_path = 'components'
     ch.is_install = is_install
+    ch.permissions = 'delete'
     return ch
 
 
@@ -117,6 +118,31 @@ def test_do_promote_into_install_channel_without_dependencies():
         )
 
     resolver.run.assert_called_once_with({repr(pkg): pkg}, transitive=False)
+
+
+# promote -T tags the commit of each promoted package with its version
+def test_do_promote_tags_commit():
+    promote = PromoteMain()
+    pkg = _pkg('mypkg', '1.0', 'dev')
+    pkg.git_repo = 'https://git.example.com/scm/proj/mypkg.git'
+    pkg.git_hash = 'abc123'
+    repoman = MagicMock()
+    repoman.promote.return_value = iter([])
+    scmman = MagicMock()
+
+    with patch('rbbuild.promote.term'):
+        promote.do_promote(
+            ['dev:mypkg-1.0'], {'dev': _channel('test')}, 0, 1, tag=True,
+            deps_parser=_deps_parser(pkg),
+            resolver=_resolver({repr(pkg): pkg}),
+            repoman=repoman,
+            scmman=scmman,
+            op_mode=_op_mode(),
+        )
+
+    scmman.service.assert_called_once_with(url=pkg.git_repo)
+    scmman.service.return_value.create_tag.assert_called_once_with(
+        tag_name=pkg.version, commit_hash='abc123')
 
 
 _INSTALL_CHANNELS = {
@@ -711,6 +737,7 @@ class _FakeService:
         self.copy = MagicMock(return_value=True)
         self.upload_component = MagicMock()
         self.manifest = MagicMock()
+        self.list_manifest_names = MagicMock(return_value=[])
 
 
     def can_copy_to(self, other):
@@ -795,6 +822,27 @@ def test_repoman_promote_same_server_skipped_yields_none(tmp_path):
     results = list(repoman.promote(pkg, dst_ch))
 
     assert results[0] is None   # component was skipped
+
+
+# A package whose manifest exists in the destination is skipped as a whole.
+def test_repoman_promote_existing_version_is_skipped(tmp_path):
+    src_ch = _channel('dev')
+    dst_ch = _channel('test')
+    url = 'https://artifactory.example.com/'
+
+    src_svc = _FakeService(url=url)
+    dst_svc = _FakeService(url=url, tmpdir=tmp_path)
+    dst_svc.manifest.make_filename.return_value = 'mypkg-1.0-manifest.json'
+    dst_svc.list_manifest_names.return_value = ['mypkg-1.0-manifest.json']
+
+    pkg = _make_pkg_with_components(src_ch, 'mypkg-1.0-linux-native.tar.xz')
+
+    repoman = _make_repoman(src_svc, dst_svc, src_ch, dst_ch)
+    assert list(repoman.promote(pkg, dst_ch)) == []
+
+    dst_svc.list_manifest_names.assert_called_once_with('mypkg', '1.0')
+    src_svc.copy.assert_not_called()
+    dst_svc.upload_component.assert_not_called()
 
 
 # The regenerated manifest reflects the destination channel name and URL.

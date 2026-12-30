@@ -19,9 +19,7 @@ from rbbuild.toml_template import strip_commented_placeholder
 # it can be unit tested directly, matching DepsEditorController.
 class ProjectController:
 
-    _SIMPLE_FIELDS = (
-        'name', 'branch', 'version', 'version_major', 'version_minor',
-        'version_revision', 'version_build')
+    _SIMPLE_FIELDS = ('name', 'branch', 'version')
 
     _ALL_FIELDS = _SIMPLE_FIELDS + (
         'authors', 'maintainers', 'license', 'scripts', 'gui-scripts')

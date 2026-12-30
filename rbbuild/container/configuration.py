@@ -13,10 +13,11 @@ from pathlib import Path
 from typing import List
 
 from rbbuild.container.config_keys import internal_keys
-from rbbuild.container.config_roots import load_config_roots
+from rbbuild.container.config_roots import config_root_packages, load_config_roots
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
 from rbbuild.core.cache import CacheMode
 from rbbuild.deps.converter import deps_json_to_config, load_deps_json
+from rbbuild.librbb.term import term
 
 from rbbuild.sourcedir.jenkinsfile import Jenkinsfile
 
@@ -29,6 +30,19 @@ _TOOLCHAIN_BUILD_TOOLS = {
 # Variables that rbbuild replaces itself ($OBJ in [packaging], $PACKAGE in
 # install channels, ...): kept when environment variables are expanded
 _RBBUILD_VARIABLES = ('OBJ', 'STAGING', 'DOCUMENTATION', 'PACKAGE')
+
+
+# Keys of the former version.properties are ignored: only version of
+# [project] and the environment set the version
+_IGNORED_VERSION_KEYS = ('version_major', 'version_minor', 'version_revision', 'version_build')
+
+
+def _ignore_version_keys(cfg: dict):
+    project = cfg.get('project', {})
+    for key in _IGNORED_VERSION_KEYS:
+        if key in project:
+            del project[key]
+            term.warning('deprecated', f'{key.replace("_", "-")} of [project] is ignored: use version')
 
 
 # Normalize sub-section keys so that 'build-tools', 'build_tools', and
@@ -47,6 +61,22 @@ def _normalize_config(cfg: dict) -> dict:
     return cfg_out
 
 
+# Credentials only come from the user configuration or RBB_CREDENTIALS, never
+# from the files of a repository or a profile (REQ-0005)
+def _reject_credentials(cfg: dict, source: Path):
+    sections = {
+        **{f'service.{name}': value for name, value in cfg.get('service', {}).items()},
+        **{f'profile.services.{name}': value
+           for name, value in cfg.get('profile', {}).get('services', {}).items()},
+    }
+    for name, section in sections.items():
+        if isinstance(section, dict) and 'credentials' in section:
+            raise SyntaxError(
+                f'{source}: [{name}] has credentials, which belong in the user '
+                f'configuration (~/.config/rbbuild/rbbuild.toml) or in RBB_CREDENTIALS'
+            )
+
+
 class RBBuildConfiguration(providers.Configuration):
     # Fallback for $RBB_CONFIG_PATH in config files if the env variable is unset
     _rbbuild_config_path: Path = None
@@ -56,6 +86,9 @@ class RBBuildConfiguration(providers.Configuration):
 
     # toolchain-<platform> settings of the user config; they override the profile
     _user_toolchain_defaults: dict = None
+
+    # Remote services of RBB_CREDENTIALS
+    _env_credentials: frozenset = frozenset()
 
     def load_configuration(
         self,
@@ -74,14 +107,14 @@ class RBBuildConfiguration(providers.Configuration):
         self.paths.user_config.from_value(user_config_path)  # Convert type to Path
         user_config = user_config_path / 'rbbuild.toml'
         if user_config.exists():
-            self._load_toml_file(user_config, profile=False)
+            self._load_toml_file(user_config, profile=False, user=True)
             self._user_toolchain_defaults = {
                 key: value for key, value in (self.settings() or {}).items()
                 if key.startswith('toolchain_')
             }
 
-            # Load user credentials from environment variable (RBB_CREDENTIALS)
-            self._load_credentials()
+        # Credentials of CI jobs, also without user configuration
+        self._load_credentials()
 
 
     # Loads configuration elements from rbbuild.toml or other project
@@ -135,6 +168,8 @@ class RBBuildConfiguration(providers.Configuration):
         # Normalize [dependencies] (dict) and [[dependencies]] (list) to always be a list
         if 'dependencies' in cfg and isinstance(cfg['dependencies'], dict):
             cfg['dependencies'] = [cfg['dependencies']]
+        if 'dependencies' in cfg:
+            cfg['dependencies'] = [_normalize_config(section) for section in cfg['dependencies']]
 
 
         deps_from_file = None
@@ -163,6 +198,8 @@ class RBBuildConfiguration(providers.Configuration):
             else:
                 raise RuntimeError('Dependencies already defined rbbuild.toml/pyproject.toml. Remove conflicting deps file and retry!')
 
+        _reject_credentials(cfg, source_path)
+        _ignore_version_keys(cfg)
         self.from_dict(cfg)
         self._project_source_path = source_path
 
@@ -199,24 +236,18 @@ class RBBuildConfiguration(providers.Configuration):
                 if key in ['dependencies', 'packaging', 'oss', 'pandoc', 'sphinx', 'cmake', 'docker', 'trace']:
                     cfg[key] = rbbuild[key]
 
-                # [tool.rbbuild.version]
-                elif 'version' in rbbuild:
-                    if 'major' in rbbuild['version']:
-                        cfg['project']['version_major']    = rbbuild['version']['major']
-                    if 'minor' in rbbuild['version']:
-                        cfg['project']['version_minor']    = rbbuild['version']['minor']
-                    if 'revision' in rbbuild['version']:
-                        cfg['project']['version_revision'] = rbbuild['version']['revision']
-                    if 'build' in rbbuild['version']:
-                        cfg['project']['version_build']    = rbbuild['version']['build']
-                    if 'branch' in rbbuild['version']:
-                        cfg['project']['branch']           = rbbuild['version']['branch']
-                    if 'version' in rbbuild['version']:
-                        cfg['project']['version']          = rbbuild['version']['version']
+                # Former version.properties: only version of [project] sets the version
+                elif key == 'version':
+                    term.warning('deprecated', '[tool.rbbuild.version] is ignored: use version of [project]')
 
                 # Map all other items from pyproject_toml[tool.rbbuild.<k>] -> cfg['rbbuild'][<k>]
                 else:
                     cfg['rbbuild'][key] = rbbuild[key]
+
+        # [tool.rbfoss] of earlier versions; [tool.rbbuild.oss] wins
+        rbfoss = data.get('tool', {}).get('rbfoss')
+        if rbfoss:
+            cfg['oss'] = {**rbfoss, **cfg.get('oss', {})}
 
         return cfg
 
@@ -399,9 +430,12 @@ class RBBuildConfiguration(providers.Configuration):
         rbbuild_config_path: Path,
         user_config_path: Path,
         config_roots: List[Path] = None,
+        root_packages: dict = None,
     ):
         if config_roots is None:
             config_roots = load_config_roots()
+        if root_packages is None:
+            root_packages = config_root_packages()
 
         self._rbbuild_config_path = rbbuild_config_path
 
@@ -434,6 +468,8 @@ class RBBuildConfiguration(providers.Configuration):
         for name in chain:
             self._load_toml_file(profiles[name], profile=True)
         profile_paths = [profiles[name].parent for name in chain]
+        self._set_profile_package(profile_name, profiles[profile_name].parent,
+                                  rbbuild_config_path, config_roots, root_packages)
         if self._user_toolchain_defaults:
             self.from_dict({'settings': self._user_toolchain_defaults})
 
@@ -456,6 +492,13 @@ class RBBuildConfiguration(providers.Configuration):
             for service_toml in sorted(service_dir.glob('*.toml')):
                 self._load_toml_file(service_toml, profile=False)
 
+        unknown = sorted(self._env_credentials - set(self.profile.services() or {}))
+        if unknown:
+            raise RuntimeError(
+                f'RBB_CREDENTIALS: remote service {", ".join(unknown)} is not '
+                f'configured in profile {profile_name}'
+            )
+
         self.profile.services.url.from_dict({
             'type': 'url',
             'auth_method': 'none',
@@ -473,6 +516,24 @@ class RBBuildConfiguration(providers.Configuration):
             'remote_service': 'url',
             'repository': 'downloads',
         })
+
+
+    # The manifest names the package of the profile and its version, which
+    # identify it uniquely. A profile of rbbuild has the version of rbbuild; a
+    # profile in the user configuration, e.g., developed from its sources, has
+    # its profile-version.
+    def _set_profile_package(self, profile_name: str, profile_path: Path,
+                             rbbuild_config_path: Path, config_roots: List[Path],
+                             root_packages: dict):
+        from rbbuild.version import __version__
+
+        settings = {'profile_package': profile_name}
+        if profile_path.parent == rbbuild_config_path / 'profiles':
+            settings['profile_version'] = __version__
+        for root in config_roots:
+            if profile_path.parent == root / 'profiles' and root in root_packages:
+                settings['profile_package'], settings['profile_version'] = root_packages[root]
+        self.from_dict({'settings': settings})
 
 
     # Returns the profile preceded by the profiles it imports with
@@ -596,7 +657,8 @@ class RBBuildConfiguration(providers.Configuration):
         return default
 
 
-    def _load_toml_file(self, toml: Path, profile: bool):
+    # Only the user configuration may hold credentials (user = True)
+    def _load_toml_file(self, toml: Path, profile: bool, user: bool = False):
         try:
             with open(toml, 'rb') as fd:
                 cfg = tomllib.load(fd)
@@ -609,6 +671,8 @@ class RBBuildConfiguration(providers.Configuration):
 
         self._expand_vars(cfg)
         cfg = internal_keys(cfg)
+        if not user:
+            _reject_credentials(cfg, toml)
         # The explicit toolchain only comes from -t or RBB_TOOLCHAIN_ID; rbbuild 5 keys are ignored
         for legacy_key in ('toolchain', 'toolchains'):
             cfg.get('settings', {}).pop(legacy_key, None)
@@ -638,11 +702,8 @@ class RBBuildConfiguration(providers.Configuration):
                 else:
                     raise SyntaxError(f'Invalid credentials. Expected format: {term.bright_white("<repo>:<credentials>[:<user>]")}')
 
-                # if f'service:{repo}' not in self.config():
-                if not self.service[repo]():
-                    raise RuntimeError(f'Invalid repository {repo} - not configured!')
-
-                # Update/overwrite config
+                # Checked against the remote services of the profile in load_profile()
+                self._env_credentials = self._env_credentials | {repo}
                 if cred:
                     self.service[repo].credentials.from_value(cred)
                 if user:

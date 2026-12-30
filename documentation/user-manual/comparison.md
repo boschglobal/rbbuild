@@ -11,8 +11,9 @@ rbbuild is not a single-purpose build tool. It combines
 * a **build and packaging driver** for C/C++ (CMake), Python and npm projects,
 * a **dependency manager** for binary packages that are published to
   Artifactory channels, including version resolution and conflict detection,
-* a **package and SBOM generator** (manifest.json and CycloneDX), and
-* a **PEP 517 build backend** (`rbbuild.buildsystem.build`) for Python wheels.
+* a **package and SBOM generator** (manifest.json and CycloneDX),
+* a **PEP 517 build backend** (`rbbuild.buildsystem.build`) for Python wheels, and
+* a **traceability check** for requirements, specification, and tests.
 
 Because of this scope, there is no one-to-one replacement for rbbuild in the
 open-source world. This document positions rbbuild against tools that cover
@@ -150,6 +151,87 @@ rbbuild fits a landscape of independent repositories whose binary results are
 versioned, scanned and consumed by others.
 
 
+# Traceability tools
+
+These tools link requirements, specifications, and tests that are kept as text
+files in the repository (as of December 2026). For rbbuild, see
+[traceability](traceability.md).
+
+| | rbbuild | Spec Kit | OpenFastTrace | StrictDoc | Doorstop | Sphinx-Needs |
+|---|---|---|---|---|---|---|
+| Purpose | Trace check in a build tool | Workflow for AI coding agents | Requirement tracing | Requirements management | Requirements management | Requirements in Sphinx documents |
+| Format | Markdown | Markdown from templates | Markdown, reStructuredText | SDoc; Markdown (experimental) | One YAML or Markdown file per item | Sphinx directives |
+| Identifiers | `SPEC-2001`, fixed scheme | `FR-001`, per feature | `req~login~1`, with revision | Free | `REQ001` | Configurable |
+| Levels | Any, configured | Spec, plan, tasks | Any | Any | Tree of documents | Any, configured |
+| Links from tests | pytest marker, `trace:` comment | Community extensions | Tags in comments | `@relation` markers | References to files | Test cases as needs |
+| Links from source code | No | The agent compares code and spec | Yes | Yes | References to files | With Sphinx-CodeLinks |
+| Test results | No, runs with the tests | No | No | JUnit XML (experimental) | No | With Sphinx-Test-Reports |
+| Checked by | `rbbuild -T` | AI agent (`analyze`, `converge`) | `oft trace` | `strictdoc` | `doorstop` | Sphinx build |
+| License | MIT | MIT | GPL-3.0 | Apache-2.0 | LGPL-3.0 | MIT |
+
+## Spec Kit
+
+[Spec Kit](https://github.com/github/spec-kit) and rbbuild solve different
+problems:
+
+* **Creating or checking.** Spec Kit leads an AI agent from a specification to
+  a plan, tasks, and code. rbbuild writes nothing; it checks documents and
+  tests, whoever wrote them.
+* **Feature or product.** Spec Kit has one folder per feature, and the team
+  decides what is kept after delivery. In rbbuild, the documents describe the
+  whole product, and identifiers are never reused.
+* **Judgment or rule.** In Spec Kit, the agent compares requirements, tasks,
+  and code. It can find ambiguous or contradictory requirements, which rbbuild
+  cannot. rbbuild applies fixed rules: the same files always give the same
+  result, and a CI job can fail on it.
+* **Tests.** Test tasks are optional in Spec Kit, and its core does not link
+  requirements to tests. Community extensions do, e.g.,
+  [Spec Trace](https://github.com/Quratulain-bilal/spec-kit-trace) and the
+  [V-Model Extension Pack](https://github.com/leocamello/spec-kit-v-model).
+
+Both can be combined: plan a feature with Spec Kit, then add its lasting
+requirements to the documents that rbbuild checks. This step is manual, as
+rbbuild does not read the documents of Spec Kit.
+
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) is a similar workflow for AI
+agents. It merges each change into lasting specifications, and
+`openspec validate` checks their structure, but not links to tests.
+
+## Requirements tools
+
+* **[OpenFastTrace](https://github.com/itsallcode/openfasttrace)** is closest to
+  rbbuild. It also traces source code in many languages, and raising the
+  revision of an item invalidates the links to it. It needs Java.
+* **[StrictDoc](https://github.com/strictdoc-project/strictdoc)** adds a web
+  editor, ReqIF exchange, and links to functions and classes.
+* **[Doorstop](https://github.com/doorstop-dev/doorstop)** stores a fingerprint
+  of each reviewed item and reports links to items that changed since.
+* **[Sphinx-Needs](https://github.com/useblocks/sphinx-needs)** suits projects
+  that already use Sphinx. It has filters, tables, and diagrams of items.
+* **[LOBSTER](https://github.com/bmw-software-engineering/lobster)** combines
+  trace data of several tools, e.g., Codebeamer, C++, Python, and JUnit XML,
+  into one report, for standards such as ISO 26262.
+
+## What is different in rbbuild
+
+* **Part of the build.** The check runs with the tests in `rbbuild -T`, so a
+  pipeline publishes a package only if both pass. No further tool is needed.
+* **Plain Markdown.** The documents stay readable on GitHub, and `rbbuild -D`
+  builds them as PDF with the trace report.
+* **Few rules.** Item status, retired identifiers, and complete coverage are the
+  only options for items; there are no custom attributes.
+
+## Where the other tools are stronger
+
+* **Source code.** rbbuild links tests, but not the code that implements an
+  item.
+* **Changes.** rbbuild does not report that an item changed after its tests or
+  refinements were written.
+* **Exchange and editing.** rbbuild has no import or export for requirements
+  tools, no editor, and no HTML report.
+* **Regulated projects.** rbbuild has no safety manual or tool qualification.
+
+
 # Summary
 
 | Need | Suggestion |
@@ -159,3 +241,7 @@ versioned, scanned and consumed by others.
 | Use many public C/C++ libraries | Conan (with CMake or Meson) |
 | One large repository, fast incremental builds | Bazel |
 | In-house C/C++, Python and npm components with cross toolchains, Artifactory delivery and SBOM | rbbuild |
+| Guide AI agents from an idea to code | Spec Kit or OpenSpec |
+| Trace requirements to source code, or detect changed items | OpenFastTrace, StrictDoc, or Doorstop |
+| Requirements in Sphinx documents | Sphinx-Needs |
+| Check requirements and tests of a project built with rbbuild | rbbuild (`trace`) |

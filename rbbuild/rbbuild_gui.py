@@ -53,7 +53,7 @@ if sys.platform == 'linux':
 #
 # Currently launches the package-query (pkq) view. Future tool GUIs
 # (rbbuild, rbfoss, ...) are expected to reuse the same RBBuildGuiApp shell.
-# See documentation/developer-manual/gui_architecture.md.
+# See documentation/implementation/00-suite/0010-gui.md.
 def parse_command_line(cmdline=None):
     parser = argparse.ArgumentParser(description='rbbuild-gui -- Graphical interface for rbbuild tools')
     parser.add_argument( '-t', '--toolchain',         action='store',        dest='tcid',               help='Select toolchain by name or ID' )
@@ -69,8 +69,9 @@ def parse_command_line(cmdline=None):
 
 # Builds a fresh DI container for the given (or default) profile - used for
 # both initial bootstrap and runtime profile switching (a full rebuild
-# rather than an in-place config override, see "Switching profile" in
-# documentation/developer-manual/gui_architecture.md). On a profile switch,
+# rather than an in-place config override, see "Switching toolchain,
+# channel, and profile" in
+# documentation/implementation/00-suite/0010-gui.md). On a profile switch,
 # channel/tcid CLI overrides from the original launch are reset so a
 # channel/toolchain picked for one profile doesn't silently carry over into
 # another profile where it may not resolve.

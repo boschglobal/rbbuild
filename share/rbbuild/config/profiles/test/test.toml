@@ -25,14 +25,12 @@ ignore-files       = ['.gitignore', 'Jenkinsfile']
 ignore-folders     = ['.git']
 
 
+[profile.licensedb.test]
+remote-service = 'licensedb_service'
+
+
 [profile.issuetracker.PROJECT]
 remote-service = 'jira_service'
-
-
-[profile.sonar.example]
-host-url       = 'https://sonar.example.com/'
-project-key    = 'com.example.demo'
-project-prefix = 'EXAMPLE'
 
 
 [profile.channels.example-development]

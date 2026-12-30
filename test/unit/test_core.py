@@ -498,8 +498,14 @@ def test_temp_folder_without_path():
     result = tf.path
     assert result.exists()
     assert result.name.startswith('rbbuild-')
-    # Cleanup temp dir so __del__ doesn't raise
-    result.rmdir()
+    tf.__del__()
+    assert not result.exists()
+
+
+# A folder that was never created is no error.
+def test_temp_folder_del_without_folder(tmp_path):
+    tf = TempFolder(path=tmp_path / 'never_created')
+    tf.__del__()
 
 
 # __del__ raises ResourceWarning when the folder still has contents.

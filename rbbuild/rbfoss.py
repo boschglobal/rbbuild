@@ -9,8 +9,8 @@ import argparse
 import itertools
 import json
 import os
+import re
 import sys
-import tomllib
 
 from dependency_injector.wiring import Provide, inject
 from pathlib import Path
@@ -30,6 +30,17 @@ from rbbuild.service.licensedb import LicenseDB
 
 import rbbuild.rbfoss as rbfoss_mod
 
+
+
+# The licenses of an SPDX expression, without operators and exceptions, e.g.,
+# MIT and GPL-2.0-only of "MIT OR GPL-2.0-only WITH Classpath-exception-2.0"
+def _license_identifiers(expression: str) -> list:
+    identifiers = []
+    tokens = re.findall(r'[^\s()]+', expression)
+    for previous, token in zip([None, *tokens], tokens):
+        if token.upper() not in ('AND', 'OR', 'WITH') and (previous or '').upper() != 'WITH':
+            identifiers.append(token)
+    return identifiers
 
 class RBFossMain:
     def __init__(self):
@@ -90,6 +101,7 @@ class RBFossMain:
                 term.warning(repr(self.mypkg), str(ex))
 
 
+    @inject
     def _do_check(
         self,
         fossid: FossID,
@@ -104,28 +116,27 @@ class RBFossMain:
                     return f'(FossID scan found {term.bright_white(fossid_scan.scan_code)})'
             raise LookupError(f'FossID entry for {str(pkg)} is missing')
 
-        else:
-            license_msg = None
-            if pkg.licenses:
-                licenses = []
-                for license in pkg.licenses:
-                    spdx_identifier = license.id or license.expression
-                    if licensedb.is_registered(spdx_identifier):
-                        raise LookupError(f'License expression {spdx_identifier} is not registered!')
-                license_msg = f'[{term.bright_white(", ".join(licenses))}]'
-                if licensedb.is_permissive(spdx_identifier) is True:
-                    return license_msg + ' (permissive license)'
+        if not pkg.licenses:
+            raise LookupError('No license')
 
-            # TODO: component registry lookup for non-rbbuild package types
-            # is not yet implemented.
-            if license_msg:
-                return f'{license_msg} (found registered component)'
-            return '(found registered component)'
+        identifiers = []
+        for license in pkg.licenses:
+            if not (license.id or license.expression):
+                raise LookupError(f'License {license} has no SPDX identifier')
+            identifiers.extend(_license_identifiers(license.id or license.expression))
+        for identifier in identifiers:
+            if not licensedb.is_registered(identifier):
+                raise LookupError(f'License {identifier} is not registered')
+        message = f'[{term.bright_white(", ".join(identifiers))}]'
+        if all(licensedb.is_permissive(identifier) for identifier in identifiers):
+            message += ' (permissive license)'
+        return message
 
 
     @inject
     def dependencies_check(
         self,
+        ignore_errors: bool=False,
         oss_man: OSSManager = Provide[Application.service.oss.ossman],
         paths: Paths = Provide[Application.core.paths],
         resolver: Resolver = Provide[Application.resolver.resolver],
@@ -142,6 +153,7 @@ class RBFossMain:
             else:
                 exclude_dependencies[edep] = None
 
+        not_cleared = 0
         for pkg, _ in resolver.walk_deps_with_count(self.mypkg, skip_build_only=True):
             msg = f'{str(pkg.purl)}'
             term.info(f'[ ] {msg}', end='')
@@ -156,9 +168,14 @@ class RBFossMain:
                 reason = self._do_check(fossid=fossid, pkg=pkg)
                 term.info(f'\r[{term.green("*")}] {msg} {reason}')
             except LookupError as ex:
+                not_cleared += 1
                 term.info(f'\r[{term.red("x")}] {term.red(msg)}: {str(ex)}')
-            except Exception:
-                raise
+
+        if not_cleared:
+            message = f'{not_cleared} dependencies are not cleared'
+            if not ignore_errors:
+                raise RuntimeError(message)
+            term.warning('dependencies', message)
 
 
     @inject
@@ -181,21 +198,10 @@ class RBFossMain:
         fossid: FossID,
         fossid_scan: FossIDScanEntry,
         fossid_config: dict,
-        paths: Paths,
     ):
-        pyproject_toml_path = paths.source / 'pyproject.toml'
-        repo_cfg = {}
-        if pyproject_toml_path.exists():
-            with open(pyproject_toml_path, 'rb') as fd:
-                pyproject_data = tomllib.load(fd)
-            repo_cfg = pyproject_data.get('tool', {}).get('rbfoss', {})
-
-        ignore_files       = set(repo_cfg.get('ignore_files', []))
-        ignore_files      |= set(fossid_config.get('ignore_files', []))
-        ignore_folders     = set(repo_cfg.get('ignore_folders', []))
-        ignore_folders    |= set(fossid_config.get('ignore_folders', []))
-        ignore_extensions  = set(repo_cfg.get('ignore_extensions', []))
-        ignore_extensions |= set(fossid_config.get('ignore_extensions', []))
+        ignore_files      = fossid_config.get('ignore_files', [])
+        ignore_folders    = fossid_config.get('ignore_folders', [])
+        ignore_extensions = fossid_config.get('ignore_extensions', [])
 
         for item in ignore_files:
             term.info(f'[{term.green("*")}]', f'Added file ignore rule {term.magenta(item)}')
@@ -214,7 +220,6 @@ class RBFossMain:
     def setup(
         self,
         oss_man: OSSManager = Provide[Application.service.oss.ossman],
-        paths: Paths = Provide[Application.core.paths],
     ) -> FossIDScanEntry:
         _, fossid, fossid_cfg = self._get_oss(oss_man)
         fossid_project = fossid.get_project(self.mypkg)
@@ -233,7 +238,7 @@ class RBFossMain:
         if not fossid_scan:
             fossid_scan = fossid.create_scan(self.mypkg, fossid_project)
             term.info(f'[{term.green("*")}] FossID scan created\n{str(fossid_scan)}')
-            self._setup_ignore_rules(fossid, fossid_scan, fossid_cfg, paths)
+            self._setup_ignore_rules(fossid, fossid_scan, fossid_cfg)
         else:
             term.info(f'[{term.yellow("-")}] FossID scan information retrieved\n{str(fossid_scan)}')
 
@@ -339,7 +344,7 @@ class RBFossMain:
         # --dependencies
         #
         if 'dependencies' in action:
-            self.dependencies_check()
+            self.dependencies_check(ignore_errors=args.ignore_errors)
 
         #
         # --cancel-run

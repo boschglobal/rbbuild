@@ -41,8 +41,6 @@ build-backend = 'setuptools.build_meta'
 
 
 [tool.rbbuild]
-version-major = 0
-version-minor = 0
 # Uncomment the following line to run python -m build before rbbuild. Defaults to ['rbbuild'].
 # build_backends = ['PyPA', 'rbbuild']
 

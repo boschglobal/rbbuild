@@ -54,12 +54,16 @@ class DepsParser:
                 if section['restrict_platform'] != self.platform:
                     continue
 
+            # The pattern names the toolchain with or without its platform,
+            # e.g., 'yocto-armhf-4.?' or 'linux-yocto-armhf-4.?'
             if 'restrict_toolchain' in section:
-                current_tcid = str(self.toolchain_factory())
-                if not fnmatch.fnmatch(current_tcid, section['restrict_toolchain']):
+                toolchain = self.toolchain_factory()
+                if not any(fnmatch.fnmatch(tcid, section['restrict_toolchain'])
+                           for tcid in (str(toolchain), toolchain.name)):
                     continue
 
-            namespace = section.get('namespace', '')
+            # Namespaces of deps.json start with '/'
+            namespace = section.get('namespace', '').strip('/')
             sec_attrs = {}
             if namespace:
                 sec_attrs['installdir'] = namespace
@@ -400,25 +404,4 @@ class DepsParser:
                                 raise SyntaxError(f'Invalid version input (rhs): {pkgstr}')
 
         return lhs, rhs
-
-
-    # TODO: this method was used to allow variables in deps.json files.
-    # The feature is currently not used.
-    #def _expand_variables(self, var: str) -> str:
-    #    variables = {
-    #        '$PACKAGE_VERSION'  : str(self.metadata.version),
-    #        '$PACKAGE_NAME'     : self.metadata.name,
-    #        '$PACKAGE_MAJOR'    : self.metadata.major,
-    #        '$PACKAGE_MINOR'    : self.metadata.minor,
-    #        '$PACKAGE_REVISION' : self.metadata.revision,
-    #        '$PACKAGE_BUILD'    : self.metadata.build,
-    #        '$PACKAGE_BRANCH'   : self.metadata.branch,
-    #    }
-    #
-    #    var = None
-    #    for key, value in variables.items():
-    #        if key in var:
-    #            var = var.replace(key, str(value))
-    #
-    #    return var
 

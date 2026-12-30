@@ -58,7 +58,7 @@ def test_sbom_minimal(rbbuild_empty, cdx_1_6):
     # metadata.tools - profile (vendor from [profile.supplier])
     assert tools[1]['manufacturer'] == {'name': 'rbbuild user'}
     assert tools[1]['name'] == 'standalone'
-    assert tools[1]['version'] == '1.0.0'
+    assert tools[1]['version'] == tools[0]['version']   # profile of rbbuild
     assert 'externalReferences' not in tools[1]
 
     # dependencies
@@ -111,7 +111,7 @@ def test_sbom_with_deps(rbbuild, cdx_1_6):
     # metadata.tools - profile (vendor from [profile.supplier])
     assert tools[1]['manufacturer'] == {'name': 'Example Corp'}
     assert tools[1]['name'] == 'test'
-    assert tools[1]['version'] == '1.0.0'
+    assert tools[1]['version'] == tools[0]['version']   # profile of rbbuild
     assert 'externalReferences' not in tools[1]
 
     # metadata.component - supplier defaults to [profile.supplier]

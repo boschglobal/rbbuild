@@ -35,7 +35,7 @@ class _ConsoleBridge(QObject):
 # dependency-injection container, and common chrome (icon, spacer banner,
 # busy cursor, tab switcher, Active Deps sidebar). A tool-specific content
 # widget is mounted via set_content(). See
-# documentation/developer-manual/gui_architecture.md.
+# documentation/implementation/00-suite/0010-gui.md.
 class RBBuildGuiApp(QMainWindow):
 
     MAX_MESSAGES = 4000  # max captured console lines kept in memory/shown in the messages panel

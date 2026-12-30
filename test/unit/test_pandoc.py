@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+import os
 import shutil
 import subprocess
 
@@ -25,7 +26,8 @@ def clear_font_cache():
 def _pandoc(tmp_path, config):
     (tmp_path / 'doc.md').write_text('# Title\n', encoding='utf-8')
     paths = SimpleNamespace(source=tmp_path, documentation=tmp_path / 'doc')
-    return Pandoc(pandoc_config=config, project_config={}, paths=paths)
+    return Pandoc(pandoc_config=config, project_config={}, paths=paths,
+                  trace_config={})
 
 
 def _luaotfload_tool(monkeypatch, installed):
@@ -64,8 +66,16 @@ def test_font_fallback_args_keep_order(monkeypatch):
     _luaotfload_tool(monkeypatch, pandoc.FONT_FALLBACKS['monofontfallback'])
     fonts = [arg.split('=', 1)[1] for arg in pandoc.font_fallback_args()
              if arg.startswith('monofontfallback=')]
-    assert fonts == [f'{font}:mode=harf'
-                     for font in pandoc.FONT_FALLBACKS['monofontfallback']]
+    assert [font.split(':')[0] for font in fonts] == (
+        pandoc.FONT_FALLBACKS['monofontfallback'])
+
+
+def test_font_fallback_args_script_of_arabic_and_hebrew(monkeypatch):
+    _luaotfload_tool(monkeypatch, ['Noto Naskh Arabic', 'Noto Serif Hebrew'])
+    assert pandoc.font_fallback_args() == [
+        '-V', 'mainfontfallback=Noto Naskh Arabic:mode=harf;script=arab',
+        '-V', 'mainfontfallback=Noto Serif Hebrew:mode=harf;script=hebr',
+    ]
 
 
 def test_metadata_args():
@@ -107,7 +117,7 @@ def test_build_documentation_passes_options(tmp_path, monkeypatch):
     def run(argv, **kwargs):
         if argv[0] != 'pandoc':
             return font_lookup(argv, **kwargs)
-        calls.append(argv)
+        calls.append((argv, kwargs))
         return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setattr(subprocess, 'run', run)
@@ -115,10 +125,12 @@ def test_build_documentation_passes_options(tmp_path, monkeypatch):
     outfiles = list(docs.build_documentation({}, None))
 
     assert outfiles == [tmp_path / 'doc' / 'manual.pdf']
-    argv = calls[0]
-    assert argv[:5] == ['pandoc', '-o', str(outfiles[0]),
-                        '--filter', 'pandoc-plantuml']
-    assert ['--pdf-engine', 'lualatex'] == argv[7:9]
+    argv, kwargs = calls[0]
+    assert argv[:7] == ['pandoc', '-o', str(outfiles[0]),
+                        '--filter', 'pandoc-plantuml', '--resource-path',
+                        f'.{os.pathsep}{tmp_path}']
+    assert kwargs['cwd'] == tmp_path / 'doc'
+    assert ['--pdf-engine', 'lualatex'] == argv[9:11]
     assert 'mainfontfallback=Noto Serif:mode=harf' in argv
     assert 'lang=de' in argv
     assert argv[-1] == str(tmp_path / 'doc.md')

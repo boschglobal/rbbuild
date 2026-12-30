@@ -44,21 +44,23 @@ A channel selects a location in a remote service. Its entries in `[profile.chann
 | `root-path` | (Optional) Path in the repository. Packages are stored in `<root-path>/<name>/<version>/` |
 | `redirect-repos` | (Optional, type `rbbuild`) Names of channels that are searched if a package is not found (reading). Install channels are not allowed. The redirect channels' own `redirect-repos` are not followed |
 | `publish-also` | (Optional) Names of channels that `rbbuild --publish` publishes to together with this channel (writing), e.g., an install channel of a staging host. Each gets the complete package. A channel listed here must not have `publish-also` itself. All repository channels of a publish must have the same `development` value |
-| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing needs at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
-| `publish` | (Optional) `false` disables publishing to the channel, unless `--force` is used. Default: true |
-| `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix. Default: false |
+| `permissions` | (Optional) Highest operation that is allowed: `read`, `upload`, `overwrite`, or `delete` (default). Publishing, uploading, and promoting into the channel need at least `upload`, deleting needs `delete`. Currently, `overwrite` is handled like `upload` |
+| `publish` | (Optional) `false` disables `rbbuild --publish` and `rbbuild --upload` to the channel, unless `--force` is used. `promote` is not affected, e.g., for a release channel that only gets promoted packages. Default: true |
+| `development` | (Optional) `true` marks the channel for development packages, whose versions get a `.devN` suffix, see [Development versions](#development-versions). Default: false |
 | `branch-pattern` | (Optional) List of patterns, e.g., `['develop', 'release/*']`. If no channel is selected (`-C`, `RBB_CHANNEL`), the channel whose pattern matches the branch is selected, else the default channel. The branch is `BRANCH_NAME` (set by CI, also to the tag of tag builds), else the branch of the git checkout. At most one channel may match a branch |
 
 The channel types are:
 
-* `rbbuild`: packages built by rbbuild. Each package version has a `manifest.json` per
-  toolchain next to its component files, see
-  [Versioning and Artifactory Mapping](../developer-manual/architecture.md).
+* `rbbuild`: packages built by rbbuild. The files of a package version are stored in
+  `<root-path>/<name>/<version>/`: the components
+  `<name>-<version>[-<toolchain>]-<component>.<suffix>` and a manifest per toolchain,
+  `<name>-<version>[-<toolchain>]-manifest.json`. Packages without toolchain have no
+  toolchain in their file names, and plain components keep the name of their file.
 * `plain`: arbitrary files. The manifest is generated from the files of the version folder.
 * `pypi`: PyPI repository (Artifactory only). Like `plain`, the manifest is generated.
 * `install`: installs packages on a host instead of storing them, see
   [Install channels](#install-channels).
-* A type provided by a plugin package.
+* A type provided by a plugin package, see [Plugins](plugins.md).
 
 ### Authentication
 
@@ -74,13 +76,30 @@ All downloaded manifests and components are cached in the dist path, see
 This works the same for all service types.
 
 Publishing a version that already exists in the channel is a version conflict for all service
-types, see [Version folders](../developer-manual/architecture.md#version-folders).
+types, see the action `publish` of [rbbuild](rbbuild.md#actions).
 
 [promote](promote.md) copies packages inside the service if the source and destination channel
 use the same service type and the same account: the same URL for Artifactory, additionally the
 same access key, secret key and region for S3, the same OAuth client, refresh token and
 Shared Drive for Google Drive, and the same URL and user for SSH. Otherwise, each component is downloaded and uploaded to the
 destination.
+
+
+### Development versions
+
+Packages that are not released yet have a development version, e.g.,
+`1.2.3180.0.dev1+main`. It sorts before the version `1.2.3180.0` and names the branch.
+There are two ways to get it:
+
+* **The channel decides**, for projects with shared channels, e.g., in CI: `version` is
+  "1.2", and the channel selected by `branch-pattern` or `-C` has `development = true`. The
+  same commit can then be built as a development version or as a release.
+* **The project decides**, for projects whose users have different profiles: `version` is
+  "1.2.dev1" until the release, which changes it to "1.2".
+
+If both apply, the suffix is added once, with the number of the project. A project with
+`.devN` also gets development versions for channels without `development = true`, e.g.,
+release channels.
 
 
 ## Artifactory
@@ -331,11 +350,11 @@ verify       = ['curl -fsS http://localhost:8000/health']
 | `method` | `archive`, `docker`, `dpkg`, `opkg`, `pip`, or `rpm`, see below |
 | `repository`, `root-path` | Folder of the installation, built like the folder of other channels of the service (see below). `$PACKAGE` in `root-path` is replaced by the package name (like `$OBJ` in `[packaging]`), which gives each package its own folder. Without it, the packages share the folder |
 | `rollback` | (Optional) `never` (default): no rollback. `copy`: the folder is copied before the installation and restored on failure (`archive` and `pip`) |
-| `toolchains` | (Optional) Toolchains whose packages fit the host, e.g., `['linux-aarch64-gcc-13']`. Packages of other toolchains are skipped |
+| `toolchains` | (Optional) Toolchains whose packages fit the host, e.g., `['linux-aarch64-gcc-13']`. Packages of other toolchains are skipped, packages without toolchain fit |
 | `sudo` | (Optional) Run the commands on the host with `sudo -n`. Default: false |
 | `pre-install`, `post-install`, `verify` | (Optional) Lists of commands run in this order on the host. The first error stops the installation |
 | `permissions` | Installing the version that is already installed needs `overwrite` or `delete` (default). With `upload`, it is an error |
-| `publish` | As for other channels. With `publish = false`, the channel is only used with `--force` |
+| `publish` | As for other channels. With `publish = false`, `rbbuild --publish` only installs with `--force` |
 
 `redirect-repos`, `publish-also`, and `development` are not used.
 

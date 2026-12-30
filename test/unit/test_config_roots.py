@@ -6,12 +6,14 @@
 
 from importlib.metadata import EntryPoint
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from rbbuild.container import config_roots
-from rbbuild.container.config_roots import ENTRY_POINT_GROUP, load_config_roots
+from rbbuild.container.config_roots import ENTRY_POINT_GROUP, config_root_packages, load_config_roots
 from rbbuild.container.configuration import RBBuildConfiguration
+from rbbuild.version import __version__
 
 
 # ---------------------------------------------------------------------------
@@ -93,13 +95,14 @@ def dirs(tmp_path):
     }
 
 
-def _load(dirs, profile_name, roots=('root1', 'root2')):
+def _load(dirs, profile_name, roots=('root1', 'root2'), root_packages=None):
     config = RBBuildConfiguration()
     config.load_profile(
         profile_name=profile_name,
         rbbuild_config_path=dirs['system'],
         user_config_path=dirs['user'],
         config_roots=[dirs[r] for r in roots],
+        root_packages=root_packages or {},
     )
     return config
 
@@ -155,6 +158,38 @@ def test_load_profile_unknown_profile_raises(dirs):
     _profile(dirs['system'], 'sys', 'system')
     with pytest.raises(LookupError, match='Could not find profile nope'):
         _load(dirs, 'nope')
+
+
+def test_config_root_packages_name_the_package_of_each_root(tmp_path, monkeypatch):
+    pkg = _make_package(tmp_path, 'cfg_pkg_dist')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    dist = SimpleNamespace(name='example-profiles', version='1.2.3')
+    eps = [SimpleNamespace(group=ENTRY_POINT_GROUP, module='cfg_pkg_dist', dist=dist),
+           SimpleNamespace(group=ENTRY_POINT_GROUP, module='cfg_pkg_none', dist=None)]
+    _patch_entry_points(monkeypatch, eps)
+    assert config_root_packages() == {pkg: ('example-profiles', '1.2.3')}
+
+
+# The manifest names the package of the profile and its version.
+def test_load_profile_names_package_of_profile_from_config_root(dirs):
+    _write(dirs['root1'] / 'profiles' / 'p' / 'p.toml', '[settings]\nprofile_version = "9"\n')
+    settings = _load(dirs, 'p', root_packages={dirs['root1']: ('example-profiles', '1.2.3')}).settings()
+    assert settings['profile_package'] == 'example-profiles'
+    assert settings['profile_version'] == '1.2.3'
+
+
+def test_load_profile_profile_of_rbbuild_has_version_of_rbbuild(dirs):
+    _write(dirs['system'] / 'profiles' / 'p' / 'p.toml', '[settings]\nprofile_version = "9"\n')
+    settings = _load(dirs, 'p').settings()
+    assert settings['profile_package'] == 'p'
+    assert settings['profile_version'] == __version__
+
+
+def test_load_profile_profile_of_user_has_its_profile_version(dirs):
+    _write(dirs['user'] / 'profiles' / 'p' / 'p.toml', '[settings]\nprofile_version = "9"\n')
+    settings = _load(dirs, 'p').settings()
+    assert settings['profile_package'] == 'p'
+    assert settings['profile_version'] == '9'
 
 
 # ---------------------------------------------------------------------------
@@ -291,7 +326,8 @@ def _import_profile(dirs, name, text, base='system'):
 
 def test_profile_import_is_base_of_importing_profile(dirs):
     _import_profile(dirs, 'base', '[settings]\nchannel = "a"\nprofile_version = "1"\n')
-    _import_profile(dirs, 'p', '[profile]\nimport = "base"\n[settings]\nchannel = "b"\n')
+    _import_profile(dirs, 'p', '[profile]\nimport = "base"\n[settings]\nchannel = "b"\n',
+                    base='user')
     settings = _load(dirs, 'p', roots=()).settings()
     assert settings['default_channel'] == 'b'
     assert settings['profile_version'] == '1'
@@ -325,6 +361,20 @@ def test_profile_import_reuses_and_overrides_services(dirs):
     services = _load(dirs, 'p', roots=()).profile.services()
     assert services['svc']['url'] == 'own'
     assert services['only_base']['url'] == 'base'
+
+
+# A device of a developer: the own profile adds an install channel and links
+# it to a channel of the imported profile, whose other entries stay
+def test_profile_import_merges_channels(dirs):
+    _import_profile(dirs, 'product', '[profile.channels.development]\n'
+                    'type = "rbbuild"\nrepository = "dev"\n')
+    _import_profile(dirs, 'my-device', '[profile]\nimport = "product"\n'
+                    '[profile.channels.development]\npublish-also = ["mydevice"]\n'
+                    '[profile.channels.mydevice]\ntype = "install"\n', base='user')
+    channels = _load(dirs, 'my-device', roots=()).profile.channels()
+    assert channels['development']['repository'] == 'dev'
+    assert channels['development']['publish_also'] == ['mydevice']
+    assert channels['mydevice']['type'] == 'install'
 
 
 def test_profile_import_of_profile_from_config_root(dirs):

@@ -208,6 +208,7 @@ def test_pypa_install_populates_staging_indexdb(pypa_mocked, rbbuild):
 
 
 # rbbuild -sb must produce a wheel and a source distribution.
+@pytest.mark.trace('SPEC-3001', 'SPEC-3301')
 def test_pypa_build_produces_artifacts(pypa_mocked, rbbuild):
     rbbuild.run(['-I'])
     rbbuild.run(['-sb'])
@@ -317,6 +318,28 @@ def test_pypa_manifest_licenses_are_not_raw_classifiers(pypa_mocked, rbbuild):
     )
 
 
+# Another build backend is called with uv
+@pytest.mark.trace('SPEC-5014')
+def test_pypa_components_of_other_backend(pypa_mocked, rbbuild, monkeypatch):
+    from rbbuild.buildsystem import pypa as pypa_mod
+
+    pyproject = rbbuild.workdir / 'pyproject.toml'
+    pyproject.write_text(pyproject.read_text().replace(
+        'rbbuild.buildsystem.build', 'setuptools.build_meta'))
+    commands = []
+    monkeypatch.setattr(pypa_mod.PyPA, 'uv', lambda self, *args, **kwargs: commands.append(args[0]))
+    rbbuild.run(['-I'])
+
+    rbbuild.run(['-sbp'])
+
+    assert 'build' in commands
+    manifest = json.loads(
+        (rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json').read_text())
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert components['wheel'] == 'testproject-1.0-py3-none-any.whl'
+    assert components['sdist'] == 'testproject-1.0.tar.gz'
+
+
 # ---------------------------------------------------------------------------
 # rbbuild-native Python packaging (build-backend = rbbuild.buildsystem.build)
 #
@@ -328,8 +351,7 @@ def test_pypa_manifest_licenses_are_not_raw_classifiers(pypa_mocked, rbbuild):
 _RBBUILD_TOML_PYTHON = '''\
 [project]
 name = "testpkg"
-version_major = 1
-version_minor = 0
+version = "1.0"
 
 [packaging.lib]
 type = "python"
@@ -350,6 +372,7 @@ def rbbuild_python_project(source_path):
 
 
 # rbbuild -p must produce a source distribution (.tar.gz) under obj/<toolchain>/.
+@pytest.mark.trace('SPEC-3301')
 def test_rbbuild_python_pkg_sdist_created(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -358,6 +381,7 @@ def test_rbbuild_python_pkg_sdist_created(rbbuild_python_project, rbbuild):
 
 
 # rbbuild -p must produce a wheel (.whl) under obj/<toolchain>/.
+@pytest.mark.trace('SPEC-3301')
 def test_rbbuild_python_pkg_wheel_created(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -380,6 +404,7 @@ def test_rbbuild_python_pkg_has_no_toolchain(rbbuild_python_project, rbbuild):
 
 
 # The wheel filename must use the py3-none-any compatibility tag.
+@pytest.mark.trace('SPEC-3302')
 def test_rbbuild_python_pkg_wheel_tag(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -388,6 +413,7 @@ def test_rbbuild_python_pkg_wheel_tag(rbbuild_python_project, rbbuild):
 
 
 # The sdist tarball must contain a PKG-INFO entry at the archive root.
+@pytest.mark.trace('SPEC-3301')
 def test_rbbuild_python_pkg_sdist_contains_pkg_info(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -398,6 +424,7 @@ def test_rbbuild_python_pkg_sdist_contains_pkg_info(rbbuild_python_project, rbbu
 
 
 # The wheel must contain WHEEL, METADATA, and RECORD inside a .dist-info directory.
+@pytest.mark.trace('SPEC-3301')
 def test_rbbuild_python_pkg_wheel_dist_info(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -410,6 +437,7 @@ def test_rbbuild_python_pkg_wheel_dist_info(rbbuild_python_project, rbbuild):
 
 
 # Both sdist and wheel must appear as components in manifest.json.
+@pytest.mark.trace('SPEC-5013')
 def test_rbbuild_python_pkg_manifest_contains_sdist_and_wheel(rbbuild_python_project, rbbuild):
     rbbuild.run(['-sbp'])
     manifest_path = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json'
@@ -437,8 +465,7 @@ def test_rbbuild_python_pkg_manifest_contains_sdist_and_wheel(rbbuild_python_pro
 _RBBUILD_TOML_SHARED_DATA = '''\
 [project]
 name = "testpkg"
-version_major = 1
-version_minor = 0
+version = "1.0"
 
 [packaging.lib]
 type = "python"
@@ -449,6 +476,25 @@ shared-data = [
 '''
 
 _SHARED_CONFIG_CFG = '[defaults]\nkey=value\n'
+
+
+@pytest.mark.trace('SPEC-5013')
+def test_rbbuild_python_pkg_several_wheels(rbbuild_python_project, rbbuild):
+    config = rbbuild.workdir / 'rbbuild.toml'
+    config.write_text(f'''{config.read_text()}
+[packaging.tools]
+type = "python"
+files = [{{src = "testpkg"}}]
+''')
+
+    rbbuild.run(['-sbp'])
+
+    manifest = json.loads(
+        (rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json').read_text())
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert set(components) == {'lib', 'lib_sdist', 'tools', 'tools_sdist', 'sbom'}
+    assert components['lib'].startswith('testpkg_lib-')
+    assert components['tools'].startswith('testpkg_tools-')
 
 
 @pytest.fixture
@@ -465,6 +511,7 @@ def rbbuild_shared_data_project(source_path):
 
 
 # The wheel must contain a .data/data/share/testpkg/config.cfg entry.
+@pytest.mark.trace('SPEC-3303')
 def test_rbbuild_python_pkg_wheel_has_data_section(rbbuild_shared_data_project, rbbuild):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -492,6 +539,7 @@ def test_rbbuild_python_pkg_shared_file_not_in_purelib(rbbuild_shared_data_proje
 
 
 # Installing the wheel into a venv must place the shared data at {venv}/share/testpkg/.
+@pytest.mark.trace('SPEC-3303')
 def test_rbbuild_python_pkg_shared_data_installed_in_venv(rbbuild_shared_data_project, rbbuild, tmp_path):
     rbbuild.run(['-sbp'])
     build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
@@ -512,6 +560,7 @@ def test_rbbuild_python_pkg_shared_data_installed_in_venv(rbbuild_shared_data_pr
 
 # The docker build tool runs after pypa, so the wheel is in the build context
 # and the saved image is a component of the manifest.
+@pytest.mark.trace('SPEC-3002', 'SPEC-3003', 'SPEC-5004')
 def test_pypa_wheel_in_docker_image(pypa_mocked, rbbuild, monkeypatch):
     from rbbuild.buildsystem import docker as docker_mod
 
@@ -521,7 +570,9 @@ def test_pypa_wheel_in_docker_image(pypa_mocked, rbbuild, monkeypatch):
 
     contexts = []
 
-    def engine(args):
+    def engine(args, **kwargs):
+        if args[1] == '--version':
+            return subprocess.CompletedProcess(args, 0, stdout='Docker version 28.1.1, build 4eba377')
         if args[1] == 'build':
             contexts.append(sorted(p.name for p in (Path(args[-1]) / 'components').iterdir()))
         elif args[1] == 'save':
@@ -539,3 +590,47 @@ def test_pypa_wheel_in_docker_image(pypa_mocked, rbbuild, monkeypatch):
     components = {c['name']: c['filename'] for c in manifest['package']['components']}
     assert contexts == [[components['wheel']]]
     assert components['app'] == f'testproject-{version}-app.tar.gz'
+    assert {'vendor': None, 'name': 'docker', 'version': '28.1.1'} in manifest['tools']
+
+
+# A wheel of the package <name> 1.0 without files
+def _wheel(folder: Path, name: str) -> Path:
+    wheel = folder / f'{name}-1.0-py3-none-any.whl'
+    dist_info = f'{name}-1.0.dist-info'
+    files = {
+        f'{dist_info}/METADATA': f'Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n',
+        f'{dist_info}/WHEEL': 'Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n',
+    }
+    with zipfile.ZipFile(wheel, 'w') as archive:
+        for path, content in files.items():
+            archive.writestr(path, content)
+        archive.writestr(f'{dist_info}/RECORD', ''.join(f'{path},,\n' for path in files)
+                         + f'{dist_info}/RECORD,,\n')
+    return wheel
+
+
+# uv installs the dependencies, all groups, and the project, but no extras;
+# the manifest lists the dependencies only. The wheels are local, so uv
+# needs no index.
+@pytest.mark.trace('SPEC-2301', 'SPEC-2302')
+@pytest.mark.skipif(shutil.which('uv') is None, reason='uv not available in PATH')
+def test_pypa_install_with_uv(rbbuild, tmp_path):
+    wheels = tmp_path / 'wheels'
+    wheels.mkdir()
+    dep, devdep, extradep = (_wheel(wheels, name).as_uri() for name in ('dep', 'devdep', 'extradep'))
+    (rbbuild.workdir / 'pyproject.toml').write_text(
+        '[project]\nname = "app"\nversion = "1.0"\n'
+        f'dependencies = ["dep @ {dep}"]\n'
+        f'optional-dependencies = {{extra = ["extradep @ {extradep}"]}}\n'
+        f'\n[dependency-groups]\ndev = ["devdep @ {devdep}"]\n'
+        '\n[build-system]\nrequires = ["rbbuild"]\nbuild-backend = "rbbuild.buildsystem.build"\n')
+    (rbbuild.workdir / 'app').mkdir()
+    (rbbuild.workdir / 'app/__init__.py').write_text('')
+
+    rbbuild.run(['-FIsbp'])
+
+    site_packages = list((rbbuild.workdir / 'staging/none-any/.venv').glob('lib*/*/site-packages'))
+    installed = sorted(path.name.split('-')[0] for path in site_packages[0].glob('*.dist-info'))
+    assert installed == ['app', 'dep', 'devdep']
+    manifest = json.loads((rbbuild.workdir / 'obj/none-any/manifest.json').read_text())
+    assert [key.split('@')[0] for key in manifest['dependencies']] == ['pkg:pypi/dep']

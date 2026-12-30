@@ -5,6 +5,7 @@
 
 from dependency_injector import containers, providers
 
+from .github_actions import GitHubActions
 from .manager import CIManager
 from .jenkins import Jenkins
 
@@ -13,6 +14,7 @@ class CIContainer(containers.DeclarativeContainer):
     config = providers.Configuration()
 
     jenkins = providers.Factory(Jenkins)
+    github_actions = providers.Factory(GitHubActions)
 
     # https://refactoring.guru/design-patterns/facade
     ciman = providers.Singleton(
@@ -21,4 +23,5 @@ class CIContainer(containers.DeclarativeContainer):
         user_config=config.service,   # user overrides and credentials
         # **providers
         jenkins=jenkins.provider,
+        github_actions=github_actions.provider,
     )

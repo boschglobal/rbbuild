@@ -32,7 +32,7 @@ _skip_without_toolchain = pytest.mark.skipif(
 def test_version(rbbuild):
     rbbuild.run(['--version'])
     output = rbbuild.read_console().strip()
-    assert re.match(r'^\d+.\d+.\d+.\d+$', output)
+    assert re.match(r'^\d+\.\d+\.\d+\.\d+(\.dev\d+\+[a-z0-9.]+)?$', output)
 
 
 # rbbuild with unknown parameters will yield in an error
@@ -46,6 +46,7 @@ def test_invalid_parameters(rbbuild):
         assert e.value.code == 2
 
 
+@pytest.mark.trace('SPEC-0003')
 def test_empty_project_dir(rbbuild):
     # These commands are part of the default build pipeline and should not
     # fail with an exception or sys.exit(1)
@@ -130,6 +131,37 @@ def test_project_section_is_passed_to_sphinx(rbbuild, monkeypatch):
     assert received['project_config'].get('authors') == [{'name': 'Alice'}]
 
 
+@pytest.mark.skipif(
+    any(shutil.which(tool) is None for tool in ('lualatex', 'makeindex', 'sphinx-build')),
+    reason='lualatex, makeindex, or sphinx-build not available in PATH',
+)
+@pytest.mark.trace('SPEC-3402')
+def test_sphinx_document_as_pdf(rbbuild):
+    (rbbuild.workdir / 'pyproject.toml').write_text(
+        '[project]\n'
+        'name = "demo"\n'
+        'version = "1.0"\n'
+        'authors = [{name = "Alice"}]\n'
+        '\n'
+        '[tool.rbbuild]\n'
+        'documentation-tools = ["sphinx"]\n'
+        '\n'
+        '[tool.rbbuild.sphinx.manual]\n'
+        'sourcedir = "docs"\n'
+        'title = "Demo Manual"\n'
+    )
+    (rbbuild.workdir / 'docs').mkdir()
+    (rbbuild.workdir / 'docs/index.rst').write_text(
+        'Demo\n====\n\nText with Größe.\n\n.. index:: demo\n')
+
+    rbbuild.run(['-D'])
+
+    pdfs = list(rbbuild.workdir.glob('obj/**/sphinx/manual/manual.pdf'))
+    assert len(pdfs) == 1
+    assert pdfs[0].read_bytes().startswith(b'%PDF')
+
+
+@pytest.mark.trace('SPEC-3008')
 def test_clean_removes_documentation_dir(rbbuild):
     # Pre-create a documentation directory (obj/documentation)
     doc_dir = rbbuild.workdir / 'obj' / 'documentation'
@@ -141,6 +173,7 @@ def test_clean_removes_documentation_dir(rbbuild):
     assert not doc_dir.exists()
 
 
+@pytest.mark.trace('SPEC-3008')
 def test_clean_force_removes_all_toolchains(rbbuild):
     for root in ['obj', 'staging']:
         for tcid in [_TOOLCHAIN_ID, 'other-tc']:
@@ -155,6 +188,7 @@ def test_clean_force_removes_all_toolchains(rbbuild):
     assert not (rbbuild.workdir / 'staging').exists()
 
 
+@pytest.mark.trace('SPEC-3008')
 def test_clean_force_with_toolchain_keeps_other_toolchains(rbbuild):
     for root in ['obj', 'staging']:
         for tcid in [_TOOLCHAIN_ID, 'other-tc']:
@@ -228,6 +262,7 @@ def test_rbbuild_fetch_with_freeze(rbbuild):
     assert (rbbuild.workdir / 'obj/generated/deps.json').exists()
 
 
+@pytest.mark.trace('SPEC-2004')
 def test_rbbuild_fi(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'sample-development:sample_tools components=alpha,beta {_DEP_TC}']}})
 
@@ -247,6 +282,7 @@ def test_rbbuild_fi(rbbuild):
 # The latest version (libbar-3.0.0.3) exists, but not for the selected toolchain.
 # It is expected that an earlier package version is returned that has a build
 # for this toolchain.
+@pytest.mark.trace('SPEC-2105')
 def test_rbbuild_fi_missing_toolchain_for_latest_version(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'libbar {_DEP_TC}']}})
 
@@ -259,6 +295,7 @@ def test_rbbuild_fi_missing_toolchain_for_latest_version(rbbuild):
 
 # The project has no toolchain (none-any), the dependency does not name one:
 # the default toolchain of the profile is used.
+@pytest.mark.trace('SPEC-2105')
 def test_rbbuild_fi_dependency_without_toolchain(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': ['libbar']}})
 
@@ -285,6 +322,7 @@ def test_rbbuild_fi_profile(rbbuild):
     assert (_staging(rbbuild) / 'usr/include/foo.h').exists()
 
 
+@pytest.mark.trace('SPEC-2101', 'SPEC-2103')
 def test_rbbuild_fi_transient(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'libbar-1.0.0.1 {_DEP_TC}']}})
 
@@ -307,6 +345,7 @@ def test_rbbuild_fi_transient(rbbuild):
     assert not (_staging(rbbuild) / 'usr/include/testlib.h').exists()
 
 
+@pytest.mark.trace('SPEC-2103')
 def test_rbbuild_fi_transient_with_build_only(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'libbar-1.0.0.1 {_DEP_TC}', f'testtool build_only {_DEP_TC}']}})
 
@@ -322,6 +361,7 @@ def test_rbbuild_fi_transient_with_build_only(rbbuild):
     assert (_staging(rbbuild) / 'usr/include/testtool.h').exists()
 
 
+@pytest.mark.trace('SPEC-2203')
 def test_rbbuild_fi_downgrade(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'libfoo {_DEP_TC}']}})
 
@@ -349,6 +389,7 @@ def test_rbbuild_fi_downgrade(rbbuild):
     assert (_staging(rbbuild) / 'usr/include/foo_v1.h').exists()
 
 
+@pytest.mark.trace('SPEC-2203')
 def test_rbbuild_fi_upgrade(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'libfoo-1.0.0.1 {_DEP_TC}']}})
 
@@ -371,6 +412,7 @@ def test_rbbuild_fi_upgrade(rbbuild):
     assert (_staging(rbbuild) / 'usr/include/foo.h').exists()
 
 
+@pytest.mark.trace('SPEC-2004')
 def test_rbbuild_fi_prod_only(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'libfoo components=prod {_DEP_TC}']}})
 
@@ -385,6 +427,7 @@ def test_rbbuild_fi_prod_only(rbbuild):
     assert not (_staging(rbbuild) / 'usr/include/foo.h').exists()
 
 
+@pytest.mark.trace('SPEC-2001')
 def test_rbbuild_fi_prod_purl_syntax(rbbuild):
     _write_deps(rbbuild, {'/': {'deps': [f'pkg:rbbuild/libfoo?components=prod&toolchain={_TOOLCHAIN_ID}']}})
 
@@ -394,6 +437,7 @@ def test_rbbuild_fi_prod_purl_syntax(rbbuild):
     assert not (_staging(rbbuild) / 'usr/include/foo.h').exists()
 
 
+@pytest.mark.trace('SPEC-2201')
 def test_rbbuild_fi_different_ns_path(rbbuild):
     _write_deps(rbbuild, {
         '/': {'deps': [f'libfoo components=prod {_DEP_TC}']},
@@ -410,6 +454,26 @@ def test_rbbuild_fi_different_ns_path(rbbuild):
     assert (rbbuild.workdir / 'staging/staging-indexdb.json').exists()
     assert (_staging(rbbuild) / 'usr/lib/libfoo.so').exists()
     assert (_staging(rbbuild) / 'dev_path/usr/include/foo.h').exists()
+
+
+# deps and deps.<suffix> of earlier versions of rbbuild are read without deps.json
+@pytest.mark.trace('SPEC-1006')
+@pytest.mark.parametrize('deps_file', ['deps', f'deps.{sys.platform}'])
+def test_rbbuild_fi_legacy_deps_file(rbbuild, deps_file):
+    (rbbuild.workdir / deps_file).write_text(f'libbar {_DEP_TC}\n')
+
+    rbbuild.run(['-FI'])
+    assert f'libbar@{_TOOLCHAIN_ID}' in _read_indexdb(rbbuild)
+
+
+@pytest.mark.trace('SPEC-1006')
+@pytest.mark.parametrize('deps_file', ['deps.json', 'deps'])
+def test_rbbuild_dependencies_and_deps_file(rbbuild, deps_file):
+    (rbbuild.workdir / 'rbbuild.toml').write_text("[dependencies]\ndeps = ['libbar']\n")
+    (rbbuild.workdir / deps_file).write_text('{"/": {"deps": ["libfoo"]}}' if deps_file == 'deps.json' else 'libfoo\n')
+
+    with pytest.raises(RuntimeError, match='Dependencies already defined'):
+        rbbuild.run(['-FI'])
 
 
 def test_rbbuild_fi_deps_syntax_error(rbbuild):
@@ -448,6 +512,7 @@ int main() {
 ''')
 
 
+@pytest.mark.trace('SPEC-3104', 'SPEC-3205')
 @_skip_without_toolchain
 def test_rbbuild_setup_basic(rbbuild):
     cmakelists_path = rbbuild.workdir / 'CMakeLists.txt'
@@ -472,6 +537,7 @@ def test_rbbuild_setup_basic(rbbuild):
     assert not [*obj_path.glob('*-sbom.cdx.json')]
 
 
+@pytest.mark.trace('SPEC-3001', 'SPEC-5001', 'SPEC-5003')
 @_skip_without_toolchain
 def test_rbbuild_sb_and_p_basic(rbbuild):
     cmakelists_path = rbbuild.workdir / 'CMakeLists.txt'
@@ -526,6 +592,7 @@ def test_rbbuild_sca_without_findings(rbbuild):
     rbbuild.run(['-P', 'test', '--sca'])
 
 
+@pytest.mark.trace('SPEC-1004')
 def test_rbbuild_sca_project_config_overrides_profile(rbbuild):
     _write_python_project(rbbuild, 'import os\n', '\n[tool.ruff.lint]\nignore = ["F401"]\n')
 
@@ -534,6 +601,7 @@ def test_rbbuild_sca_project_config_overrides_profile(rbbuild):
     assert _generated_ruff_toml(rbbuild).exists()
 
 
+@pytest.mark.trace('SPEC-1004')
 def test_rbbuild_sca_project_config_extends_profile(rbbuild):
     _write_python_project(rbbuild, f'# {"a" * 120}\n', '\n[tool.ruff.lint]\nextend-select = ["E501"]\n')
 
@@ -544,6 +612,7 @@ def test_rbbuild_sca_project_config_extends_profile(rbbuild):
     assert _generated_ruff_toml(rbbuild).exists()
 
 
+@pytest.mark.trace('SPEC-1004')
 def test_rbbuild_sca_project_extend_ignores_profile(rbbuild):
     (rbbuild.workdir / 'base.toml').write_text('[lint]\nselect = ["E4"]\n')
     _write_python_project(rbbuild, 'import os\n', '\n[tool.ruff]\nextend = "base.toml"\n')
@@ -553,6 +622,7 @@ def test_rbbuild_sca_project_extend_ignores_profile(rbbuild):
     assert not _generated_ruff_toml(rbbuild).exists()
 
 
+@pytest.mark.trace('SPEC-1002')
 def test_rbbuild_sca_tools_can_be_disabled(rbbuild):
     _write_python_project(rbbuild, 'import os\n', '\n[tool.rbbuild]\nsca-tools = []\n')
 
@@ -560,6 +630,7 @@ def test_rbbuild_sca_tools_can_be_disabled(rbbuild):
 
 
 # Actions of the project override the default actions
+@pytest.mark.trace('SPEC-1002')
 def test_rbbuild_project_actions_are_used(rbbuild):
     _write_python_project(rbbuild, 'import os\n', '\n[tool.rbbuild]\nactions = ["static_code_analysis"]\n')
 
@@ -589,6 +660,7 @@ def _use_pytest_of_venv(monkeypatch):
     monkeypatch.setenv('PATH', f'{Path(sys.executable).parent}{os.pathsep}{os.environ["PATH"]}')
 
 
+@pytest.mark.trace('SPEC-4001')
 def test_rbbuild_test_tools_pytest_in_project_without_pypa(rbbuild, monkeypatch):
     _use_pytest_of_venv(monkeypatch)
     _write_pytest_project(rbbuild, '[rbbuild]\ntest-tools = ["pytest"]\n', 'def test_ok():\n    assert True\n')
@@ -598,6 +670,7 @@ def test_rbbuild_test_tools_pytest_in_project_without_pypa(rbbuild, monkeypatch)
     assert (rbbuild.workdir / 'obj/none-any/Testing/pytest/Test.xml').exists()
 
 
+@pytest.mark.trace('SPEC-4001')
 def test_rbbuild_test_tools_pytest_failure_fails(rbbuild, monkeypatch):
     _use_pytest_of_venv(monkeypatch)
     _write_pytest_project(rbbuild, '[rbbuild]\ntest-tools = ["pytest"]\n', 'def test_fail():\n    assert False\n')
@@ -607,6 +680,7 @@ def test_rbbuild_test_tools_pytest_failure_fails(rbbuild, monkeypatch):
 
 
 # pytest only runs if it is configured (or if pypa is active)
+@pytest.mark.trace('SPEC-4001')
 def test_rbbuild_pytest_does_not_run_if_not_configured(rbbuild):
     _write_pytest_project(rbbuild, '[project]\nname = "sample"\n', 'def test_fail():\n    assert False\n')
 

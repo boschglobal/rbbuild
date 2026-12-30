@@ -26,6 +26,8 @@ def _make_mypkg(toolchain):
     metadata = MagicMock()
     metadata.name = 'mypkg'
     metadata.version = '1.0.0.0'
+    metadata.licenses = None
+    metadata.copyright = None
     return RBBuildMain().make_mypkg(
         paths=MagicMock(),
         channel=MagicMock(development=False),

@@ -25,13 +25,14 @@ from rbbuild.core.toolchain import Toolchain
 from rbbuild.package.metadata import Metadata
 from rbbuild.package.component import Component
 from rbbuild.package.license import License
-from rbbuild.package.package import Package
+from rbbuild.package.package import Package, Tool
 from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
 
 from rbbuild.sourcedir.staging_folder import StagingFolder
 
 from rbbuild.buildsystem.build import build_editable, build_sdist, build_wheel
+from rbbuild.buildsystem.program_tool import program_tool
 
 from ._license_map import PYTHON_CLASSIFIER_LICENSE_MAP as _python_classifier_license_map
 from .packaging import Packaging
@@ -105,6 +106,11 @@ class PyPA:
             raise RuntimeError('uv not found on PATH')
 
         return uv
+
+
+    # Programs of the build for the manifest and the SBOM
+    def tools(self) -> List[Tool]:
+        return [program_tool(shutil.which('uv'), 'uv', 'Astral')]
 
 
     def _uv_auth_login(self, service: str, service_config: dict, service_name: str):
@@ -293,10 +299,10 @@ class PyPA:
                 metadata_path = dist_info / 'METADATA'
                 if not metadata_path.exists():
                     continue
-                with open(metadata_path, 'rb') as fd:
-                    msg = email.parser.BytesParser().parse(fd)
-                # msg.get() can return a Header object rather than a plain str
-                # (e.g. for encoded-word values).  str() decodes it uniformly.
+                # Core metadata is UTF-8; BytesParser would decode it as ASCII
+                # and garble non-ASCII text, e.g., names of authors.
+                msg = email.parser.Parser().parsestr(
+                    metadata_path.read_text(encoding='utf-8'))
                 def _h(key):
                     return str(msg.get(key) or '').strip()
 
@@ -425,8 +431,8 @@ class PyPA:
         if has_project:
             self._install_editable(offline=fi_hint is False)
 
+        self._register_venv_deps(mypkg)
         for pkg in self._manifest_packages():
-            mypkg.dependencies[repr(pkg)] = pkg
             staging_folder.index_db.data[repr(pkg)] = pkg
         staging_folder.index_db.store()
 

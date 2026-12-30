@@ -4,8 +4,6 @@
 # SPDX-License-Identifier: MIT
 
 import functools
-import os
-import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import List
 
+from rbbuild.buildsystem.program_tool import program_tool
 from rbbuild.core.paths import Paths
 from rbbuild.core.runtime_settings import RuntimeSettings
 from rbbuild.core.toolchain import Toolchain
@@ -20,7 +19,7 @@ from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
 from rbbuild.package.component import Component, archive_type
 from rbbuild.package.metadata import Metadata
-from rbbuild.package.package import Package
+from rbbuild.package.package import Package, Tool
 
 
 # For the different generators, we need to pass specific parameters to the
@@ -108,6 +107,11 @@ class CMake:
         return found
 
 
+    # Programs of the build for the manifest and the SBOM
+    def tools(self) -> List[Tool]:
+        return [program_tool(self.cmake_executable, 'cmake', 'Kitware')]
+
+
     @property
     def cmake_path(self) -> Path:
         from rbbuild import data_path
@@ -122,6 +126,12 @@ class CMake:
     @property
     def cmake_properties(self) -> Path:
         return self.paths.build / 'generated' / 'cmake.properties'
+
+
+    # RBPackage() writes the properties when CMake sets up the build
+    @property
+    def calls_rbpackage(self) -> bool:
+        return self.cmake_properties.exists()
 
 
     # TODO: this needs a little bit refactoring:
@@ -191,7 +201,7 @@ class CMake:
             argv = argv + ['-A', self.maketool.vs_architecture]
 
         if not self.settings.op_mode.verbose:
-            argv.append('--no-warn-unused-cli')
+            argv.append('-Wno-unused-cli')
 
         argv.append(f'-DCMAKE_TOOLCHAIN_FILE={self.settings.toolchain.cmake_file}')
 
@@ -228,6 +238,7 @@ class CMake:
             term.info(f'Build commands: {argv}')
 
         self.paths.build.mkdir(parents=True, exist_ok=True)
+        self.cmake_properties.unlink(missing_ok=True)
 
         proc = subprocess.run(argv, bufsize=0, env=self.metadata.environ, cwd=self.paths.build)
         if proc.returncode != 0:
@@ -246,6 +257,8 @@ class CMake:
                 error_message = f'Unknown build target "{make_target}".'
                 if make_target == 'package':
                     error_message +=  f' Did you define {term.bright_white("RBPackage()")} and {term.bright_white("install()")} statements in CMakeLists.txt?'
+                elif make_target == 'doc':
+                    error_message += ' RBPackage() defines it only if Doxygen and Graphviz are installed.'
                 raise RuntimeError(error_message)
 
         argv = [ self.cmake_executable, '--build', str(self.paths.build) ]
@@ -293,6 +306,10 @@ class CMake:
         if not self.available:
             return
 
+        # The project may define its own package target
+        if self.cmakefiles.exists() and not self.calls_rbpackage:
+            return
+
         self.make('package', njobs=1)
         components = self._package_components()
         mypkg.components.extend(components)
@@ -301,9 +318,6 @@ class CMake:
     # Reads cmake.properties and returns Package.components dict
     def _package_components(self) -> List[Component]:
         components = []
-        if not self.cmake_properties.exists():
-            raise FileNotFoundError(f'File not found: {self.cmake_properties}')
-
         with open(self.cmake_properties, 'r') as props:
             for line in props:
                 if not line.startswith('subcomponent.'):
@@ -322,28 +336,17 @@ class CMake:
                     path = str(filepath.parent)
                     filepath = self.paths.source / filepath
 
-                if filepath.exists():
-                    checksum = compute_sha1sum(filepath)
-                else:
-                    checksum = ''
-
-                # CPack (CMake <3.8.0) bug: https://gitlab.kitware.com/cmake/cmake/-/issues/16516
-                # As a workaround, we rename the file manually.
-                filename = filepath.name
-                if subcomp == 'default' and suffix != 'rpm':
-                    filename = re.sub(r'^(.*)-default\.(%s)$' % suffix, r'\1.\2', filename)
-                    if filepath.exists():
-                        filepath.rename(filepath.parent / filename)
-                        term.info(f'[{term.green("*")}] Renamed {filepath.name} \u2192 {filename}')
+                if not filepath.exists():
+                    raise FileNotFoundError(f'Component "{subcomp}" was not created: {filepath}')
 
                 components.append(
                     Component(
                         name      = subcomp,
                         suffix    = suffix,
-                        filename  = filename,
-                        checksum  = checksum,
+                        filename  = filepath.name,
+                        checksum  = compute_sha1sum(filepath),
                         localpath = path,
-                        type      = archive_type(filename),
+                        type      = archive_type(filepath.name),
                     )
                 )
 
@@ -398,29 +401,3 @@ class CMake:
                 )
                 if proc.returncode != 0:
                     raise RuntimeError(f'Command failed with error code {proc.returncode}:\n  {" ".join(argv)}')
-
-
-    # Search path for Sonar. Set by CMakeLists to cwd by default
-    # or RBB_PACKAGE_SOURCES
-    def _package_source_paths(self):
-        if not self.cmake_properties.exists():
-            raise FileNotFoundError('cmake properties not found: {self.cmake_properties}')
-
-        package_sources = None
-        with open(self.cmake_properties, 'r') as props:
-            for line in props:
-                line = line.strip()
-                if line.startswith('package_sources') and '=' in line:
-                    package_sources = line.split('=', maxsplit=1)[1].split(';')
-                    break
-
-        package_sources_filtered = []
-        if package_sources:
-            for srcdir in package_sources:
-                if not srcdir:
-                    continue
-                if not os.path.isabs(srcdir):
-                    srcdir = str(self.paths.source / srcdir)
-                package_sources_filtered.append(srcdir)
-        return package_sources_filtered
-

@@ -276,20 +276,20 @@ class ProjectFileGenerator:
             python_packages = python_packages,
             scripts         = scripts,
         )
-        self._add_docker_entry(dest_path, inputs=python_packages)
+        self._add_docker_entry(dest_path, pkgname, inputs=python_packages)
 
 
     # Adds [docker.app] (or [tool.rbbuild.docker.app]) if the project does
     # not define any image yet. tomlkit keeps the comments of the file.
-    def _add_docker_entry(self, dest_path: Path, inputs: List[str]):
+    def _add_docker_entry(self, dest_path: Path, pkgname: str, inputs: List[str]):
         if self._rbbuild_tables(dest_path).get('docker'):
             return
 
         config_file, keys = self._project_config_file(dest_path)
-        doc = tomlkit.document()
-        if config_file.exists():
-            with open(config_file, 'r') as fd:
-                doc = tomlkit.parse(fd.read())
+        if not config_file.exists():
+            self._generate_rbbuild_toml(dest_path, pkgname)
+        with open(config_file, 'r') as fd:
+            doc = tomlkit.parse(fd.read())
 
         table = doc
         for key in [*keys, 'docker']:

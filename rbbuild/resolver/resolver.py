@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: MIT
 
+import itertools
+
 from copy import copy
 from dataclasses import replace
 from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
@@ -122,6 +124,31 @@ class Resolver:
             problems.extend(result.conflicts.values())
             packages[repr(pkg_in)] = all_packages[self._pkgid(pkg, pkg)]
 
+        # Requests of the latest versions of the wildcard top-level packages,
+        # so that a wildcard requested by another one adopts the requested
+        # version regardless of the order of the entries. The search goes on
+        # in the third pass. Wildcards that are already requested or collected
+        # are decided without search.
+        searches: Dict[str, Iterator[Package]] = {}
+        for key, pkg_in in wildcard_packages.items():
+            if requests.get(key) or key in all_packages:
+                continue
+            others = {other: {} for other in wildcard_packages if other != key}
+            search = iter(self.repoman.search(pkg=pkg_in))
+            latest = next(search, None)
+            if latest is None:
+                continue
+            searches[key] = itertools.chain([latest], search)
+            self.collect(
+                this=latest,
+                pkg_in=latest,
+                skip_build_only=skip_build_only,
+                wildcards=others,
+            )
+            for other, candidates in others.items():
+                for version, pkg in candidates.items():
+                    requests[other].setdefault(version, pkg)
+
         # Second pass: wildcards requested by nested packages adopt the
         # highest requested version. Collecting the subtree of the adopted
         # package can request further wildcards.
@@ -180,7 +207,8 @@ class Resolver:
             # Before adding a wildcard, ensure that there is no conflict with
             # already added non-wildcard packages
             pkg = None
-            for pkg_it in self.repoman.search(pkg=pkg_in):
+            search = searches.get(key) or self.repoman.search(pkg=pkg_in)
+            for pkg_it in search:
                 result = self.collect(
                     this=pkg_it,
                     pkg_in=pkg_it,
@@ -366,6 +394,11 @@ class Resolver:
 
         # Traverse dependencies
         for child in this.dependencies.values():
+            # Python packages of a manifest (pkg:pypi) are installed by Python
+            # tools, e.g., with the wheel that requires them, not from channels
+            if child.purl and child.purl.type == 'pypi':
+                continue
+
             if this.toolchain:
                 # Packages without toolchain are compatible with every toolchain,
                 # but only those from a channel (not, e.g., PyPI packages)
@@ -462,12 +495,10 @@ class Resolver:
 
     # returns child, parent pair (used to generate PlantUML graphs in pandoc)
     def walk_deps_with_parent(self, pkg: Package, skip_build_only: bool=False) -> Iterator[Tuple[Package, Package]]:
-        if skip_build_only is True:
-            if pkg.build_only or not pkg.traverse:
-                return
-
         for child in pkg.dependencies.values():
             yield child, pkg
+            if skip_build_only and (child.build_only or not child.traverse):
+                continue
             yield from self.walk_deps_with_parent(child, skip_build_only)
 
 
@@ -478,12 +509,12 @@ class Resolver:
         depth=0,
         skip_build_only: bool=False,
     ) -> Iterator[Tuple[Package, int]]:
-        if skip_build_only is True:
-            if pkg.build_only or not pkg.traverse:
-                return
-
         for child in pkg.dependencies.values():
             yield child, depth
+            # The dependencies below build-only packages are skipped; the root
+            # is always walked, also without components
+            if skip_build_only and (child.build_only or not child.traverse):
+                continue
             yield from self.walk_deps_with_count(
                 pkg=child,
                 depth=depth+1,

@@ -73,45 +73,23 @@ def test_project_license(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# [tool.rbbuild.version] — version fields
+# [tool.rbbuild.version] of the former version.properties is ignored
 # ---------------------------------------------------------------------------
 
-def test_version_major_minor(tmp_path):
+def test_tool_rbbuild_version_is_ignored(tmp_path):
     cfg = _load_cfg(
         tmp_path,
-        '[project]\nname = "mypkg"\n'
-        '[tool.rbbuild.version]\nmajor = 3\nminor = 7\n',
+        '[project]\nname = "mypkg"\nversion = "1.2"\n'
+        '[tool.rbbuild]\nactions = ["setup"]\n'
+        '[tool.rbbuild.version]\nmajor = 3\nminor = 7\nrevision = 99\nbuild = 42\n'
+        'branch = "main"\nversion = "5.6"\n',
     )
-    assert cfg.project.version_major() == 3
-    assert cfg.project.version_minor() == 7
-
-
-def test_version_revision_build(tmp_path):
-    cfg = _load_cfg(
-        tmp_path,
-        '[project]\nname = "mypkg"\n'
-        '[tool.rbbuild.version]\nrevision = 99\nbuild = 42\n',
-    )
-    assert cfg.project.version_revision() == 99
-    assert cfg.project.version_build() == 42
-
-
-def test_version_branch(tmp_path):
-    cfg = _load_cfg(
-        tmp_path,
-        '[project]\nname = "mypkg"\n'
-        '[tool.rbbuild.version]\nbranch = "main"\n',
-    )
-    assert cfg.project.branch() == 'main'
-
-
-def test_version_string_override(tmp_path):
-    cfg = _load_cfg(
-        tmp_path,
-        '[project]\nname = "mypkg"\n'
-        '[tool.rbbuild.version]\nversion = "5.6"\n',
-    )
-    assert cfg.project.version() == '5.6'
+    assert cfg.project.version() == '1.2'
+    assert cfg.project.branch() is None
+    assert cfg.project.version_major() is None
+    assert cfg.project.version_build() is None
+    assert cfg.rbbuild.version() is None
+    assert cfg.rbbuild.actions() == ['setup']
 
 
 # ---------------------------------------------------------------------------
@@ -403,7 +381,8 @@ def test_rbbuild_toml_project(tmp_path):
     assert cfg.project.branch() == 'develop'
 
 
-def test_rbbuild_toml_version_fields(tmp_path):
+# The keys of the former version.properties are ignored
+def test_rbbuild_toml_version_fields_are_ignored(tmp_path):
     cfg = _load_cfg(
         tmp_path,
         rbbuild_text=(
@@ -415,10 +394,10 @@ def test_rbbuild_toml_version_fields(tmp_path):
             'version_build = 9\n'
         ),
     )
-    assert cfg.project.version_major() == 3
-    assert cfg.project.version_minor() == 7
-    assert cfg.project.version_revision() == 50
-    assert cfg.project.version_build() == 9
+    assert cfg.project.version_major() is None
+    assert cfg.project.version_minor() is None
+    assert cfg.project.version_revision() is None
+    assert cfg.project.version_build() is None
 
 
 def test_rbbuild_toml_rbbuild_section(tmp_path):

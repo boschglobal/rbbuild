@@ -46,6 +46,7 @@ class RuntimeSettings:
     op_mode: OperationMode
     filtered_components: Set
     skipped_components: Set
+    profile_package: str = None
 
 
     # Loads and returns profile/component_registry/<pkgman>_components.json

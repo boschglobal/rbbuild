@@ -10,6 +10,7 @@ import pytest
 import tomllib
 
 
+@pytest.mark.trace('SPEC-1105', 'SPEC-1203')
 def test_empty_project_dir(rbbconf_empty, tmp_path):
     assert len([*rbbconf_empty.workdir.iterdir()]) == 0
     # These commands are part of the default build pipeline and should not
@@ -37,6 +38,7 @@ def test_empty_project_dir(rbbconf_empty, tmp_path):
     assert len([*rbbconf_empty.workdir.iterdir()]) == 0
 
 
+@pytest.mark.trace('SPEC-1203')
 def test_default_project_dir(rbbconf, tmp_path):
     # active profile — value is repr-formatted (quoted) by getconf
     rbbconf.run(['-g', 'settings.profile', '-P', 'test'])
@@ -71,6 +73,7 @@ def test_default_project_dir(rbbconf, tmp_path):
             assert parts[4] == 'components'
 
 
+@pytest.mark.trace('SPEC-1101', 'SPEC-1203')
 def test_list_profiles_origin_attributes(rbbconf, tmp_path, monkeypatch):
     import rbbuild.container.configuration as configuration
 
@@ -97,6 +100,7 @@ def test_list_profiles_origin_attributes(rbbconf, tmp_path, monkeypatch):
 # --- getconf filter tests ---
 
 # getconf with a simple key name filter shows only entries with that key.
+@pytest.mark.trace('SPEC-1202')
 def test_getconf_key_filter(rbbconf):
     rbbconf.run(['-g', 'settings.default_channel'])
     out = rbbconf.read_console()
@@ -105,6 +109,7 @@ def test_getconf_key_filter(rbbconf):
 
 
 # getconf with a section.key filter shows entries for a specific service.
+@pytest.mark.trace('SPEC-1202')
 def test_getconf_section_filter(rbbconf):
     rbbconf.run(['-g', 'profile.services.fake_artifactory'])
     out = rbbconf.read_console()
@@ -116,6 +121,7 @@ def test_getconf_section_filter(rbbconf):
 
 
 # getconf with a wildcard section filter shows all matching sub-sections.
+@pytest.mark.trace('SPEC-1202')
 def test_getconf_wildcard_section(rbbconf):
     rbbconf.run(['-g', 'profile.channels.*'])
     out = rbbconf.read_console()
@@ -125,6 +131,7 @@ def test_getconf_wildcard_section(rbbconf):
 
 
 # getconf with '.url' key filter shows every 'url' entry across all sections.
+@pytest.mark.trace('SPEC-1202')
 def test_getconf_url_filter(rbbconf):
     rbbconf.run(['-g', 'profile.services.*.url'])
     out = rbbconf.read_console()
@@ -135,6 +142,7 @@ def test_getconf_url_filter(rbbconf):
 
 
 # getconf with JSON output
+@pytest.mark.trace('SPEC-1202')
 def test_getconf_json_output(rbbconf):
     rbbconf.run(['-g', 'settings', '--format=json'])
     out = rbbconf.read_console()
@@ -145,6 +153,7 @@ def test_getconf_json_output(rbbconf):
 # --- setconf tests ---
 
 # setconf stores a settings key in the user rbbuild.toml and reports it.
+@pytest.mark.trace('SPEC-1201')
 def test_setconf_simple_key(rbbconf_empty, user_home_empty):
     rbbconf_empty.run(['-s', 'toolchain-linux=yocto-armhf-4.0'])
     out = rbbconf_empty.read_console()
@@ -166,6 +175,7 @@ def test_setconf_simple_key(rbbconf_empty, user_home_empty):
     'toolchain=linux-yocto-armhf-4.0',
     'toolchain=yocto-armhf-4.0',
 ])
+@pytest.mark.trace('SPEC-1201')
 def test_setconf_default_toolchain_is_canonical(rbbconf_empty, user_home_empty, setting):
     rbbconf_empty.run(['--platform', 'linux', '-s', setting])
 
@@ -175,6 +185,7 @@ def test_setconf_default_toolchain_is_canonical(rbbconf_empty, user_home_empty, 
 
 
 # setconf with a multi-part dotted key writes into the correct TOML section.
+@pytest.mark.trace('SPEC-1201')
 def test_setconf_dotted_key(rbbconf_empty, user_home_empty):
     rbbconf_empty.run(['-s', 'profile.services.artifactory_service.url=https://example.com/'])
     config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
@@ -184,6 +195,7 @@ def test_setconf_dotted_key(rbbconf_empty, user_home_empty):
 
 
 # credentials are masked in setconf output but stored verbatim in the user config.
+@pytest.mark.trace('SPEC-1201')
 def test_setconf_credentials_masked(rbbconf_empty, user_home_empty):
     rbbconf_empty.run(['-s', 'profile.services.fake_artifactory.credentials=MY_SECRET_KEY'])
     out = rbbconf_empty.read_console()
@@ -197,6 +209,7 @@ def test_setconf_credentials_masked(rbbconf_empty, user_home_empty):
 
 
 # setconf accepts multiple comma-separated key=value pairs in a single call.
+@pytest.mark.trace('SPEC-1201')
 def test_setconf_multiple_keys(rbbconf_empty, user_home_empty):
     rbbconf_empty.run(['-s', 'toolchain-linux=linux-yocto,toolchain-win32=win32-vs2022'])
     out = rbbconf_empty.read_console()
@@ -211,6 +224,7 @@ def test_setconf_multiple_keys(rbbconf_empty, user_home_empty):
 
 
 # setconf with a value that contains no '=' raises SyntaxError.
+@pytest.mark.trace('SPEC-1201')
 def test_setconf_invalid_syntax(rbbconf_empty):
     with pytest.raises(SyntaxError):
         rbbconf_empty.run(['-s', 'no_equals_sign'])
@@ -219,6 +233,7 @@ def test_setconf_invalid_syntax(rbbconf_empty):
 # --- list content tests ---
 
 # list toolchains shows platform, tcid and cmake file path for the test profile.
+@pytest.mark.trace('SPEC-1203')
 def test_list_toolchains_content(rbbconf):
     rbbconf.run(['-l', 'toolchains'])
     out = rbbconf.read_console()
@@ -230,6 +245,7 @@ def test_list_toolchains_content(rbbconf):
 
 
 # list channels shows all channel details for the test profile.
+@pytest.mark.trace('SPEC-1203')
 def test_list_channels_test_profile(rbbconf):
     rbbconf.run(['-l', 'channels'])
     out = rbbconf.read_console()
@@ -246,6 +262,7 @@ def test_list_channels_test_profile(rbbconf):
 
 
 # list services shows all three remote services configured in the test profile.
+@pytest.mark.trace('SPEC-1203')
 def test_list_services_test_profile(rbbconf):
     rbbconf.run(['-l', 'services'])
     out = rbbconf.read_console()
@@ -257,6 +274,7 @@ def test_list_services_test_profile(rbbconf):
 # --- list: invalid target ---
 
 # rbbconf -l with an unrecognised category raises SyntaxError.
+@pytest.mark.trace('SPEC-1203')
 def test_list_invalid_target(rbbconf_empty):
     with pytest.raises(SyntaxError, match='Invalid argument'):
         rbbconf_empty.run(['-l', 'foobar'])

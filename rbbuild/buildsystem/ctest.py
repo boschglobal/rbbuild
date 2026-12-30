@@ -49,9 +49,12 @@ class CTest:
         if not cmakefiles.exists():
             raise FileNotFoundError(f'{cmakefiles} not found. Run setup first.')
 
+        junit_xml = self.paths.build / 'Testing/ctest/Test.xml'
+        junit_xml.parent.mkdir(parents=True, exist_ok=True)
         argv = [ self.ctest_executable,
                  '-T', 'test',
                  '--no-compress-output',
+                 '--output-junit', str(junit_xml),
                  str(self.paths.build) ]
 
         # Generators for IDEs, such as Visual Studio, support multiple build

@@ -30,6 +30,7 @@ def _make_channel(chtype='rbbuild', redirect_repos=None):
     channel.type = chtype
     channel.redirect_repos = redirect_repos or []
     channel.is_install = chtype == 'install'
+    channel.permissions = 'delete'
     return channel
 
 
@@ -682,6 +683,7 @@ def _make_pkg_with_manifest(n_components=2):
     channel = MagicMock()
     channel.publish = True
     channel.is_install = False
+    channel.permissions = 'upload'
     pkg = Package(name='mypkg', version='1.0')
     pkg.channel = channel
     pkg.components = [
@@ -706,6 +708,18 @@ def test_upload_uploads_components_then_manifest():
     assert uploaded == [*pkg.components, pkg.manifest]
 
 
+def test_upload_needs_upload_permission():
+    service = MagicMock()
+    repoman = _make_repoman_for_upload(service)
+    pkg = _make_pkg_with_manifest()
+    pkg.channel.permissions = 'read'
+
+    with pytest.raises(PermissionError):
+        list(repoman.upload(pkg))
+
+    service.upload_component.assert_not_called()
+
+
 # A VersionConflictError raised for any component (including the manifest)
 # propagates through upload() so callers (RBBuild.publish()) can react to it.
 def test_upload_propagates_version_conflict():
@@ -725,3 +739,16 @@ def test_redirect_to_install_channel_is_an_error(redirect_repoman, tmp_path, mon
     monkeypatch.setitem(_REDIRECT_CHANNELS, 'rel', {'type': 'install', 'host': 'svc', 'method': 'archive'})
     with pytest.raises(SyntaxError, match='install channel rel, which cannot be read'):
         _search_pinned(redirect_repoman, tmp_path, version='9.9')
+
+
+# rbbuild --delete -n only shows what would be deleted
+@pytest.mark.parametrize('dry_run, calls', [(True, 0), (False, 1)])
+def test_delete_dry_run(dry_run, calls):
+    service = MagicMock()
+    repoman = _make_repoman(service, {})
+    repoman.op_mode = MagicMock(dry_run=dry_run)
+    pkg = _make_pkg()
+    pkg.channel = _make_channel()
+    pkg.channel.permissions = 'delete'
+    repoman.delete(pkg)
+    assert service.delete.call_count == calls

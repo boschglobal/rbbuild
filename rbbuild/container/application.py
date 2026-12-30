@@ -90,5 +90,6 @@ class Application(containers.DeclarativeContainer):
         config       = config,
         core         = core,
         issuetracker = service.issuetracker,
+        buildsystem  = buildsystem,
     )
 

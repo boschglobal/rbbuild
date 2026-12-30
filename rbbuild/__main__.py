@@ -52,7 +52,7 @@ from rbbuild.package.metadata import Metadata
 
 from rbbuild.resolver.resolver import Resolver
 from rbbuild.service.ci.manager import CIManager
-from rbbuild.service.repository.manager import RepositoryManager
+from rbbuild.service.repository.manager import RepositoryManager, check_upload_permission
 from rbbuild.service.repository.repository import VersionConflictError
 from rbbuild.service.utility import bump_conflict_version
 from rbbuild.sourcedir.staging_folder import StagingFolder
@@ -100,6 +100,8 @@ class RBBuildMain:
         mypkg.git_hash = metadata.git_hash
         mypkg.git_repo = metadata.git_repo
         mypkg.supplier = supplier or None
+        mypkg.licenses = metadata.licenses
+        mypkg.copyright = metadata.copyright
         mypkg.build_url = None
         if ci_key:
             try:
@@ -416,23 +418,6 @@ class RBBuildMain:
             term.debug(f'Running static code analysis (SCA) ... ({type(tool).__name__})')
             tool.static_code_analysis()
 
-        # Sonar is currently not functional. The code is kept for reference.
-        # TODO: code from backend/cmake.py:
-        #package_source_paths = self._package_source_paths()
-        #sonar_build_wrapper = SonarBuildWrapper(self.settings)
-        #if not package_source_paths:
-        #    raise RuntimeWarning( 'Sonar scan enabled but RBPACKAGE_SOURCE_DIRS '
-        #                          'is undefined in CMakeLists.txt' )
-        #elif not sonar_build_wrapper.meta_files_exist():
-        #    raise RuntimeError( 'Sonar build wrapper must be enabled and '
-        #                        'rbbuild --build must be executed first' )
-        #
-        #else:
-        #    term.info( 'Running sonar-scanner: %s'
-        #             % ('\n[%s] ' % term.green('*')).join(['', *package_source_paths]) )
-        #    sonar = SonarScanner(self.settings, metadata)
-        #    sonar.run(package_source_paths)
-
 
     def stage(self):
         term.debug('action', 'stage')
@@ -442,8 +427,12 @@ class RBBuildMain:
                 pkgman.install()
 
 
+    # RBB_DISABLE_TEST lets a CI skip broken tests for a while
     def run_tests(self):
         term.debug('action', 'run_tests')
+        if 'RBB_DISABLE_TEST' in os.environ:
+            term.warning('RBB_DISABLE_TEST', 'all tests are skipped')
+            return
         for tool in self.test_tools():
             term.debug(f'Running tests ... ({type(tool).__name__})')
             tool.run_tests()
@@ -489,15 +478,41 @@ class RBBuildMain:
         # write_manifest() is called once after all tools so the manifest and
         # SBOM capture every component, including pypa sdist/wheel.
         rbbuild_tool = None
-        for pkgman in self.build_tools():
+        build_tools = self.build_tools()
+        for pkgman in build_tools:
             if hasattr(pkgman, 'package'):
                 term.debug(f'Packaging ... ({type(pkgman).__name__})')
+                known = list(self.mypkg.components)
                 pkgman.package(self.mypkg)
+                self._check_components(known, self.mypkg.components[len(known):])
+            if hasattr(pkgman, 'tools'):
+                self.mypkg.tools.extend(tool for tool in pkgman.tools() if tool)
             if isinstance(pkgman, RBBuild):
                 rbbuild_tool = pkgman
 
+        if not self.mypkg.components and any(
+                isinstance(tool, CMake) and not tool.calls_rbpackage for tool in build_tools):
+            raise RuntimeError(
+                'The CMake project has nothing to package: no section '
+                '[packaging.<name>] of rbbuild.toml selects files, and '
+                'CMakeLists.txt does not call RBPackage().')
+
         if rbbuild_tool:
             rbbuild_tool.write_manifest(self.mypkg)
+
+
+    # A component comes from one build tool. A build tool may create several
+    # files of a component, e.g., with RBPACKAGE_CUSTOM_ARTIFACTS.
+    @staticmethod
+    def _check_components(known: List[Component], added: List[Component]):
+        names = {(component.name, component.suffix) for component in known}
+        for component in added:
+            if (component.name, component.suffix) in names:
+                raise RuntimeError(
+                    f'Several build tools create the component "{component.name}" '
+                    f'({component.suffix}). Rename one of them, e.g., the '
+                    'section [packaging.<name>] or the install COMPONENT in '
+                    'CMakeLists.txt.')
 
 
     def _load_pkg_for_publish(
@@ -560,8 +575,7 @@ class RBBuildMain:
         term.debug('action', f'publish [{", ".join(names)}]')
         channels = [channel_factory(name=name, for_dependencies=False) for name in names]
         for channel in channels:
-            if channel.permissions not in ['delete', 'overwrite', 'upload']:
-                raise PermissionError(f'No permission to upload to {term.bright_white(channel.name)}: maximum permission level is set to {term.red(channel.permissions)}')
+            check_upload_permission(channel)
         repositories = [c for c in channels if not c.is_install]
         installs = [c for c in channels if c.is_install]
 
@@ -599,7 +613,7 @@ class RBBuildMain:
     ):
         term.debug('actions', f'upload [{deps_item}] [{files}]')
         pkg = deps_parser.parse_item(item=deps_item)
-        if not pkg.toolchain:
+        if not pkg.toolchain and not toolchain.is_any:
             pkg.toolchain = toolchain
         for target in files:
             localpath = Path(target)
@@ -688,9 +702,11 @@ class RBBuildMain:
         _show_license(self.mypkg)
         _show_copyright(self.mypkg)
 
+        shown = set()
         for child, _ in resolver.walk_deps_with_count(self.mypkg, skip_build_only=True):
-            if child == self.mypkg:
+            if child == self.mypkg or str(child) in shown:
                 continue
+            shown.add(str(child))
             term.info(term.bright_white(str(child)))
             _show_license(child)
             _show_copyright(child)
@@ -857,7 +873,7 @@ def parse_command_line():
 
 
     parser.add_argument( '-v', '--verbose',        action='store_const',  const=True, default=False, help='Verbose output' )
-    parser.add_argument( '-n', '--dry-run',        action='store_const',  const=True, default=False, help='Do not actually publish, only dry run (--publish)' )
+    parser.add_argument( '-n', '--dry-run',        action='store_const',  const=True, default=False, help='Only show what would be published or deleted (--publish, --delete)' )
     parser.add_argument(       '--define',         action='append',       dest='cmake_define',       help='Add CMake definition' )
     parser.add_argument( '-L', '--deps-line',      action='store',        dest='deps_line',          help='Accept deps entries line (-L <deps>[,<deps>]' )
 

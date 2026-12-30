@@ -22,6 +22,14 @@ from rbbuild.service.repository.manager import RepositoryManager
 from rbbuild.sourcedir.staging_index_db import StagingIndexDB
 
 
+# The folder of a package, which must not leave the staging folder
+def _install_dir(install_prefix: Path, pkg: Package) -> Path:
+    dest = install_prefix / pkg.installdir if pkg.installdir else install_prefix
+    if not dest.resolve().is_relative_to(install_prefix.resolve()):
+        raise SyntaxError(f'{pkg.name}: installdir {pkg.installdir} is outside of {install_prefix}')
+    return dest
+
+
 class StagingFolder:
     def __init__(
         self,
@@ -44,14 +52,12 @@ class StagingFolder:
         skipped_components: List[str],
         install_build_only: bool=True,
     ):
-        dest = install_prefix
-        if pkg.installdir:
-            dest /= pkg.installdir
+        dest = _install_dir(install_prefix, pkg)
 
         if not dest.exists():
             dest.mkdir(parents=True, mode=0o0755)
 
-        installed_pkg = self.index_db.data.get(repr(pkg))
+        installed_pkg = self.index_db.data.get(self._index_key(pkg))
         version_changed = bool(installed_pkg and installed_pkg.version != pkg.version)
 
         if installed_pkg:
@@ -94,7 +100,13 @@ class StagingFolder:
 
             self.install_component(pkg, component, component.localpath, install_prefix)
 
-        self.index_db.data[repr(pkg)] = pkg
+        self.index_db.data[self._index_key(pkg)] = pkg
+
+
+    # A package without toolchain is installed once per staging folder, so its
+    # key names the toolchain of the staging folder
+    def _index_key(self, pkg: Package) -> str:
+        return repr(pkg) if pkg.toolchain else f'{pkg!r}@{self.toolchain}'
 
 
     def remove(self):
@@ -121,7 +133,8 @@ class StagingFolder:
         # Update staging-indexdb.json
         deleted_ids = [
             pkgid for pkgid, pkg in self.index_db.data.items()
-            if str(pkg.toolchain) == str(self.toolchain)
+            if str(pkg.toolchain or self.toolchain) == str(self.toolchain)
+            and pkgid == self._index_key(pkg)
         ]
         for pkgid in deleted_ids:
             self.index_db.data.pop(pkgid, None)
@@ -135,16 +148,14 @@ class StagingFolder:
         localfile: Path,
         install_prefix: Path,
     ):
-        dest = install_prefix
-        if pkg.installdir:
-            dest /= pkg.installdir
+        dest = _install_dir(install_prefix, pkg)
 
         is_archive = component.suffix in self.supported_archive_suffixes
 
         if is_archive and pkg.install_action != PackageInstallAction.COPY:
             self._uninstall_archive(localfile, dest)
         else:
-            (install_prefix / localfile.name).unlink(missing_ok=True)
+            (dest / localfile.name).unlink(missing_ok=True)
 
 
     def install_component(
@@ -154,9 +165,7 @@ class StagingFolder:
         localfile: Path,
         install_prefix: Path,
     ):
-        dest = install_prefix
-        if pkg.installdir:
-            dest /= pkg.installdir
+        dest = _install_dir(install_prefix, pkg)
 
         is_archive = False
         if '.' in component.filename:

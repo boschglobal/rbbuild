@@ -3,8 +3,6 @@
 #
 # SPDX-License-Identifier: MIT
 
-import re
-
 from pathlib import Path
 from typing import List, Callable
 
@@ -13,6 +11,12 @@ from rbbuild.core.toolchain import Toolchain
 from rbbuild.librbb.term import term
 from rbbuild.package.component import Component
 from rbbuild.package.package import Package
+
+
+# Version of the manifest format that rbbuild writes, and the earliest one that
+# it reads
+JSON_VERSION = 5
+_MIN_JSON_VERSION = 2
 
 
 class ManifestJSONParser:
@@ -62,44 +66,6 @@ class ManifestJSONParser:
         return
 
 
-    # Legacy manifest.json are structured as follows:
-    # {
-    #     "version": 1",
-    #     "visualstudio-2017": {
-    #         "package": ...
-    #         "dependencies": ...
-    #     }
-    # }
-    def _read_package_legacy_1(
-        self,
-        pkg: Package,
-        manifest_json: dict,
-    ):
-        for key in manifest_json:
-            if key == 'version':
-                continue
-            elif key == 'source':
-                # Legacy manifest support
-                if isinstance(manifest_json['source'], list):
-                    tokens = re.split(r'\W', manifest_json['source'][0]['name'], maxsplit=1)
-                    if len(tokens) == 1:
-                        # Corner-case: boost_1_64_0. We split at the first underscore '_'.
-                        tokens = tokens[0].split('_', maxsplit=1)
-                else:
-                    tokens = [ manifest_json['source']['package']['version_package'],
-                               manifest_json['source']['package']['version_string'] ]
-
-                pkg.channel = self.channel_factory(name='gvci-sources')
-                pkg.name = tokens[0]
-                pkg.version = tokens[1]
-                return None
-
-            pkg.toolchain = self.toolchain_factory(tcid=key)
-
-            # We can proceed with parsing the rest of the package normally (more or less)
-            return manifest_json[key]
-
-
     def _read_package_section(
         self,
         pkg: Package,
@@ -109,12 +75,6 @@ class ManifestJSONParser:
     ):
         pkg.namespace = namespace
         pkg.installdir = namespace
-
-        if json_version == 1:
-            manifest_json = self._read_package_legacy_1(pkg, manifest_json)
-            if not manifest_json:
-                # nothing left to parse
-                return pkg
 
         if 'package' not in manifest_json:
             raise SyntaxError('Package section not found')
@@ -221,14 +181,24 @@ class ManifestJSONParser:
         manifest_json: dict,
         json_version: int=None,
         namespace: str='',
+        filename: str='manifest.json',
     ) -> Package:
         if not json_version:
-            if 'json_version' in manifest_json:
-                json_version = int(manifest_json['json_version'])
-            elif 'version' in manifest_json:
-                json_version = int(manifest_json['version'])
-            else:
-                json_version = 1
+            json_version = int(manifest_json.get('json_version')
+                               or manifest_json.get('version', 1))
+            if json_version < _MIN_JSON_VERSION:
+                term.warning(
+                    'skipped',
+                    f'{filename}: the manifest format version {json_version} '
+                    'is not supported')
+                return None
+
+            if json_version > JSON_VERSION:
+                term.warning(
+                    'manifest',
+                    f'{filename}: the format version {json_version} is newer '
+                    f'than {JSON_VERSION}, some data may be ignored. Consider '
+                    'updating rbbuild.')
 
         pkg = Package()
         self._read_package_section(pkg, manifest_json, json_version, namespace)

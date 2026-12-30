@@ -5,6 +5,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from rbbuild.package.component import Component
 from rbbuild.package.package import Package
 from rbbuild.resolver.resolver import Resolver
@@ -696,6 +698,7 @@ def test_walk_parent_skip_build_only():
     assert gtest_child not in children  # but gtest's subtree is not traversed
 
 
+
 # ---------------------------------------------------------------------------
 # walk_deps_with_count()
 # ---------------------------------------------------------------------------
@@ -752,6 +755,18 @@ def test_walk_count_skip_build_only():
     assert runtime     in children   # normal dep is yielded
     assert build_dep   in children   # build_only dep is still yielded by root
     assert gtest_child not in children  # but gtest's subtree is not traversed
+
+
+# The root is walked even if it has no components, which counts as build-only
+def test_walk_count_skip_build_only_walks_root_without_components():
+    root = _pkg('mylib', '1.0')
+    root.components = []
+    child = _pkg('openssl', '3.0')
+    root.dependencies = _deps(child)
+
+    items = list(_make_resolver().walk_deps_with_count(root, skip_build_only=True))
+
+    assert [pkg for pkg, _ in items] == [child]
 
 
 # ---------------------------------------------------------------------------
@@ -1091,7 +1106,8 @@ def test_run_wildcard_chain_adopts_nested_versions():
     a.dependencies = _deps(w1)
 
     entries = (_pkg('a', '1.0'), _pkg('w1', ''), _pkg('w2', ''))
-    result = _run(_resolver([a]), *entries)
+    # The latest w2 is searched, but the requested version wins
+    result = _run(_resolver([a], [_pkg('w2', '4.0')]), *entries)
 
     assert not result.problems
     assert result.packages['w1'].version == '1.0'
@@ -1221,3 +1237,40 @@ def test_collect_skips_child_without_toolchain_and_channel():
     result = _make_resolver().collect(this=root, pkg_in=root)
 
     assert repr(child) not in result.packages
+
+
+# The Python packages of a manifest (pkg:pypi) are not fetched from channels,
+# also if the package that requires them has no toolchain.
+def test_collect_skips_pypi_child():
+    pypi_child = _pkg('fastapi', '1.0')
+    pypi_child.purl = 'pkg:pypi/fastapi@1.0'
+    rbbuild_child = _pkg('pure_data', '1.0')
+    rbbuild_child.channel = MagicMock()
+
+    root = _pkg('myapp', '1.0')
+    root.dependencies = _deps(pypi_child, rbbuild_child)
+
+    result = _make_resolver().collect(this=root, pkg_in=root)
+
+    assert repr(pypi_child) not in result.packages
+    assert repr(rbbuild_child) in result.packages
+    # The manifest and the SBOM list them as dependencies of their package
+    assert result.packages[repr(root)].dependencies == root.dependencies
+
+
+# The result does not depend on the order of wildcard entries that request
+# different versions of another wildcard entry
+@pytest.mark.parametrize('order', [('a', 'b', 'c'), ('c', 'a', 'b'), ('b', 'c', 'a')])
+def test_run_wildcards_independent_of_order(order):
+    a = _pkg('a', '1.0')
+    a.dependencies = _deps(_pkg('c', '1.0'))
+    b = _pkg('b', '1.0')
+    b.dependencies = _deps(_pkg('c', '2.0'))
+    latest = {'a': [a], 'b': [b], 'c': [_pkg('c', '3.0')]}
+    resolver = _resolver()
+    resolver.repoman.search.side_effect = lambda pkg: iter(latest[pkg.name])
+
+    result = resolver.run({name: _pkg(name, '') for name in order}, transitive=True)
+
+    assert not result.problems
+    assert result.packages['c'].version == '2.0'

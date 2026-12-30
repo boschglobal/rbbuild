@@ -19,8 +19,7 @@
 #   RBPACKAGE_CUSTOM_ARTIFACTS_<cmp> -- Add custom packages to deployment that
 #                                       are not "installed" via CMake. <cmp> is
 #                                       the subcomponent name (case is ignored).
-#   RBPACKAGE_SOURCE_DIRS            -- Package source directories for SonarQube
-#                                       and Doxygen
+#   RBPACKAGE_SOURCE_DIRS            -- Package source directories for Doxygen
 #                                       (CMake list or semi-colon separated string).
 #   RBPACKAGE_DOXYGEN_DOXYFILE       -- Specifies the Doxyfile to employ. If not
 #                                       defined, generate from rbbuild template.
@@ -98,14 +97,10 @@ function(RBPackagePrepare)
     endif()
 
     set(CPACK_PACKAGE_NAME ${VERSION_PACKAGE} PARENT_SCOPE)
-    # Doesn't work for CPACK_ARCHIVE: https://gitlab.kitware.com/cmake/cmake/-/issues/16516
-    set(CPACK_RPM_default_FILE_NAME    "${VERSION_PACKAGE}-${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}-${VERSION_BRANCH}.${VERSION_BUILD}-${RBB_TOOLCHAIN_ID}.rpm" PARENT_SCOPE)
-    set(CPACK_DEBIAN_default_FILE_NAME "${VERSION_PACKAGE}-${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}-${VERSION_BRANCH}.${VERSION_BUILD}-${RBB_TOOLCHAIN_ID}.ipk" PARENT_SCOPE)
 
     # The filename is following the IVY naming scheme, which is <package>-<version>-<variant>.<ext>
     set(CPACK_PACKAGE_FILE_NAME "${VERSION_STRING}-${RBB_TOOLCHAIN_ID}" PARENT_SCOPE)
     set(CPACK_PACKAGE_VERSION   "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}" PARENT_SCOPE)
-    set(CPACK_DEBIAN_FILE_NAME  "${VERSION_STRING}-${RBB_TOOLCHAIN_ID}.ipk" PARENT_SCOPE)
 
     # Set Version: field in RPM package.
     # Note that all hyphens (-) are replaced by underscores (_) in the CPackRPM
@@ -188,28 +183,42 @@ function(RBPackage)
     foreach (_comp ${RBPACKAGE_COMPONENTS})
         # Iterate over all selected generators
         foreach (_gen ${CPACK_GENERATOR})
-            string(TOLOWER ${_gen} _suffix)
-            # Explicitly require tar.xz package format
+            # File extension that CPack appends for the generator
             if ("TXZ" STREQUAL ${_gen})
                 set(_suffix "tar.xz")
             elseif("TGZ" STREQUAL ${_gen})
                 set(_suffix "tar.gz")
-                # Handle RPM packaging
-            elseif("RPM" STREQUAL ${_gen})
-                set(CPACK_RPM_PACKAGE_REQUIRES    "${RBPACKAGE_REQUIRES}")
-                set(CPACK_RPM_PACKAGE_DESCRIPTION "${RBPACKAGE_DESCRIPTION}")
-                set(CPACK_RPM_${_comp}_PACKAGE_DESCRIPTION "${RBPACKAGE_DESCRIPTION_${_comp}}")
+            elseif("TBZ2" STREQUAL ${_gen})
+                set(_suffix "tar.bz2")
+            elseif("TZST" STREQUAL ${_gen})
+                set(_suffix "tar.zst")
+            elseif("TZ" STREQUAL ${_gen})
+                set(_suffix "tar.Z")
+            elseif(${_gen} MATCHES "^7Z")
+                set(_suffix "7z")
             elseif("DEB" STREQUAL ${_gen})
                 set(_suffix "ipk")
+            else()
+                string(TOLOWER ${_gen} _suffix)
             endif()
 
-            # Special handling for subcomponent "default"
-            if ("default" STREQUAL ${_comp} AND ("RPM" STREQUAL ${_gen} OR "DEB" STREQUAL ${_gen}))
-                set(ARTIFACT_FNAME "${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_FILE_NAME}.${_suffix}")
-            else()
-                set(ARTIFACT_FNAME "${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_FILE_NAME}-${_comp}.${_suffix}")
+            set(ARTIFACT_FNAME "${CPACK_PACKAGE_FILE_NAME}-${_comp}.${_suffix}")
+
+            if("RPM" STREQUAL ${_gen})
+                set(CPACK_RPM_PACKAGE_REQUIRES    "${RBPACKAGE_REQUIRES}")
+                set(CPACK_RPM_PACKAGE_DESCRIPTION "${RBPACKAGE_DESCRIPTION}")
+                # CPack ignores CPACK_RPM_PACKAGE_DESCRIPTION if the variable of
+                # the component is empty
+                if(RBPACKAGE_DESCRIPTION_${_comp})
+                    set(CPACK_RPM_${_comp}_PACKAGE_DESCRIPTION "${RBPACKAGE_DESCRIPTION_${_comp}}")
+                endif()
+            elseif("DEB" STREQUAL ${_gen})
+                # CPack names the files *.deb by default
+                string(TOUPPER ${_comp} _comp_upper)
+                set(CPACK_DEBIAN_${_comp_upper}_FILE_NAME "${ARTIFACT_FNAME}")
             endif()
-            RBPackageDeploy("${ARTIFACT_FNAME}" "${_suffix}" "${_comp}")
+
+            RBPackageDeploy("${CMAKE_CURRENT_BINARY_DIR}/${ARTIFACT_FNAME}" "${_suffix}" "${_comp}")
         endforeach()
     endforeach()
 

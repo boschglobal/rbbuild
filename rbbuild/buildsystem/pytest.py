@@ -116,10 +116,6 @@ class PyTest:
 
 
     def run_tests(self):
-        if 'RBB_DISABLE_TEST' in os.environ:
-            term.info('Skipping pytest. RBB_DISABLE_TEST defined.')
-            return False
-
         argv, environ = self.command()
         argv += [
             '-x',

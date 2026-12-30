@@ -51,7 +51,8 @@ class GitHub(GitRepository):
         if resp.ok:
             for cmt in resp.json().get('commits', {}):
                 message = cmt.get('commit', {}).get('message')
-                jira_keys = list(set(re.findall(r'[\w]+-[\d]+', message)))
+                # Tickets: GitHub issues (#25) and Jira keys (PROJ-123)
+                jira_keys = sorted(set(re.findall(r'#\d+|\b[A-Z][A-Z0-9]+-\d+', message)))
                 git_hash = cmt.get('sha')
                 yield GitCommit(
                     commit_url   = self.commit_url(git_hash),

@@ -100,6 +100,97 @@ def test_build_tools_replace_defaults(rbbuild):
     assert [path.name for path in (rbbuild.workdir / 'obj').iterdir()] == ['none-any']
 
 
+# Writes a table with actions into the files of the user, the profile mine, or
+# the repository. The error of an unknown action shows which file is used.
+def _write_actions(rbbuild, source, table, actions):
+    path = {
+        'user': _user_config(rbbuild) / 'rbbuild.toml',
+        'profile': _user_config(rbbuild) / 'profiles/mine/mine.toml',
+        'rbbuild.toml': rbbuild.workdir / 'rbbuild.toml',
+        'pyproject.toml': rbbuild.workdir / 'pyproject.toml',
+    }[source]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'a') as fd:
+        fd.write(f'\n[{table}]\nactions = {actions}\n')
+
+
+@pytest.mark.trace('SPEC-1002', 'SPEC-1008')
+@pytest.mark.parametrize('sources, used', [
+    (['profile'],                                           'profile'),
+    (['profile', 'user'],                                   'user'),
+    (['profile', 'user', 'pyproject.toml'],                 'pyproject.toml'),
+    (['profile', 'user', 'rbbuild.toml'],                   'rbbuild.toml'),
+    (['profile', 'user', 'pyproject.toml', 'rbbuild.toml'], 'rbbuild.toml'),
+    (['profile', 'pyproject.toml'],                         'pyproject.toml'),
+])
+def test_order_of_rbbuild_settings(rbbuild_empty, sources, used):
+    _write_project(rbbuild_empty)
+    _write_profile(_user_config(rbbuild_empty), 'mine', _IMPORT_STANDALONE)
+    for source in sources:
+        table = 'tool.rbbuild' if source == 'pyproject.toml' else 'rbbuild'
+        _write_actions(rbbuild_empty, source, table, [f'of-{source}'])
+
+    with pytest.raises(SyntaxError, match=f'Unknown actions in "actions": of-{used}$'):
+        rbbuild_empty.run(['-P', 'mine'])
+
+
+@pytest.mark.trace('SPEC-1002')
+def test_actions_of_command_line(rbbuild_empty):
+    _write_project(rbbuild_empty)
+    _write_actions(rbbuild_empty, 'rbbuild.toml', 'rbbuild', ['unknown'])
+    rbbuild_empty.run(['-s'])
+
+
+@pytest.mark.trace('SPEC-1008')
+@pytest.mark.parametrize('source', ['user', 'profile', 'rbbuild.toml'])
+def test_tool_rbbuild_is_only_used_in_pyproject_toml(rbbuild_empty, source):
+    _write_project(rbbuild_empty)
+    _write_profile(_user_config(rbbuild_empty), 'mine', _IMPORT_STANDALONE)
+    _write_actions(rbbuild_empty, source, 'tool.rbbuild', ['unknown'])
+
+    rbbuild_empty.run(['-P', 'mine'])
+
+    assert (rbbuild_empty.workdir / 'obj').exists()
+    console = rbbuild_empty.read_console()
+    assert 'tool.rbbuild' not in console
+    assert 'unknown' not in console
+
+
+# Also replaces the actions of the user
+@pytest.mark.trace('SPEC-1002')
+@pytest.mark.parametrize('source, table', [
+    ('rbbuild.toml', 'rbbuild'), ('pyproject.toml', 'tool.rbbuild')])
+def test_no_actions(rbbuild_empty, source, table):
+    _write_project(rbbuild_empty)
+    _write_actions(rbbuild_empty, 'user', 'rbbuild', ['unknown'])
+    _write_actions(rbbuild_empty, source, table, [])
+
+    rbbuild_empty.run([])
+
+    assert not (rbbuild_empty.workdir / 'obj').exists()
+
+
+@pytest.mark.trace('SPEC-1002')
+def test_no_sca_tools_of_user(rbbuild_empty):
+    _write_project(rbbuild_empty)
+    _user_config(rbbuild_empty).mkdir(parents=True)
+    (_user_config(rbbuild_empty) / 'rbbuild.toml').write_text('[rbbuild]\nsca-tools = []\n')
+
+    rbbuild_empty.run(['--sca'])
+
+    assert 'No static code analysis tool available' in rbbuild_empty.read_console()
+
+
+@pytest.mark.trace('SPEC-1002')
+def test_no_build_tools(rbbuild_empty):
+    _write_project(rbbuild_empty, _PROJECT + '\n[rbbuild]\nbuild-tools = []\n')
+    (rbbuild_empty.workdir / 'CMakeLists.txt').write_text('project(site)\n')
+
+    rbbuild_empty.run(['-sb'])
+
+    assert 'toolchain: none-any' in rbbuild_empty.read_console()
+
+
 @pytest.mark.trace('SPEC-1003')
 @pytest.mark.parametrize('options, jenkinsfiles, user_profile, profile', [
     ([], {}, 'test', 'test'),

@@ -26,7 +26,6 @@ _NAME_TABLES = {
     ('profile', 'template_variables'),
     ('service',),
     ('profiles',),
-    ('tool',),
 }
 
 

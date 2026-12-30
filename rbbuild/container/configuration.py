@@ -86,6 +86,9 @@ class RBBuildConfiguration(providers.Configuration):
     # toolchain-<platform> settings of the user config; they override the profile
     _user_toolchain_defaults: dict = None
 
+    # [rbbuild] of the user config and the project; they override the profile
+    _rbbuild_settings: tuple = ()
+
     # The profile is selected by the user config, not by -P or the Jenkinsfile
     _is_user_profile: bool = False
 
@@ -205,6 +208,7 @@ class RBBuildConfiguration(providers.Configuration):
         _ignore_version_keys(cfg)
         self.from_dict(cfg)
         self._project_source_path = source_path
+        self._rbbuild_settings = (*self._rbbuild_settings, cfg.get('rbbuild', {}))
 
         # Environment variables override
         if 'RBB_PACKAGE_NAME' in os.environ:
@@ -298,7 +302,9 @@ class RBBuildConfiguration(providers.Configuration):
         if self._project_source_path is None:
             return True
 
-        build_tools = self.rbbuild.build_tools() or self.tool.rbbuild.build_tools() or list(_TOOLCHAIN_BUILD_TOOLS)
+        build_tools = self.rbbuild.build_tools()
+        if build_tools is None:
+            build_tools = list(_TOOLCHAIN_BUILD_TOOLS)
         source = Path(self.paths.source() or self._project_source_path)
         return any(
             tool in build_tools and (source / marker).exists()
@@ -456,6 +462,8 @@ class RBBuildConfiguration(providers.Configuration):
         chain = self._profile_chain(profile_name, profiles)
         for name in chain:
             self._load_toml_file(profiles[name], profile=True)
+        for settings in self._rbbuild_settings:
+            self.from_dict({'rbbuild': settings})
         profile_paths = [profiles[name].parent for name in chain]
         self._set_profile_package(profile_name, profiles[profile_name].parent,
                                   rbbuild_config_path, config_roots, root_packages)
@@ -666,13 +674,13 @@ class RBBuildConfiguration(providers.Configuration):
 
         self._expand_vars(cfg)
         cfg = internal_keys(cfg)
-        if not user:
+        if user:
+            self._rbbuild_settings = (cfg.get('rbbuild', {}),)
+        else:
             _reject_credentials(cfg, toml)
         # The explicit toolchain only comes from -t or RBB_TOOLCHAIN_ID; rbbuild 5 keys are ignored
         for legacy_key in ('toolchain', 'toolchains'):
             cfg.get('settings', {}).pop(legacy_key, None)
-        if 'rbbuild' in cfg.get('tool', {}):
-            cfg['tool']['rbbuild'] = _normalize_config(cfg['tool']['rbbuild'])
         # Template variables are used as identifiers in templates (base-image -> base_image)
         for key in ('template-variables', 'template_variables'):
             if key in cfg.get('profile', {}):

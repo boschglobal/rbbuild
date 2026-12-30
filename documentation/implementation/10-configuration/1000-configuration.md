@@ -77,3 +77,18 @@ SPDX-License-Identifier: MIT
   * `rbbconf -s` checks all settings before it writes the first one. A stored
     toolchain is not checked again if only the profile changes, since a
     `Jenkinsfile` can select another profile anyway.
+
+
+## Section of the settings of rbbuild
+
+* Tickets: NOTICKET-0004
+* Specification: [SPEC-1002](../../specification/10-repository/1000-repository.md), [SPEC-1008](../../specification/10-repository/1000-repository.md)
+* Why: the defaults of rbbuild were in `[tool.rbbuild]`, like in a
+  `pyproject.toml`, but those of a repository were stored as `[rbbuild]`. Each
+  use had to look up both, and treated empty lists differently.
+* How:
+  * All files are stored as `[rbbuild]`; only the reader of `pyproject.toml`
+    knows `[tool.rbbuild]`. The former section is not read anymore.
+  * The profile is loaded last, since the repository can select it. The
+    `[rbbuild]` sections of the user and of the repository are therefore applied
+    again after the profile.

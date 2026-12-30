@@ -147,9 +147,9 @@ Application settings for all rbbuild tools are stored here. The file shipped wit
 |                              | dist                         | $HOME/.cache/rbbuild/dist | Download cache. Override by `RBB_DIST_PATH`          |
 | `[rbreq]`                    |                              |                        |                                                         |
 |                              | max-line                     | 80                     | Default of `rbreq --max-line`. `0` or `-1`: no limit. Ignored in a repository |
-| `[tool.rbbuild]`             |                              |                        |                                                         |
+| `[rbbuild]`                  |                              |                        |                                                         |
 |                              | actions                      | ['setup', 'build']     | Actions if rbbuild is called without parameters         |
-|                              | build\_tools                 | ['rbbuild', 'cmake']   | Build tools that are considered                         |
+|                              | build-tools                  | ['rbbuild', 'cmake']   | Build tools that are considered. See [rbbuild.toml](rbbuild.toml.md#rbbuild) for all entries |
 
 
 ### Profiles folder
@@ -317,7 +317,7 @@ replaces an existing `max_line`.
 
 Values are stored with the type of the setting: `rbreq.max-line` as a number,
 `truststore` of a service and `publish`, `development`, and `sudo` of a channel as
-`true` or `false`, and lists, e.g., `tool.rbbuild.actions`, with the value as their
+`true` or `false`, and lists, e.g., `rbbuild.actions`, with the value as their
 only entry. Invalid values are an error. All other values are stored as strings.
 Edit the file to set a list with several entries.
 

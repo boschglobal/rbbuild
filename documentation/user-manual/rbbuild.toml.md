@@ -100,6 +100,10 @@ by rbbuild:
 * `sca-tools`: list of static code analysis tools for `rbbuild --sca`. Possible values: `ruff`, `reuse`.
   Default: `['ruff']`.
 
+An empty list means no action or no tool. Defaults for all repositories can be set in the
+section `[rbbuild]` of a profile or of the user configuration, which overrides the profile
+(see [rbbconf](rbbconf.md#rbbuildtoml)). The repository overrides both.
+
 ## [packaging.<pkgname>]
 
 This section maps to `[tool.rbbuild.packaging]` in pyproject.toml. In this section, packages

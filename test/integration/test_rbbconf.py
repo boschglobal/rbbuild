@@ -151,6 +151,14 @@ def test_getconf_json_output(rbbconf):
 
 
 @pytest.mark.trace('SPEC-1202')
+def test_getconf_json_output_without_filter(rbbconf):
+    rbbconf.run(['-g', '--format=json'])
+    data = json.loads(rbbconf.read_console())
+    assert data['settings']['profile'] == 'test'
+    assert data['skipped-components'] == []
+
+
+@pytest.mark.trace('SPEC-1202')
 @pytest.mark.parametrize('options', [[], ['--format=toml']])
 def test_getconf_types(rbbconf_empty, user_home_empty, options):
     config_file = user_home_empty / '.config/rbbuild/rbbuild.toml'
@@ -162,6 +170,14 @@ def test_getconf_types(rbbconf_empty, user_home_empty, options):
     rbbconf_empty.run(['-g', 'profile.channels.mine', *options])
     assert tomllib.loads(rbbconf_empty.read_console()) == {
         'profile': {'channels': {'mine': {'publish': False, 'project': '80'}}}}
+
+
+@pytest.mark.trace('SPEC-1008')
+def test_getconf_settings_of_rbbuild(rbbconf_empty):
+    rbbconf_empty.run(['-g', 'rbbuild', '--format=json'])
+    assert json.loads(rbbconf_empty.read_console())['rbbuild']['actions'] == ['setup', 'build']
+    rbbconf_empty.run(['-g', 'tool', '--format=json'])
+    assert json.loads(rbbconf_empty.read_console()) == {}
 
 
 # --- setconf tests ---
@@ -355,7 +371,7 @@ def test_setconf_toolchain_of_profile(rbbconf_empty, user_home_empty, args, is_v
 @pytest.mark.parametrize('setting, value', [
     ('rbreq.max-line=-1',                          -1),
     ('rbreq.max_line=40',                          40),
-    ('tool.rbbuild.actions=build',                 ['build']),
+    ('rbbuild.actions=build',                      ['build']),
     ('profile.services.my_service.truststore=true', True),
     ('profile.channels.mine.publish=false',        False),
     ('profile.channels.mine.development=true',     True),

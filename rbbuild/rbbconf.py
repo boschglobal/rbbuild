@@ -162,6 +162,8 @@ class RBBConfMain:
                     _post_process_tree_data(value)
                 elif isinstance(value, Path):
                     data[key] = str(value)
+                elif isinstance(value, set):
+                    data[key] = sorted(value)
                 # dataclass objects
                 elif type(value) is OperationMode:
                     data[key] = asdict(value)
@@ -194,9 +196,7 @@ class RBBConfMain:
                     else:
                         output_text += f'[{section}]\n'
 
-                if type(value) in [dict, set]:
-                    output_text += f'{key} = {value}\n'
-                elif type(value) in [str, bool, int, float, list]:
+                if type(value) in [str, bool, int, float, list]:
                     output_text += f'{key} = {toml_value(value)}\n'
                 elif type(value) is None:
                     output_text += f'{key} = None\n'

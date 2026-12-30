@@ -168,7 +168,7 @@ class RBBuildMain:
         if args.action:
             action = args.action
         else:
-            action = list(config.rbbuild.actions() or config.tool.rbbuild.actions())
+            action = list(config.rbbuild.actions() or [])
 
         # --upload [<channel>:]<pkg>-<version> <file1> [<file2> ...]
         if args.upload:
@@ -188,28 +188,20 @@ class RBBuildMain:
 
         # Deduplicate action commands
         action = list(set(action))
-        config.tool.rbbuild.actions.from_value(action)
+        config.rbbuild.actions.from_value(action)
 
         # -f also applies to other actions, e.g., --publish
         if args.force and 'fetch' in action:
             config.op_mode.from_value(replace(config.op_mode(), refresh_cache=True))
 
-        if args.cmake_define:
-            config.tool.rbbuild.cmake.cmake_defines.from_value(args.cmake_define)
 
-
-    # The list of a project's [tool.rbbuild] overrides the default of rbbuild.toml
     @inject
     def tool_list(
         self,
         key: str,
-        project_config: dict = Provide[Application.config.rbbuild],
-        default_config: dict = Provide[Application.config.tool.rbbuild],
+        rbbuild_config: dict = Provide[Application.config.rbbuild],
     ) -> Optional[List[str]]:
-        value = (project_config or {}).get(key)
-        if value is None:
-            value = (default_config or {}).get(key)
-        return value
+        return (rbbuild_config or {}).get(key)
 
 
     @inject
@@ -720,7 +712,7 @@ class RBBuildMain:
         self,
         args,
         settings: RuntimeSettings = Provide[Application.core.settings],
-        rbbuild_config: dict = Provide[Application.config.tool.rbbuild],
+        rbbuild_config: dict = Provide[Application.config.rbbuild],
         toolchain: Toolchain = Provide[Application.core.toolchain],
     ):
         # --list

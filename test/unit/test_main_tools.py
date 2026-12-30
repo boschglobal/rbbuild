@@ -51,26 +51,6 @@ def test_build_tools_ignore_test_and_sca_tools():
     assert result == []
 
 
-def test_tool_list_prefers_project_config():
-    main = RBBuildMain()
-    value = main.tool_list(
-        'sca_tools', project_config={'sca_tools': ['a']}, default_config={'sca_tools': ['b']})
-    assert value == ['a']
-
-
-def test_tool_list_empty_project_list_disables_tools():
-    main = RBBuildMain()
-    value = main.tool_list(
-        'sca_tools', project_config={'sca_tools': []}, default_config={'sca_tools': ['b']})
-    assert value == []
-
-
-def test_tool_list_falls_back_to_default_config():
-    main = RBBuildMain()
-    assert main.tool_list('sca_tools', project_config=None, default_config={'sca_tools': ['b']}) == ['b']
-    assert main.tool_list('sca_tools', project_config={}, default_config={}) is None
-
-
 def _test_tools(config, build_tools=(), ctest_available=True):
     main = RBBuildMain()
     main.build_tools = lambda: list(build_tools)

@@ -23,6 +23,9 @@ from .repository import Repository
 
 
 class URLService(Repository):
+    has_remote_manifests = False
+
+
     def __init__(
         self,
         channel: Channel,

@@ -23,6 +23,7 @@ class SCMContainer(containers.DeclarativeContainer):
         SCMManager,
         services_config   = config.profile.services,
         user_config       = config.service,  # user overrides and credentials
+        op_mode           = config.op_mode,
         # **providers (GitRepository factories)
         bitbucket         = bitbucket.provider,
         github            = github.provider,

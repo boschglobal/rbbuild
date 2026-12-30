@@ -23,6 +23,7 @@ from rbbuild.buildsystem.trace import Item, TraceResult
 from rbbuild.buildsystem.trace_edit import TraceEditor, split_items
 from rbbuild.container.application import Application
 from rbbuild.container.configuration import RBBuildConfiguration
+from rbbuild.core.runtime_settings import not_found_hint
 from rbbuild.librbb.term import ColorSchemeNone, LogLevel, term
 
 
@@ -92,7 +93,8 @@ class RBReqMain:
         repoman = self.application.service.repository.repoman()
         pkg = next(iter(repoman.search(deps_item=name)), None)
         if not pkg:
-            raise LookupError(f'Could not find package {name}')
+            hint = not_found_hint(self.application.config.op_mode())
+            raise LookupError(f'Could not find package {name}{hint}')
         pkg.components = [c for c in pkg.components if c.name == trace.COMPONENT]
         component = next(iter(repoman.download(pkg)), None)
         if not component:

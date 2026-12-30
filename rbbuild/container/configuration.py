@@ -15,7 +15,6 @@ from typing import List
 from rbbuild.container.config_keys import internal_keys
 from rbbuild.container.config_roots import config_root_packages, load_config_roots
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
-from rbbuild.core.cache import CacheMode
 from rbbuild.deps.converter import deps_json_to_config, load_deps_json
 from rbbuild.librbb.term import term
 
@@ -342,28 +341,6 @@ class RBBuildConfiguration(providers.Configuration):
             transitive=not kwargs.get('no_traverse', False),
         )
         self.op_mode.from_value(op_mode)
-
-        # Cache mode
-        # This variable controls the behavior of caching and downloading (e.g., rbbuild -F):
-        # * normal:        synchronize online and only download if the file is not cached
-        # * cache_only:    Never check online
-        # * force:         Never use the cache
-        # * manifest_only: Only synchronize manifest file
-        if op_mode.force is True:
-            cache_mode = CacheMode.force
-        elif op_mode.offline is True:
-            cache_mode = CacheMode.cache_only
-        elif op_mode.manifest_only is True:
-            cache_mode = CacheMode.manifest_only
-        else:
-            cache_mode = CacheMode.normal
-
-        # Disable synchronizing with remote if -F was not specified
-        #if 'fetch' not in self.rbbuild.actions() and not kwargs.get('publish'):
-        #    if cache_mode == CacheMode.normal:
-        #        cache_mode = CacheMode.cache_only
-
-        self.cache_mode.from_value(cache_mode)
 
         # --components
         # Handle skipping of components via command line parameter. Example:

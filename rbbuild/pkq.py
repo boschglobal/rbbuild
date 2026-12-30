@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from rbbuild.core.channel import Channel, check_readable
-from rbbuild.core.runtime_settings import OperationMode
+from rbbuild.core.runtime_settings import OperationMode, not_found_hint
 from rbbuild.core.toolchain import Toolchain
 from rbbuild import data_path
 from rbbuild.container.application import Application
@@ -38,6 +38,15 @@ from rbbuild.service.issuetracker.issuetracker_manager import IssueTrackerManage
 
 
 class PackageQueryMain:
+
+    @inject
+    def _warn_not_found(
+        self,
+        name: str,
+        op_mode: OperationMode = Provide[Application.config.op_mode],
+    ):
+        term.warning('Package not found', name + not_found_hint(op_mode))
+
 
     @inject
     def resolve(
@@ -89,7 +98,7 @@ class PackageQueryMain:
                 report_progress=lambda *_: None,
             )
         except LookupError:
-            term.warning('Package not found', str(pkg))
+            self._warn_not_found(str(pkg))
             return False
 
         for count, (pkg_out, _) in enumerate(query_service.entries, start=1):
@@ -131,7 +140,7 @@ class PackageQueryMain:
                     )
                     return False
 
-            term.warning('Package not found', str(pkg))
+            self._warn_not_found(str(pkg))
             return False
 
         selected_str = str(toolchain) if toolchain else None
@@ -228,7 +237,7 @@ class PackageQueryMain:
                     report_progress=lambda *_: None,
                 )
             except LookupError:
-                term.warning('Package not found', qpkg)
+                self._warn_not_found(qpkg)
                 had_errors = True
                 continue
 
@@ -261,7 +270,7 @@ class PackageQueryMain:
             matches = list(repoman.search(deps_item=qpkg))
 
             if not matches:
-                term.warning('Package not found', qpkg)
+                self._warn_not_found(qpkg)
                 had_errors = True
                 continue
 
@@ -392,7 +401,7 @@ class PackageQueryMain:
             break
 
         if not pkg:
-            raise RuntimeError(f'Could not resolve {term.bright_white(package)} to a valid package')
+            raise RuntimeError(f'Could not resolve {term.bright_white(package)} to a valid package{not_found_hint(op_mode)}')
 
         # Explicitly named parents warn on a miss; the auto-discovered "search
         # every package" fallback naturally won't match most of them.
@@ -407,7 +416,7 @@ class PackageQueryMain:
 
             if not matches:
                 if explicit_parents:
-                    term.warning('Package not found', qpkg)
+                    self._warn_not_found(qpkg)
                     had_errors = True
                 continue
 

@@ -37,6 +37,7 @@ def _issuetracker(service_config):
     manager = IssueTrackerManager(
         profile_config={'issuetracker': {'K': {'remote_service': 'svc'}}, 'services': {'svc': service_config}},
         user_config={},
+        op_mode=MagicMock(),
         mytype=provider,
     )
     manager.service('K')
@@ -63,6 +64,7 @@ def _scm(service_config):
     manager = SCMManager(
         services_config={'svc': service_config},
         user_config={},
+        op_mode=MagicMock(),
         mytype=provider,
     )
     manager.service(remote_service='svc', project='proj', repository='repo')
@@ -124,6 +126,7 @@ def test_issuetracker_manager_without_user_config():
     manager = IssueTrackerManager(
         profile_config={'issuetracker': {'K': {'remote_service': 'svc'}}, 'services': {'svc': _service_config()}},
         user_config=None,
+        op_mode=MagicMock(),
         mytype=provider,
     )
     manager.service('K')

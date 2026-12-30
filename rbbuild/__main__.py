@@ -13,6 +13,7 @@ import multiprocessing
 import shutil
 import sys
 
+from dataclasses import replace
 from dependency_injector.wiring import Provide, inject
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -31,10 +32,9 @@ from rbbuild.buildsystem.ruff import Ruff
 from rbbuild.buildsystem.trace import Trace
 
 from rbbuild.deps.parser import DepsParser
-from rbbuild.core.cache import CacheMode
 from rbbuild.core.channel import Channel, publish_channel_names
 from rbbuild.core.paths import Paths
-from rbbuild.core.runtime_settings import RuntimeSettings
+from rbbuild.core.runtime_settings import OperationMode, RuntimeSettings, not_found_hint
 from rbbuild.core.toolchain import Toolchain
 
 from rbbuild import data_path
@@ -190,10 +190,9 @@ class RBBuildMain:
         action = list(set(action))
         config.tool.rbbuild.actions.from_value(action)
 
-        # Disable synchronizing with remote if -F was not specified
-        if 'fetch' not in action and 'publish' not in action:
-            if config.cache_mode() == CacheMode.normal:
-                config.cache_mode.from_value(CacheMode.cache_only)
+        # -f also applies to other actions, e.g., --publish
+        if args.force and 'fetch' in action:
+            config.op_mode.from_value(replace(config.op_mode(), refresh_cache=True))
 
         if args.cmake_define:
             config.tool.rbbuild.cmake.cmake_defines.from_value(args.cmake_define)
@@ -662,11 +661,15 @@ class RBBuildMain:
         self,
         target: str,
         repoman: RepositoryManager = Provide[Application.service.repository.repoman],
+        op_mode: OperationMode = Provide[Application.config.op_mode],
     ):
         for pkg in repoman.search_versions(deps_item=target):
             repoman.delete(pkg)
             # Only delete the first item
             break
+        else:
+            if op_mode.offline:
+                raise LookupError(f'Could not find package {target}{not_found_hint(op_mode)}')
 
 
     @inject

@@ -49,8 +49,10 @@ the installation in the [README](../../../README.md).
   precedence and needs no user configuration. A name in `RBB_CREDENTIALS`
   that is no remote service of the profile, and credentials in the files of
   a repository or in profiles, shall be an error. ([REQ-0005](../../requirements/0000-general.md))
-* [SPEC-0008] With `--offline`, `rbbuild` shall not connect to a server and
-  shall take the dependencies from the download cache. ([REQ-0009](../../requirements/0000-general.md))
+* [SPEC-0008] With `--offline`, `rbbuild`, `pkq`, `promote`, and `rbreq` shall
+  not connect to a server, and shall take packages, their versions, and the
+  lists of packages from the download cache. The cache shall not be changed by a
+  search. ([REQ-0009](../../requirements/0000-general.md))
 * [SPEC-0009] Bash completion shall complete the options of `rbbuild`,
   `pkq`, `rbbconf`, `promote`, `rbfoss`, and `rbreq`, and the values of
   options, e.g., profiles, toolchains, channels, configuration keys, and the
@@ -75,3 +77,12 @@ the installation in the [README](../../../README.md).
   shall be under permissive open source licenses (e.g., MIT, BSD,
   Apache-2.0, ISC, PSF, MPL-2.0) or the LGPL. A test
   shall check the license metadata of the installed packages. ([REQ-0010](../../requirements/0000-general.md))
+* [SPEC-0017] With `--offline`, a package or file that is not in the download
+  cache shall be an error that names it and the option.
+  ([REQ-0009](../../requirements/0000-general.md))
+* [SPEC-0018] With `--offline`, publishing, uploading, deleting, and promoting
+  to a channel on a server shall be an error. Channels of a local file service
+  shall stay usable. ([REQ-0009](../../requirements/0000-general.md))
+* [SPEC-0019] With `--offline`, the package managers that rbbuild calls, e.g.,
+  uv and npm, shall run in their offline mode.
+  ([REQ-0009](../../requirements/0000-general.md))

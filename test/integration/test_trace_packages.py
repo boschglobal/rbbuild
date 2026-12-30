@@ -8,6 +8,7 @@
 import copy
 import json
 import os
+import shutil
 import time
 
 from pathlib import Path
@@ -554,6 +555,35 @@ _REQUIREMENTS_DATA_2 = _data('requirements', 'REQ', {
     'REQ-0003': _item('Users shall rate rooms.', 'c3'),
     'REQ-0004': _item('Users shall pay.', 'c4'),
 }, retired=['REQ-0002', 'REQ-0009'])
+
+
+# Any request to the server fails, since requests_mock has no answer for it
+@pytest.mark.trace('SPEC-0008', 'SPEC-4239')
+def test_offline(repos, run_rbreq, requests_mock):
+    _publish_requirements(repos)
+    _publish_requirements(repos, _REQUIREMENTS_DATA_2, '2.4.0.0')
+    home = repos.rbbuild.user_home
+    profile = home / '.config/rbbuild/profiles/demo/demo.toml'
+    profile.write_text(
+        profile.read_text()
+        .replace('local_file_service', 'artifactory')
+        .replace(f'file:{repos.root}/store', 'https://store.example.com/'))
+    _write_firmware(repos)
+
+    query = ['-P', 'demo', '--json', '--offline', '-p', 'product_requirements']
+    code, _, err = run_rbreq(repos.root, *query)
+    assert code == 1
+    assert 'product_requirements in the download cache (--offline)' in err
+    with pytest.raises(RuntimeError, match=r'in the download cache \(--offline\)'):
+        repos.run('firmware', '-FI', '--offline')
+
+    shutil.copytree(repos.root / 'store', home / '.cache/rbbuild/dist')
+    code, out, err = run_rbreq(repos.root, *query)
+    assert code == 0, err
+    assert [i['id'] for i in json.loads(out)] == ['REQ-0001', 'REQ-0003', 'REQ-0004']
+    repos.run('firmware', '-FI', '--offline')
+    assert repos.check('firmware') == []
+    assert requests_mock.call_count == 0
 
 
 # The profile is the default of the user, so that rbreq needs no option

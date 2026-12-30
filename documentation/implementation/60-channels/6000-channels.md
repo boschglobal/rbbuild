@@ -180,3 +180,49 @@ SPDX-License-Identifier: MIT
 * How: plugins replace built-in types, so that an installed package can
   patch a service, e.g., for a server with a nonstandard API. Plugins are
   installed packages that run with the rights of rbbuild anyway.
+
+
+## Offline mode
+
+* Tickets: NOTICKET-0001
+* Specification: [SPEC-0008](../../specification/00-suite/0000-suite.md), [SPEC-0017](../../specification/00-suite/0000-suite.md), [SPEC-0018](../../specification/00-suite/0000-suite.md), [SPEC-0019](../../specification/00-suite/0000-suite.md), [SPEC-4239](../../specification/42-traceability/4220-rbreq.md)
+* Why: `--offline` was only a setting that no service read. A search for the
+  latest version asked the server.
+* How:
+  * The repository manager marks each service as offline, and the common base
+    class of the services uses the cache only. Plugins get this without changes.
+  * Services of type `local_file_service` stay usable, since they need no
+    connection. URL services create their manifests locally.
+  * Changes of a channel are an error, since the cache cannot replace them.
+  * Issue trackers and git services have no cache, so using them is an error.
+  * Container engines are not restricted: they decide themselves whether a base
+    image is downloaded.
+  * uv and npm get the setting by environment variable, so that it applies to
+    all their calls.
+
+
+## Deleted versions in the cache
+
+* Tickets: NOTICKET-0001
+* Specification: [SPEC-2203](../../specification/22-installation/2200-installation.md), [SPEC-2204](../../specification/22-installation/2200-installation.md)
+* Why: a search removed versions from the cache that the server did not list
+  anymore. Updating such an installed version failed, since its files are
+  needed to uninstall it. The cache is also shared by all repositories.
+* How: a search never changes the versions of the cache. Recording the installed
+  files in `staging-indexdb.json` instead would make this file very large for
+  packages like toolchains.
+
+
+## Forced download
+
+* Tickets: NOTICKET-0001
+* Specification: [SPEC-2205](../../specification/22-installation/2200-installation.md)
+* Why: `rbbuild -fF` set a cache mode that no service read.
+* How:
+  * The cache mode was removed. `-f` also applies to other actions, e.g.,
+    `--publish`, so only `-f` together with `-F` replaces files of the cache.
+  * `-FI` resolves the packages twice, so the repository manager remembers which
+    files it already downloaded in this run.
+  * A file stays in the cache until its new version is complete.
+  * To remove an installed version, its files are taken from the cache, since the
+    server may not have this version anymore.

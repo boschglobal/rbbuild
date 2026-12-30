@@ -23,6 +23,7 @@ def _manager(provider):
     return SCMManager(
         {'github': {'type': 'github', 'url': 'https://api.github.com/'}},
         {},
+        op_mode=MagicMock(),
         github=provider,
     )
 

@@ -752,3 +752,59 @@ def test_delete_dry_run(dry_run, calls):
     pkg.channel.permissions = 'delete'
     repoman.delete(pkg)
     assert service.delete.call_count == calls
+
+
+# ---------------------------------------------------------------------------
+# --offline: only the download cache is used, without any request
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def offline_repoman(redirect_repoman, requests_mock, tmp_path):
+    redirect_repoman.op_mode = MagicMock(offline=True, dry_run=False)
+    for version in ('1.0', '1.1'):
+        folder = tmp_path / 'dist/svc/dev-local/components/mypkg' / version
+        folder.mkdir(parents=True)
+        (folder / f'mypkg-{version}-linux-native-manifest.json').write_text(version)
+    yield redirect_repoman
+    assert requests_mock.call_count == 0
+
+
+def test_offline_search(offline_repoman, tmp_path):
+    channel = _make_channel_by_name('dev', tmp_path)
+    found = offline_repoman.search(pkg=_make_pkg(version=None), channel=channel)
+    assert [pkg.version for pkg in found] == ['1.1', '1.0']
+    assert [pkg.version for pkg in _search_pinned(offline_repoman, tmp_path)] == ['1.0']
+    assert _search_pinned(offline_repoman, tmp_path, version='2.0') == []
+    # The cache is not changed, although the server was not asked
+    assert (tmp_path / 'dist/svc/dev-local/components/mypkg/1.0').is_dir()
+
+
+def test_offline_lists(offline_repoman, tmp_path):
+    channel = _make_channel_by_name('dev', tmp_path)
+    offline_repoman.deps_parser.toolchain_factory = lambda tcid: tcid
+    assert list(offline_repoman.list_package_names(channel)) == ['mypkg']
+    assert list(offline_repoman.list_toolchains('mypkg', '1.0', channel)) == ['linux-native']
+
+
+def test_offline_download(offline_repoman, tmp_path):
+    pkg = _make_pkg()
+    pkg.channel = _make_channel_by_name('dev', tmp_path)
+    pkg.components = [Component(name='dev', suffix='txt', filename='mypkg.txt')]
+    with pytest.raises(LookupError, match='mypkg.txt .*not in the download cache'):
+        list(offline_repoman.download(pkg))
+
+    (tmp_path / 'dist/svc/dev-local/components/mypkg/1.0/mypkg.txt').write_text('data')
+    component, = offline_repoman.download(pkg)
+    assert component.localpath.read_text() == 'data'
+
+
+@pytest.mark.parametrize('operation', ['upload', 'delete', 'promote'])
+def test_offline_change_of_channel_is_an_error(offline_repoman, tmp_path, operation):
+    channel = _make_channel_by_name('dev', tmp_path)
+    channel.permissions = 'delete'
+    channel.publish = True
+    pkg = _make_pkg()
+    pkg.channel = channel
+    args = [channel] if operation == 'promote' else []
+    with pytest.raises(ConnectionError, match='--offline'):
+        list(getattr(offline_repoman, operation)(pkg, *args) or [])

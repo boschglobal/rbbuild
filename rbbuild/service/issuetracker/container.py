@@ -19,6 +19,7 @@ class IssueTrackerContainer(containers.DeclarativeContainer):
         IssueTrackerManager,
         profile_config = config.profile,
         user_config = config.service,  # user overrides and credentials
+        op_mode = config.op_mode,
         # **providers
         jira = jira.provider,
     )

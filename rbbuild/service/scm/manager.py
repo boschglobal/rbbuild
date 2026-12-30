@@ -7,6 +7,7 @@ import re
 
 from urllib.parse import urlparse
 
+from rbbuild.core.runtime_settings import OperationMode, check_online
 from rbbuild.service.remote_service import AuthMethod, truststore_from_config
 
 from .git_repository import GitRepository
@@ -17,10 +18,12 @@ class SCMManager:
         self,
         services_config: dict,
         user_config: dict,
+        op_mode: OperationMode,
         **providers,
     ):
         self._providers = providers
         self._services_config = services_config
+        self._op_mode = op_mode
         self._user_config = user_config if user_config else {}
 
 
@@ -60,6 +63,7 @@ class SCMManager:
         user = self._user_config.get(remote_service, {})
         if not config:
             raise LookupError(f'SCM remote service for {url!s} is not configured for the current profile!')
+        check_online(self._op_mode, f'Git service {remote_service}')
 
         return self._providers[config['type']](
             endpoint_url = config['url'],

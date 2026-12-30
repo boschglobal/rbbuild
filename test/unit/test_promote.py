@@ -731,6 +731,8 @@ def test_main_range_open_start(monkeypatch):
 
 # Minimal stand-in for an Artifactory service used in promote tests.
 class _FakeService:
+    offline = False
+
     def __init__(self, url, tmpdir=None):
         self.url = url
         self.tmpdir = tmpdir

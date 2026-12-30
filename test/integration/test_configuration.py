@@ -315,6 +315,78 @@ def _getconf(rbbuild, monkeypatch, capsys, *args) -> dict:
     return json.loads(out) if '--format=json' in args else tomllib.loads(out)
 
 
+@pytest.mark.trace('SPEC-1210')
+def test_getconf_of_repository(rbbuild_empty, monkeypatch, capsys):
+    _write_project(rbbuild_empty, _PROJECT + "\n[rbbuild]\nsca-tools = ['reuse']\n")
+    (rbbuild_empty.workdir / 'pyproject.toml').write_text(
+        "[tool.rbbuild]\nsca-tools = []\ntest-tools = ['trace']\n")
+    _user_config(rbbuild_empty).mkdir(parents=True)
+    (_user_config(rbbuild_empty) / 'rbbuild.toml').write_text(
+        "[rbbuild]\nactions = ['build']\nsca-tools = ['ruff']\n")
+
+    config = _getconf(rbbuild_empty, monkeypatch, capsys, '--source-path', str(rbbuild_empty.workdir))
+    assert config['rbbuild']['sca-tools'] == ['reuse']
+    assert config['rbbuild']['test-tools'] == ['trace']
+    assert config['rbbuild']['actions'] == ['build']
+    assert config['project']['name'] == 'site'
+    assert config['settings']['toolchain-required'] is False
+
+    config = _getconf(rbbuild_empty, monkeypatch, capsys)
+    assert config['rbbuild']['sca-tools'] == ['ruff']
+    assert 'project' not in config
+
+
+# Also in the folder of the repository, the files are only read with the option
+@pytest.mark.trace('SPEC-1210', 'SPEC-1007')
+@pytest.mark.parametrize('options, profile', [
+    ([], 'standalone'),
+    (['--source-path', '.'], 'test'),
+    (['--source-path', '.', '-P', 'standalone'], 'standalone'),
+])
+def test_getconf_profile_of_repository(rbbuild_empty, monkeypatch, capsys, options, profile):
+    _write_project(rbbuild_empty)
+    (rbbuild_empty.workdir / 'Jenkinsfile').write_text('rbbuild() {\n    profile = "test"\n}\n')
+    out, _ = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir,
+                       'rbbconf', '-g', 'settings.profile', '--format=json', *options)
+    assert json.loads(out) == {'settings': {'profile': profile}}
+
+
+@pytest.mark.trace('SPEC-1202', 'SPEC-1210')
+@pytest.mark.parametrize('options', [[], ['--format=toml'], ['--format=json']])
+def test_getconf_names_and_tables_of_repository(rbbuild_empty, monkeypatch, capsys, options):
+    _write_project(rbbuild_empty, '''
+[project]
+name = 'site'
+
+[packaging.my_docs]
+files = [{src = 'site/*.html', dest = "it's"}, 'a\\b']
+
+[[dependencies]]
+deps     = ['libfoo build_only']
+platform = 'linux'
+''')
+    config = _getconf(rbbuild_empty, monkeypatch, capsys, '--source-path',
+                      str(rbbuild_empty.workdir), *options)
+    assert config['packaging'] == {'my_docs': {
+        'files': [{'src': 'site/*.html', 'dest': "it's"}, 'a\\b']}}
+    assert config['dependencies'] == [{'deps': ['libfoo build_only'], 'platform': 'linux'}]
+
+
+@pytest.mark.trace('SPEC-1210')
+@pytest.mark.parametrize('args, error', [
+    (['-g', '--source-path', 'missing'], 'missing'),
+    (['-l', '--source-path', '.'], '--source-path'),
+    (['-s', 'profile=test', '--source-path', '.'], '--source-path'),
+])
+def test_invalid_source_path_of_rbbconf(rbbuild_empty, monkeypatch, capsys, args, error):
+    _write_project(rbbuild_empty)
+    out, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', *args)
+    assert out == ''
+    assert '[failed]' in err
+    assert error in err
+    assert not (_user_config(rbbuild_empty) / 'rbbuild.toml').exists()
+
+
 # Names with dots are quoted, and settings without section come first
 @pytest.mark.trace('SPEC-1202')
 def test_getconf_prints_valid_toml(rbbuild_empty, monkeypatch, capsys):

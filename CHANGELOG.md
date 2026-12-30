@@ -49,6 +49,7 @@ SPDX-License-Identifier: MIT
 - `rbbconf -s` rejects unknown profiles and toolchains; a missing profile of the user falls back to `standalone`
 - `rbbconf -s` stores numbers and booleans with their type; strings are accepted for booleans, e.g., `publish = 'False'`
 - `[rbbuild]` of profiles and the user configuration sets defaults, e.g., `actions`; the repository overrides them
+- `rbbconf -g --source-path <folder>` shows the configuration that `rbbuild` uses in a repository
 
 
 # Version 6.0 (released 2026-10-28)

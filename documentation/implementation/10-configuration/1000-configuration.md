@@ -92,3 +92,16 @@ SPDX-License-Identifier: MIT
   * The profile is loaded last, since the repository can select it. The
     `[rbbuild]` sections of the user and of the repository are therefore applied
     again after the profile.
+
+
+## Configuration of a repository in rbbconf
+
+* Tickets: NOTICKET-0005
+* Specification: [SPEC-1210](../../specification/12-settings/1200-settings.md), [SPEC-1202](../../specification/12-settings/1200-settings.md), [SPEC-1007](../../specification/10-repository/1000-repository.md)
+* Why: `rbbconf -g` does not show the settings that `rbbuild` uses in a
+  repository, since `rbbconf` works in every folder.
+* How:
+  * The repository is only read with `--source-path`. Reading it in the current
+    folder by default would make the result depend on this folder.
+  * `-l` and `-s` do not accept the option: they work on the user configuration
+    and its profile.

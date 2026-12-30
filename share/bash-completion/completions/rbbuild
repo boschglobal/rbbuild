@@ -33,7 +33,7 @@ _rbb_opts_pkq='
 
 _rbb_opts_rbbconf='
   -h --help -l --list -s --setconf -g --getconf -o --outfile --format
-  -f --force -v --verbose -n --dry-run -t --toolchain --platform
+  --source-path -f --force -v --verbose -n --dry-run -t --toolchain --platform
   -P --profile --ignore-errors --log-level'
 
 _rbb_opts_promote='
@@ -215,7 +215,7 @@ _rbb_complete_value() {
     rbreq:-a|rbreq:--add)     _rbb_reply "$(_rbb_list_documents)" ;;
     rbreq:--impact|rbreq:-i|rbreq:--input|rbreq:-o|rbreq:--output)
       _rbb_reply_files ;;
-    rbreq:--source-path)      _rbb_reply_dirs ;;
+    rbreq:--source-path|rbbconf:--source-path) _rbb_reply_dirs ;;
     rbreq:-l|rbreq:--list|rbreq:-s|rbreq:--search|rbreq:--regex|rbreq:--text| \
     rbreq:--title|rbreq:--max-line| \
     rbreq:-p|rbreq:--package| \

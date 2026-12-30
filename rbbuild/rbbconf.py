@@ -313,6 +313,7 @@ def parse_command_line():
     parser.add_argument( '-g', '--getconf',         action='store',       const='*', nargs='?', metavar='FILTER',                help='Print config options. If FILTER is defined: filter for <section>.<key>.')
     parser.add_argument( '-o', '--outfile',         action='store',                                                   help='Output file')
     parser.add_argument(       '--format',          action='store',                                                   help='Select output format. One of: JSON, TOML.')
+    parser.add_argument(       '--source-path',     action='store',                                                   help='With -g: show the configuration that rbbuild uses in the repository in this folder')
     parser.add_argument( '-f', '--force',           action='store_const', const=True, default=False,                  help='Force action' )
     parser.add_argument( '-v', '--verbose',         action='store_const', const=True, default=False, help='Verbose output' )
     parser.add_argument( '-n', '--dry-run',         action='store_const', const=True, default=False, help='Do not actually publish, only dry run (--publish)' )
@@ -348,14 +349,26 @@ def run():
 
         rbbconf = RBBConfMain()
 
-        # Load CLI overrides
-        config.load_cli(**vars(args))
+        # The repository is only read on request: rbbconf works in every folder
+        if args.source_path:
+            if not args.getconf:
+                raise SyntaxError('--source-path can only be used with -g')
+            source_path = Path(args.source_path)
+            if not source_path.is_dir():
+                raise NotADirectoryError(f'--source-path: {source_path} is no folder')
+            config.load_cli_source_path(**vars(args))
+            config.load_project_configuration(source_path)
+            config.load_jenkinsfile(source_path)
 
+        config.load_cli_profile(**vars(args))
         config.load_profile(
             profile_name=config.settings.profile(),
             rbbuild_config_path=rbbuild_config_path,
             user_config_path=Path(config.paths.user_config()),
         )
+
+        # Load CLI overrides
+        config.load_cli(**vars(args))
 
         application = Application(config=config)
         application.wire(modules=[__name__])

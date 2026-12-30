@@ -36,7 +36,8 @@ The entries are described in [rbbuild.toml](../../user-manual/rbbuild.toml.md).
   profile of its `Jenkinsfile.rbbuild` or `Jenkinsfile`
   ([SPEC-1003](1000-repository.md)). `pkq`, `promote`, and `rbbconf` work
   anywhere. They shall not read these two files, but take the profile from `-P`
-  or the user configuration.
+  or the user configuration, except for `rbbconf -g --source-path`
+  ([SPEC-1210](../12-settings/1200-settings.md)).
   `pkq` shall only read the dependencies of a repository, e.g., with `-R`.
   ([REQ-0112](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
 * [SPEC-1008] The settings of rbbuild, e.g., `actions`, shall be read from

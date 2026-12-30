@@ -8,8 +8,9 @@ SPDX-License-Identifier: MIT
 # Why rbbconf
 
 *rbbconf* is a command-line tool for reading/writing settings
-(e.g., access credentials) and querying project- or repository-specific
-profile information.
+(e.g., access credentials) and querying profiles. It works in every folder and
+does not read the configuration of a repository, except with
+[`-g --source-path`](#list-configuration-parameters--g----getconf).
 
 
 # Profiles
@@ -333,6 +334,14 @@ example:
 `rbbconf --getconf` (`-g` for short) prints out all sections and key value
 pairs for the current configuration. They are printed to the standard output, warnings
 to the standard error, e.g., for `rbbconf -g --format=json | jq .settings`.
+
+A repository can override these values, e.g., in the section `[rbbuild]`. Add
+`--source-path <folder>` to show the configuration that `rbbuild` uses in the repository
+in this folder, including the profile of its `Jenkinsfile`:
+
+```shell
+rbbconf -g rbbuild --source-path .
+```
 
 By passing the optional FILTER parameter, specific sections or keys can
 be searched.

@@ -50,3 +50,12 @@ environment variables in [rbbuild](../../user-manual/rbbuild.md#input-variables)
   shall be an error that names the setting, and no setting of this call shall be
   written. All other settings shall be stored as strings.
   ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1210] `rbbconf -g --source-path <folder>` shall show the configuration
+  that `rbbuild` uses in the repository in this folder, i.e., with the files of
+  the repository ([SPEC-1001](../10-repository/1000-repository.md)) and the
+  profile of its `Jenkinsfile`
+  ([SPEC-1003](../10-repository/1000-repository.md)). Names of the repository,
+  e.g., of components, shall be shown as `rbbuild` uses them. A folder that
+  does not exist, and `--source-path` without `-g`, shall be an error.
+  ([REQ-0101](../../requirements/01-configuration/0100-configuration-and-scaffolding.md),
+  [REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))

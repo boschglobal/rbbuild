@@ -26,7 +26,7 @@ from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import default_toolchain_setting
 
 from rbbuild.librbb.user_config_file import UserConfigFile, toml_value
-from rbbuild.librbb.term import term, LogLevel
+from rbbuild.librbb.term import term, ColorSchemeNone, LogLevel
 
 
 class RBBConfMain:
@@ -175,7 +175,7 @@ class RBBConfMain:
         if format and format.lower() == 'json':
             output_text = json.dumps(data)
         elif not format or format.lower() == 'toml':
-            color = not format
+            color = not format and not outfile
             output_text = ''
 
             def _unfold_config(config: dict, secnames: List[str]=[]):
@@ -204,7 +204,7 @@ class RBBConfMain:
                     output_text += f'{key} = {str(value)!r}\n'
 
         if not outfile:
-            term.info(output_text, end='')
+            term.stdout(output_text, end='')
         else:
             term.info(f'Writing {outfile} ...')
             with open(outfile, 'w') as fd:
@@ -340,6 +340,10 @@ def run():
     args = parse_command_line()
     # --log-level
     term.log_level = args.log_level
+
+    # term checks the standard error, but -g prints to the standard output
+    if args.getconf and 'RBB_COLOR_ALWAYS_WRITE' not in os.environ and not sys.stdout.isatty():
+        term.color = ColorSchemeNone
 
     rbbuild_root_path = Path(
         os.environ.get('RBB_ROOT') or

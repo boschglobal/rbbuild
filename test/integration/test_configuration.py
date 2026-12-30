@@ -18,7 +18,7 @@ import pytest
 
 import rbbuild.container.configuration as configuration
 
-from rbbuild.librbb.term import term
+from rbbuild.librbb.term import ColorSchemeWhiteOnBlack, term
 from rbbuild.version import __version__
 
 
@@ -306,6 +306,30 @@ def test_unknown_profile_of_call_or_repository(rbbuild_empty, options, jenkinsfi
 
     with pytest.raises(LookupError, match='Could not find profile missing'):
         rbbuild_empty.run(['-l', *options])
+
+
+# The result can be read by other programs, also with a warning
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_prints_to_standard_output(rbbuild_empty, monkeypatch, capsys):
+    _set_unknown_user_profile(rbbuild_empty)
+    out, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', '--format=json')
+    assert json.loads(out)['settings']['profile'] == 'standalone'
+    assert 'missing' in err
+
+
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_has_no_colors_in_pipes_and_files(rbbuild_empty, monkeypatch, capsys):
+    monkeypatch.setattr(term, 'color', ColorSchemeWhiteOnBlack)
+    monkeypatch.delenv('RBB_COLOR_ALWAYS_WRITE', raising=False)
+    out, _ = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', 'rbreq')
+    assert out == '[rbreq]\nmax-line = 80\n'
+
+    monkeypatch.setenv('RBB_COLOR_ALWAYS_WRITE', '1')
+    monkeypatch.setattr(term, 'color', ColorSchemeWhiteOnBlack)
+    out, _ = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', 'rbreq')
+    assert '\033' in out
+    _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', 'rbreq', '-o', 'out.toml')
+    assert (rbbuild_empty.workdir / 'out.toml').read_text() == '[rbreq]\nmax-line = 80\n'
 
 
 @pytest.mark.trace('SPEC-1101', 'SPEC-1106')

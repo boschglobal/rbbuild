@@ -331,7 +331,8 @@ example:
 ## List configuration parameters (-g / --getconf)
 
 `rbbconf --getconf` (`-g` for short) prints out all sections and key value
-pairs for the current configuration.
+pairs for the current configuration. They are printed to the standard output, warnings
+to the standard error, e.g., for `rbbconf -g --format=json | jq .settings`.
 
 By passing the optional FILTER parameter, specific sections or keys can
 be searched.

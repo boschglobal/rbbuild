@@ -28,7 +28,7 @@ from rbbuild.service.repository.manager import RepositoryManager
 def _op_mode(**kwargs) -> OperationMode:
     defaults = dict(
         debug=False, verbose=False, force=False, ignore_errors=False,
-        dry_run=False, offline=False, manifest_only=False, transitive=True,
+        dry_run=False, offline=False, transitive=True,
     )
     defaults.update(kwargs)
     return OperationMode(**defaults)

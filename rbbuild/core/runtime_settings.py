@@ -16,7 +16,6 @@ class OperationMode:
     ignore_errors: bool
     dry_run: bool
     offline: bool
-    manifest_only: bool
     transitive: bool
     refresh_cache: bool = False    # download files again that are in the cache
 

@@ -883,7 +883,6 @@ def parse_command_line():
     parser.add_argument( '-C', '--channel',        action='store',        dest='channel',            help='Select a channel' )
     parser.add_argument(       '--components',     action='store',        dest='components',         help='Select a component (--component=<comp>[,<comp>...])' )
     parser.add_argument(       '--platform',       action='store',        dest='platform', default=sys.platform, help='Specify target platform' )
-    parser.add_argument(       '--manifest-only',  action='store_const',  const=True, default=False, help='Only generate manifest (use with -F and/or -I)' )
     parser.add_argument(       '--depsfile',       action='store',        dest='depsfile',           help='Select dependencies file (--depsfile=<file>)' )
     parser.add_argument(       '--ignore-errors',  action='store_const',  const=True, default=False, help='Ignore dependency errors' )
     parser.add_argument(       '--offline',        action='store_const',  const=True, default=False, help='Do not connect to a server, work with download cache only' )

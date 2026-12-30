@@ -337,7 +337,6 @@ class RBBuildConfiguration(providers.Configuration):
             ignore_errors=kwargs.get('ignore_errors', False),
             dry_run=kwargs.get('dry_run', False),
             offline=kwargs.get('offline', False),
-            manifest_only=kwargs.get('manifest_only', False),
             transitive=not kwargs.get('no_traverse', False),
         )
         self.op_mode.from_value(op_mode)

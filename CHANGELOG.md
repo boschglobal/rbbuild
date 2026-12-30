@@ -18,6 +18,7 @@ SPDX-License-Identifier: MIT
 - Sphinx templates of profiles set `latex_documents` instead of `rinoh_documents`
 - Manifests of format version 1 are no longer read
 - Removed the tool `concat_files`
+- Removed `rbbuild --manifest-only`, which had no effect
 
 ## New features
 

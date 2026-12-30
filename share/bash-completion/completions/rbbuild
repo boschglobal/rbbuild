@@ -20,7 +20,7 @@ _rbb_opts_rbbuild='
   -l --list -g --generate --generate-files -x --execute -d --debug
   -j --jobs -t --toolchain -f --force -P --profile -v --verbose
   -n --dry-run --define -L --deps-line -C --channel --components
-  --platform --manifest-only --depsfile --ignore-errors --offline
+  --platform --depsfile --ignore-errors --offline
   --source-path --version --log-level'
 
 _rbb_opts_pkq='

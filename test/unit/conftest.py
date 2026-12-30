@@ -77,7 +77,6 @@ def fossid(app_test):
             ignore_errors=False,
             dry_run=False,
             offline=False,
-            manifest_only=False,
             transitive=False,
         )
     )

@@ -164,6 +164,8 @@ SPDX-License-Identifier: MIT
     does not know `false`, and accepts values that are no booleans.
   * Booleans are checked when a channel or service is used, not when the file
     is loaded, so that `rbbconf -s` can correct them.
+  * `-s` and `-g` write TOML with the same code. Python's `repr` was used
+    before, which doubled the backslashes of a string with each call.
 
 
 ## Permissions of every write

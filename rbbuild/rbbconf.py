@@ -25,7 +25,7 @@ from rbbuild.container.configuration import RBBuildConfiguration
 from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import default_toolchain_setting
 
-from rbbuild.librbb.user_config_file import UserConfigFile, toml_value
+from rbbuild.librbb.user_config_file import UserConfigFile, toml_settings, toml_value
 from rbbuild.librbb.term import term, ColorSchemeNone, LogLevel
 
 
@@ -178,30 +178,18 @@ class RBBConfMain:
             color = not format and not outfile
             output_text = ''
 
-            def _unfold_config(config: dict, secnames: List[str]=[]):
-                for key, value in config.items():
-                    if type(value) is dict:
-                        yield from _unfold_config(value, secnames + [key])
-                    else:
-                        yield '.'.join(secnames), key, value
-
-            prev_section = None
-            for section, key, value in _unfold_config(data):
+            prev_section = ''
+            for section, key, value in toml_settings(data):
                 if section != prev_section:
-                    if prev_section is not None:
+                    if output_text:
                         output_text += '\n'
                     prev_section = section
-                    if color:
-                        output_text += f'[{term.bright_white(section)}]\n'
-                    else:
-                        output_text += f'[{section}]\n'
+                    output_text += f'[{term.bright_white(section) if color else section}]\n'
 
-                if type(value) in [str, bool, int, float, list]:
-                    output_text += f'{key} = {toml_value(value)}\n'
-                elif type(value) is None:
-                    output_text += f'{key} = None\n'
-                else:
-                    output_text += f'{key} = {str(value)!r}\n'
+                # Values without a type of TOML, e.g., None, are shown as strings
+                if type(value) not in [str, bool, int, float, list]:
+                    value = str(value)
+                output_text += f'{key} = {toml_value(value)}\n'
 
         if not outfile:
             term.stdout(output_text, end='')

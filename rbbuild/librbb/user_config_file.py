@@ -10,6 +10,9 @@ from collections import UserDict
 from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Iterator
+
+import tomlkit
 
 from rbbuild.container.config_keys import file_path
 from rbbuild.librbb.term import term
@@ -35,7 +38,25 @@ def toml_value(value) -> str:
         return str(value).lower()
     if isinstance(value, list):
         return f'[{", ".join(toml_value(v) for v in value)}]'
-    return repr(value)
+    if isinstance(value, dict):
+        items = ', '.join(f'{tomlkit.key(k).as_string()} = {toml_value(v)}' for k, v in value.items())
+        return f'{{{items}}}'
+    if isinstance(value, str) and ("'" in value or not value.isprintable()):
+        return tomlkit.string(value).as_string()
+    # Literal strings have no escapes, e.g., for backslashes
+    return f"'{value}'" if isinstance(value, str) else str(value)
+
+
+# Returns (section, key, value) of all settings. The settings of a table come
+# before its sections, since TOML cannot return to a table.
+def toml_settings(config: dict, section: str = '') -> Iterator[tuple[str, str, object]]:
+    for key, value in config.items():
+        if not isinstance(value, dict):
+            yield section, tomlkit.key(key).as_string(), value
+    for key, value in config.items():
+        if isinstance(value, dict):
+            name = tomlkit.key(key).as_string()
+            yield from toml_settings(value, f'{section}.{name}' if section else name)
 
 
 class UserConfigFile(UserDict):
@@ -113,20 +134,11 @@ class UserConfigFile(UserDict):
         # We cannot simply call config_out.update(self.data). Otherwise, fields will get lost.
         _update_config(self.data, config_out)
 
-        def _walk_config(config: dict, section):
-            for key, value in config.items():
-                if type(value) is dict:
-                    snew = key if not section else f'{section}.{key}'
-                    yield from _walk_config(value, snew)
-                else:
-                    yield section, key, value
-
-
         with NamedTemporaryFile('w', delete=False) as tmpfd:
             text = f'# This file was generated with rbbconf {datetime.now().isoformat()}\n'
 
-            prev_section = None
-            for section, key, value in _walk_config(config_out, None):
+            prev_section = ''
+            for section, key, value in toml_settings(config_out):
                 if section != prev_section:
                     text += f'\n[{section}]\n'
                     prev_section = section

@@ -14,8 +14,8 @@ environment variables in [rbbuild](../../user-manual/rbbuild.md#input-variables)
   the user configuration, with `settings` as default section and several
   settings separated by commas. ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
 * [SPEC-1202] `rbbconf -g [<filter>]` shall show the configuration, filtered
-  by keys with wildcards, as TOML or JSON, with the types of the values, e.g.,
-  numbers without quotes. Credentials shall be shown as `********` unless
+  by keys with wildcards, as valid TOML or JSON, with the types of the values,
+  e.g., numbers without quotes. Credentials shall be shown as `********` unless
   written to a file with `-o`. ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
 * [SPEC-1203] `rbbconf -l` shall list the profiles, channels, services, or
   toolchains, and mark the selected profile. ([REQ-0107](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))

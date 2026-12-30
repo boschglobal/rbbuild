@@ -413,6 +413,16 @@ def test_setconf_keeps_types_of_other_settings(rbbconf_empty, user_home_empty):
         assert tomllib.load(fd) == {**expected, 'service': {'my_service': {'user': 'jdoe'}}}
 
 
+# Also after the file was written again
+@pytest.mark.trace('SPEC-1201')
+@pytest.mark.parametrize('value', ['a\\b', "it's", 'a"b', '\\\'"', 'C:\\temp\\new'])
+def test_setconf_special_characters(rbbconf_empty, user_home_empty, value):
+    rbbconf_empty.run(['-s', f'service.my_service.credentials={value}'])
+    rbbconf_empty.run(['-s', 'service.my_service.user=jdoe'])
+    with open(user_home_empty / '.config/rbbuild/rbbuild.toml', 'rb') as fd:
+        assert tomllib.load(fd)['service']['my_service'] == {'credentials': value, 'user': 'jdoe'}
+
+
 # The type is taken from rbbuild, not from the current value of the user
 @pytest.mark.trace('SPEC-1209')
 def test_setconf_replaces_string(rbbconf_empty, user_home_empty):

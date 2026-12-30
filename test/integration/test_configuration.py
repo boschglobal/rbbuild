@@ -308,6 +308,21 @@ def test_unknown_profile_of_call_or_repository(rbbuild_empty, options, jenkinsfi
         rbbuild_empty.run(['-l', *options])
 
 
+# Runs rbbconf -g outside of the repository, and returns its result
+def _getconf(rbbuild, monkeypatch, capsys, *args) -> dict:
+    out, err = _run_tool(monkeypatch, capsys, rbbuild.user_home, 'rbbconf', '-g', *args)
+    assert '[failed]' not in err
+    return json.loads(out) if '--format=json' in args else tomllib.loads(out)
+
+
+# Names with dots are quoted, and settings without section come first
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_prints_valid_toml(rbbuild_empty, monkeypatch, capsys):
+    config = _getconf(rbbuild_empty, monkeypatch, capsys)
+    assert config == _getconf(rbbuild_empty, monkeypatch, capsys, '--format=json')
+    assert 'linux-pypy3.9' in config['profile']['toolchains']
+
+
 # The result can be read by other programs, also with a warning
 @pytest.mark.trace('SPEC-1202')
 def test_getconf_prints_to_standard_output(rbbuild_empty, monkeypatch, capsys):

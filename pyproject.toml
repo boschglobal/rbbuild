@@ -56,6 +56,7 @@ pkq          = 'rbbuild.pkq:run'
 promote      = 'rbbuild.promote:run'
 rbbconf      = 'rbbuild.rbbconf:run'
 rbfoss       = 'rbbuild.rbfoss:run'
+rbreq        = 'rbbuild.rbreq:run'
 
 
 [project.urls]

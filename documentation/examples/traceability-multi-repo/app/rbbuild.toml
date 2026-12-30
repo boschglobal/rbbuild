@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name    = 'booking_app'
+version = '1.0'
+
+[rbbuild]
+test-tools = ['pytest', 'trace']
+
+[[dependencies]]
+deps       = ['booking_requirements components=trace build_only']
+installdir = 'requirements'
+
+[trace]
+packages = ['booking_requirements']
+
+[trace.documents.specification]
+path    = 'doc/specification'
+prefix  = 'APP'
+refines = ['booking_requirements:requirements', 'booking_requirements:interfaces']
+tested  = true
+
+[packaging.app]
+files = ['booking_app.py']
+
+[packaging.trace]
+files = ['$OBJ/Testing/trace/trace.json']

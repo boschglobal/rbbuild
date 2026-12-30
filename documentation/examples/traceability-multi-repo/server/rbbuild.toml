@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name    = 'booking_server'
+version = '1.0'
+
+[rbbuild]
+test-tools = ['pytest', 'trace']
+
+[[dependencies]]
+deps       = ['booking_requirements components=trace build_only']
+installdir = 'requirements'
+
+[trace]
+packages = ['booking_requirements']
+
+[trace.documents.specification]
+path    = 'doc/specification'
+prefix  = 'SRV'
+refines = ['booking_requirements:requirements', 'booking_requirements:interfaces']
+tested  = true
+
+[packaging.server]
+files = ['booking_server.py']
+
+[packaging.trace]
+files = ['$OBJ/Testing/trace/trace.json']

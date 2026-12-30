@@ -6,6 +6,7 @@
 # Configuration of repositories, profiles, and users, and the files that
 # rbbuild -g creates
 
+import importlib
 import json
 import sys
 import tomllib
@@ -17,6 +18,7 @@ import pytest
 
 import rbbuild.container.configuration as configuration
 
+from rbbuild.librbb.term import term
 from rbbuild.version import __version__
 
 
@@ -114,6 +116,34 @@ def test_profile_order(rbbuild, options, jenkinsfiles, user_profile, profile):
     (_user_config(rbbuild) / 'rbbuild.toml').write_text(settings)
 
     assert _profile_tool(_package(rbbuild, *options))['name'] == profile
+
+
+# Runs the real entry point of a tool: an unknown profile in the Jenkinsfile
+# is only an error for the tools that read it
+@pytest.mark.trace('SPEC-1007')
+@pytest.mark.parametrize('tool, args, is_read', [
+    ('__main__', ['-l'],                     True),
+    ('rbfoss',   ['-D'],                     True),
+    ('rbreq',    ['-l'],                     True),
+    ('pkq',      ['-l'],                     False),
+    ('pkq',      ['-R'],                     False),
+    ('promote',  ['-n', 'site-1.0'],         False),
+    ('rbbconf',  ['-g', 'settings.profile'], False),
+])
+def test_tools_that_read_jenkinsfile(rbbuild_empty, monkeypatch, capsys, tool, args, is_read):
+    _write_project(rbbuild_empty)
+    (rbbuild_empty.workdir / 'Jenkinsfile').write_text('rbbuild() {\n    profile = "missing"\n}\n')
+    monkeypatch.chdir(rbbuild_empty.workdir)
+    monkeypatch.setattr(sys, 'argv', [tool, *args])
+    monkeypatch.setattr(term, 'log_file', sys.stderr)
+    monkeypatch.setattr(term, 'out_file', sys.stdout)
+
+    try:
+        importlib.import_module(f'rbbuild.{tool}').run()
+    except SystemExit:
+        pass
+
+    assert ('Could not find profile missing' in capsys.readouterr().err) == is_read
 
 
 @pytest.mark.trace('SPEC-1101', 'SPEC-1106')

@@ -479,7 +479,8 @@ in [rbbuild.md](rbbuild.md#pandoc-documents).
 
 ## [trace]
 
-Traceability of documents and tests, see [traceability.md](traceability.md).
+Traceability of documents and tests, see
+[traceability.md](traceability.md#configuration).
 
 
 ## [sphinx.<document-name>]

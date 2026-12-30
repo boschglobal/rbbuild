@@ -16,8 +16,8 @@ the installation in the [README](../../../README.md).
 * [SPEC-0001] The suite shall consist of the command line tools `rbbuild`
   (actions of the life cycle), `pkq` (queries of channels and packages),
   `promote` (copying packages between channels), `rbbconf` (configuration),
-  and `rbfoss` (scans of open source software), and the graphical tool
-  `rbbuild-gui`. ([REQ-0001](../../requirements/0000-general.md))
+  `rbfoss` (scans of open source software), and `rbreq` (items of the trace
+  documents), and the graphical tool `rbbuild-gui`. ([REQ-0001](../../requirements/0000-general.md))
 * [SPEC-0002] `rbbuild` shall run the actions of one call in a fixed order:
   clean, fetch, install-deps, setup, build, sca, stage, test, execute,
   documentation, package, and publish. Without action, it shall run the
@@ -52,8 +52,9 @@ the installation in the [README](../../../README.md).
 * [SPEC-0008] With `--offline`, `rbbuild` shall not connect to a server and
   shall take the dependencies from the download cache. ([REQ-0009](../../requirements/0000-general.md))
 * [SPEC-0009] Bash completion shall complete the options of `rbbuild`,
-  `pkq`, `rbbconf`, `promote`, and `rbfoss`, and the values of options,
-  e.g., profiles, toolchains, channels, and configuration keys. ([REQ-0012](../../requirements/0000-general.md))
+  `pkq`, `rbbconf`, `promote`, `rbfoss`, and `rbreq`, and the values of
+  options, e.g., profiles, toolchains, channels, configuration keys, and the
+  identifiers of items. ([REQ-0012](../../requirements/0000-general.md))
 * [SPEC-0010] (planned) PowerShell completion shall complete the same
   options and values. ([REQ-0014](../../requirements/0000-general.md))
 * [SPEC-0011] (experimental) `rbbuild-gui` shall browse the packages of

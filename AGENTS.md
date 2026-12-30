@@ -39,6 +39,38 @@ A bug fix that restores specified behavior needs no new item, only a test that
 fails without the fix. Changes that keep the behavior, e.g., refactoring or
 documentation, need neither.
 
+## Working with rbbuild
+
+- rbbuild is built with itself and the built-in profile `standalone`. No
+  `Jenkinsfile` selects it, so add `-P standalone` to every call of `rbbuild`,
+  `pkq`, `promote`, `rbbconf`, and `rbreq -p`, also where this document names
+  the command without it, e.g., `rbbuild -P standalone -T`.
+- Install the dependencies with `rbbuild -P standalone -FI`, and create the
+  packages with `rbbuild -P standalone -sbp`.
+- Do not edit files in `obj` and `staging`: they are generated.
+- Never run `promote` or `rbbuild` with `--publish`, `--upload`, or `--delete`,
+  unless the user asks for it.
+
+## Working with requirements and specification
+
+Use `rbreq` for the requirements and specification items. Do not search the
+documents with `grep` or read them as a whole. For all options, see
+`documentation/user-manual/rbreq.md`.
+
+- Before a change, search the items: `rbreq -s '<words>' --max-line 0`. The
+  option prints the full text instead of one shortened line per item.
+- List the items of a document, a group, or a file: `rbreq -l SPEC`,
+  `rbreq -l SPEC-42`, or `rbreq -l packaging`.
+  `rbreq --groups` shows what there is.
+- Show items with their full text, references, and tests:
+  `rbreq <ID> [<ID> ...]`
+- Before changing an item, show what depends on it:
+  `rbreq <ID> --referenced-by`
+- Add an item: `rbreq -a <file> --text '<text>' --refines <IDs>`. Never choose
+  the number yourself. `-n` only shows the change.
+- While working, run only the tests of an item: `rbreq <ID> -T`
+- At the end, check the documents and show the gaps: `rbreq -c`, `rbreq -G`
+
 ## Testing
 
 - rbbuild default venv should be used as documented under `~/.cache/rbbuild`.

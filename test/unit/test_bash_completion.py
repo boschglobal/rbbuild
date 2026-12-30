@@ -18,6 +18,7 @@ import rbbuild.pkq      as pkq_mod
 import rbbuild.promote  as promote_mod
 import rbbuild.rbbconf  as rbbconf_mod
 import rbbuild.rbfoss   as rbfoss_mod
+import rbbuild.rbreq    as rbreq_mod
 
 from rbbuild.librbb.term import LogLevel
 
@@ -29,6 +30,7 @@ _TOOLS = {
     'rbbconf': rbbconf_mod,
     'promote': promote_mod,
     'rbfoss':  rbfoss_mod,
+    'rbreq':   rbreq_mod,
 }
 
 

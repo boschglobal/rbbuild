@@ -41,6 +41,8 @@ SPDX-License-Identifier: MIT
 - Keys in configuration files are written with dashes; underscores are still accepted
 - Generated wheels and sdists comply with PEP 639
 - `version` accepts `.devN`, e.g., `1.2.dev1`, for versions that are not released yet
+- New tool `rbreq`: queries, tests, and edits the items of requirements and specifications (#35)
+- Traceability across repositories, with a check of the complete release (#35)
 
 
 # Version 6.0 (released 2026-10-28)

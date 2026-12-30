@@ -171,6 +171,9 @@ Each use case is available as a ready-to-run project with its own README in
   [webserver-deployment](documentation/examples/webserver-deployment/README.md).
 * **Custom build scripts:** run any script instead of a build system. See
   [custom-build-scripts](documentation/examples/custom-build-scripts/README.md).
+* **Requirements in several repositories:** trace requirements to code and tests
+  in other repositories, and check a release. See
+  [traceability-multi-repo](documentation/examples/traceability-multi-repo/README.md).
 * **Dependencies:** declare packages from channels or plain URLs in
   [rbbuild.toml](documentation/user-manual/rbbuild.toml.md). rbbuild resolves
   the versions and reports conflicts.
@@ -188,6 +191,8 @@ Each use case is available as a ready-to-run project with its own README in
   scans.
 * [rbbconf](documentation/user-manual/rbbconf.md): profiles, channels and
   service configuration.
+* [rbreq](documentation/user-manual/rbreq.md): query, test, and edit the items
+  of requirements and specifications.
 
 
 ## License
@@ -226,6 +231,8 @@ Authors and Maintainers of this repository are:
 * [repository services](documentation/user-manual/repository-services.md): Artifactory, local file service, Amazon S3 and Google Drive
 * [rbfoss](documentation/user-manual/rbfoss.md)
 * [traceability](documentation/user-manual/traceability.md) of requirements, specification, and tests
+* [rbreq](documentation/user-manual/rbreq.md)
+* [AI coding assistants](documentation/user-manual/ai-assistants.md): rules for `AGENTS.md`
 * [bash completion](documentation/user-manual/bash_completion.md)
 * [rbbuild in comparison to other tools](documentation/user-manual/comparison.md)
 

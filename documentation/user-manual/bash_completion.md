@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 # Bash completion
 
 A bash-completion script is provided for **rbbuild**, **pkq**, **rbbconf**,
-**promote** and **rbfoss**. It completes all command line options as well as
+**promote**, **rbfoss**, and **rbreq**. It completes all command line options as well as
 the values of many options:
 
 | Completed value                                          | Options (tools)                                          |
@@ -19,6 +19,9 @@ the values of many options:
 | Platforms (`linux`, `win32`)                             | `--platform`                                             |
 | Log levels                                               | `--log-level`                                            |
 | Config keys                                              | `-g`, `-s` (rbbconf)                                     |
+| Identifiers of items                                     | arguments and `--refines` (rbreq)                        |
+| Document files                                           | `-a` (rbreq)                                             |
+| Status of items                                          | `--status`, `--set-status` (rbreq)                       |
 | `profiles`, `channels`, `services`, `toolchains`, `all`  | `-l` (rbbconf)                                           |
 | Fixed choices                                            | `--generate-files` (rbbuild), `--diff-mode`, `--filter-changes` (pkq), `--format` (rbbconf), `--report-type` (rbfoss) |
 | File and directory names                                 | e.g., `--depsfile`, `--source-path` (rbbuild), `--out` (pkq), `--map-file` (promote), `--outfile` (rbbconf) |

@@ -28,3 +28,11 @@ The entries are described in [rbbuild.toml](../../user-manual/rbbuild.toml.md).
   `deps.json`, else from the files `deps` and `deps.<suffix>` of earlier
   versions of rbbuild. `[dependencies]` together with such a file shall be
   an error. ([REQ-0111](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1007] `rbbuild`, `rbfoss`, and `rbreq` work on a repository. They shall
+  read its configuration ([SPEC-1001](1000-repository.md)) and, if present, the
+  profile of its `Jenkinsfile.rbbuild` or `Jenkinsfile`
+  ([SPEC-1003](1000-repository.md)). `pkq`, `promote`, and `rbbconf` work
+  anywhere. They shall not read these two files, but take the profile from `-P`
+  or the user configuration.
+  `pkq` shall only read the dependencies of a repository, e.g., with `-R`.
+  ([REQ-0112](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))

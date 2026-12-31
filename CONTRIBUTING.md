@@ -395,7 +395,6 @@ on another day would get another revision. Use the profile `standalone`, because
 the manifest and the SBOM name the profile. Then test the files in `obj/none-any`:
 
 ```shell
-uvx twine check obj/none-any/*.whl obj/none-any/*.tar.gz
 uv venv /tmp/rbbuild-test
 uv pip install --python /tmp/rbbuild-test obj/none-any/*.whl
 /tmp/rbbuild-test/bin/rbbuild -P standalone --version   # the version of the tag

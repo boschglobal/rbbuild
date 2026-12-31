@@ -4,7 +4,6 @@
 # SPDX-License-Identifier: MIT
 
 import functools
-import shutil
 import subprocess
 import sys
 
@@ -16,6 +15,7 @@ from rbbuild.core.paths import Paths
 from rbbuild.core.runtime_settings import RuntimeSettings
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.librbb.crypto import compute_sha1sum
+from rbbuild.librbb.program import find_program, require_program
 from rbbuild.librbb.term import term
 from rbbuild.package.component import Component, archive_type
 from rbbuild.package.metadata import Metadata
@@ -66,7 +66,7 @@ class MakeTool:
 
     @property
     def available_targets(self) -> List[str]:
-        argv = ['ninja', '-t', 'targets']
+        argv = [require_program('ninja'), '-t', 'targets']
         proc = subprocess.run(
             argv,
             bufsize=0,
@@ -100,16 +100,12 @@ class CMake:
 
     @functools.cached_property
     def cmake_executable(self):
-        found = shutil.which('cmake')
-        if found is None:
-            # Fall back to the directory of the running interpreter (venv)
-            found = shutil.which('cmake', path=str(Path(sys.executable).parent))
-        return found
+        return require_program('cmake')
 
 
     # Programs of the build for the manifest and the SBOM
     def tools(self) -> List[Tool]:
-        return [program_tool(self.cmake_executable, 'cmake', 'Kitware')]
+        return [program_tool(find_program('cmake'), 'cmake', 'Kitware')]
 
 
     @property
@@ -195,6 +191,8 @@ class CMake:
         # setup CMake arguments
         argv = [self.cmake_executable]
         argv.extend(['-G', self.cmake_generator])
+        if self.cmake_generator == 'Ninja':
+            require_program('ninja')
 
         # Visual Studio Architecture
         if self.maketool.vs_architecture:

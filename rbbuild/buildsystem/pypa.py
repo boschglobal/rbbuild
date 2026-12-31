@@ -28,6 +28,7 @@ from rbbuild.package.component import Component
 from rbbuild.package.license import License
 from rbbuild.package.package import Package, Tool
 from rbbuild.librbb.crypto import compute_sha1sum
+from rbbuild.librbb.program import find_program, require_program
 from rbbuild.librbb.term import term
 
 from rbbuild.sourcedir.staging_folder import StagingFolder
@@ -101,19 +102,14 @@ class PyPA:
         return proc
 
 
-    # uv executable resolved once; raises if uv is not installed.
     @functools.cached_property
     def _uv_executable(self) -> str:
-        uv = shutil.which('uv')
-        if not uv:
-            raise RuntimeError('uv not found on PATH')
-
-        return uv
+        return require_program('uv')
 
 
     # Programs of the build for the manifest and the SBOM
     def tools(self) -> List[Tool]:
-        return [program_tool(shutil.which('uv'), 'uv', 'Astral')]
+        return [program_tool(find_program('uv'), 'uv', 'Astral')]
 
 
     def _uv_auth_login(self, service: str, service_config: dict, service_name: str):

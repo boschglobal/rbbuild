@@ -12,6 +12,7 @@ from typing import Iterator, List
 from rbbuild.core.paths import Paths
 from rbbuild.core.templates import template_environment, template_search_path
 from rbbuild.docsystem.pandoc import PDF_ENGINE
+from rbbuild.librbb.program import require_program
 from rbbuild.librbb.term import term
 from rbbuild.package.package import Package
 from rbbuild.service.issuetracker.issuetracker_manager import IssueTrackerManager
@@ -105,7 +106,7 @@ class Sphinx:
             outpath = self.documentation_path / 'sphinx' / docname
             filename = f'{docname}.pdf'
 
-            self._run(['sphinx-build',
+            self._run([require_program('sphinx-build'),
                        '-c', str(outpath),
                        config['sourcedir'],
                        str(outpath),

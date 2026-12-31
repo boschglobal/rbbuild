@@ -229,11 +229,16 @@ repository are needed.
 
 #### Prerequisites
 
-Python 3.14 or higher. Install rbbuild with the development dependency-group from
-the project root:
+Install rbbuild from the sources in
+[development mode](https://setuptools.pypa.io/en/latest/userguide/development_mode.html):
 
 ```shell
-uv pip install -e .[ui] --group dev
+uv venv ~/.cache/rbbuild
+source ~/.cache/rbbuild/bin/activate     # Linux
+~/.cache/rbbuild/Scripts/Activate.ps1    # Windows PowerShell
+
+cd ~/git/rbbuild                         # path of the git repository
+uv pip install -e .[tools,ui] --group dev
 ```
 
 

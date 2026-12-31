@@ -3,10 +3,11 @@
 #
 # SPDX-License-Identifier: MIT
 
+import re
 import subprocess
-import sys
 import tomllib
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -168,7 +169,8 @@ def test_static_code_analysis_runs_ruff_in_source_folder(tmp_path, monkeypatch):
     _ruff(tmp_path).static_code_analysis()
 
     argv, kwargs = calls[0]
-    assert argv[:4] == [sys.executable, '-m', 'ruff', 'check']
+    assert Path(argv[0]).stem == 'ruff'
+    assert argv[1] == 'check'
     assert '--config' not in argv
     assert str(tmp_path / 'obj') in argv
     assert str(tmp_path / 'staging') in argv
@@ -184,7 +186,7 @@ def test_static_code_analysis_passes_profile_config(tmp_path, monkeypatch):
 
     ruff.static_code_analysis()
 
-    assert ['--config', str(ruff.profile_ruff_config)] == calls[0][4:6]
+    assert ['--config', str(ruff.profile_ruff_config)] == calls[0][2:4]
 
 
 def test_static_code_analysis_fails_on_findings(tmp_path, monkeypatch):
@@ -207,7 +209,7 @@ def test_findings_show_complete_fix_command(tmp_path, monkeypatch):
 
     messages = _run_and_collect_messages(ruff, monkeypatch, returncode=1)
 
-    assert '-m ruff check' in messages[-1]
+    assert re.search(r'ruff(\.exe)?\W+check', messages[-1], re.IGNORECASE)
     assert str(ruff.profile_ruff_config) in messages[-1]
     assert messages[-1].rstrip().endswith('--fix')
 

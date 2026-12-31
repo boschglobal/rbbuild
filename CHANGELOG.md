@@ -19,6 +19,7 @@ SPDX-License-Identifier: MIT
 - Manifests of format version 1 are no longer read
 - Removed the tool `concat_files`
 - Removed `rbbuild --manifest-only`, which had no effect
+- uv, CMake, Ninja, Sphinx, and ruff are no longer installed by default: use `rbbuild[tools]` (#38)
 
 ## New features
 
@@ -50,6 +51,7 @@ SPDX-License-Identifier: MIT
 - `rbbconf -s` stores numbers and booleans with their type; strings are accepted for booleans, e.g., `publish = 'False'`
 - `[rbbuild]` of profiles and the user configuration sets defaults, e.g., `actions`; the repository overrides them
 - `rbbconf -g --source-path <folder>` shows the configuration that `rbbuild` uses in a repository
+- rbbuild finds its tools without an activated venv, e.g., after `uv tool install` (#38)
 
 
 # Version 6.0 (released 2026-10-28)

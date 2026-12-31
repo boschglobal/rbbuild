@@ -158,7 +158,7 @@ used. In that case, rbbuild derives it from `requires-python` in
 [reuse](https://reuse.software/) checks that every file of the project has
 copyright and license information as defined by the REUSE specification. It is
 not run by default: add it to `sca-tools`, e.g.,
-`sca-tools = ['ruff', 'reuse']`. reuse is not installed with rbbuild: install it
+`sca-tools = ['ruff', 'reuse']`. ruff is part of `rbbuild[tools]`, reuse is not: install it
 in the venv of rbbuild (`uv pip install reuse`). If it is listed but missing,
 or if it reports findings, rbbuild ends with a non-zero error-code.
 

@@ -17,6 +17,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import Version
 
 from rbbuild.core.paths import Paths
+from rbbuild.librbb.program import require_program
 from rbbuild.librbb.term import term
 
 
@@ -136,7 +137,7 @@ class Ruff:
 
     def static_code_analysis(self):
         argv = [
-            sys.executable, '-m', 'ruff', 'check',
+            require_program('ruff'), 'check',
             *self.config_arguments(),
             '--extend-exclude', str(self.paths.build_root),
             '--extend-exclude', str(self.paths.staging_root),

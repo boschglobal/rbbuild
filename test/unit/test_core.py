@@ -135,7 +135,7 @@ def test_toolchain_python_path_absolute(tmp_path, monkeypatch):
 
 
 def test_toolchain_python_path_missing_raises(monkeypatch):
-    monkeypatch.setattr(shutil, 'which', lambda name: None)
+    monkeypatch.setattr(shutil, 'which', lambda name, path=None: None)
     with pytest.raises(FileNotFoundError, match='pypy3.10'):
         _python_toolchain(python_executable='pypy3.10').python_path
 

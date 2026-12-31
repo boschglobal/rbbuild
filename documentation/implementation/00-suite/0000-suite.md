@@ -43,9 +43,25 @@ SPDX-License-Identifier: MIT
 * Why: the test suite runs regularly on Ubuntu 26.04 with Python 3.14 only.
 * How: only these are mandatory; Ubuntu 24.04, Windows 11, and macOS are
   experimental until the suite runs on them regularly. The installation is
-  tested editable, as in the developer setup: the build backend of rbbuild
-  only builds wheels within rbbuild, and the test must not need the
-  network.
+  tested editable, as in the developer setup, because the test must not need
+  the network.
+
+
+## Tools as an extra
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-0020](../../specification/00-suite/0000-suite.md) to [SPEC-0022](../../specification/00-suite/0000-suite.md)
+* Why: uv, CMake, Ninja, Sphinx, and ruff are nine tenths of an installation
+  of rbbuild. They are often installed already, and a project that only uses
+  the build backend of rbbuild needs none of them.
+* How:
+  * One extra `tools`, not one per language: they are only installed in the
+    environment of rbbuild, not in that of a project, so unused ones do no
+    harm.
+  * `PATH` comes first, as before, so that the user decides which program is
+    used. The versions of programs in `PATH` are not checked.
+  * The group `dev` repeats the extra, because `rbbuild -FI` installs groups,
+    but no extras.
 
 
 ## Licenses of dependencies

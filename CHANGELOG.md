@@ -5,7 +5,7 @@ SPDX-FileContributor: Tolga Dalman
 SPDX-License-Identifier: MIT
 -->
 
-# Version 6.1 (not yet released)
+# Version 6.1 (released 2026-12-31)
 
 ## Breaking changes
 

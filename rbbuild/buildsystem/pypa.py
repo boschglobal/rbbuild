@@ -523,7 +523,6 @@ class PyPA:
         try:
             self.uv(
                 'build',
-                '--no-build-isolation',
                 '--out-dir', str(self.paths.build),
                 str(self.paths.source),
             )

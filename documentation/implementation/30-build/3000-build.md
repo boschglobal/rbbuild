@@ -22,6 +22,20 @@ SPDX-License-Identifier: MIT
 
   A pinned part wins over the build number of the CI.
   `RBB_PACKAGE_VERSION` replaces `version` before these rules apply.
+
+
+## Isolated build of other build backends
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-3308](../../specification/33-python/3300-python.md)
+* Why: `rbbuild -p` built with `--no-build-isolation`, so the build backend
+  had to be a dependency of the repository, although `[build-system]` names
+  it.
+* How: `uv build` creates the build environment. It takes a few tenths of a
+  second longer with a filled cache of uv; `rbbuild -FI` already built the
+  editable wheel this way. `--offline` works if the packages are in this cache.
+
+
 ## Files of other versions in the build folder
 
 * Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)

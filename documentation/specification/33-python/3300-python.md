@@ -21,3 +21,9 @@ Python packages are described in
 * [SPEC-3303] The `shared-data` of a wheel shall be stored in its `.data`
   folder, so that installers install it into the prefix of the
   environment. ([REQ-0307](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3308] A project with another build backend shall be built in an
+  isolated environment, into which uv installs the packages of `requires` of
+  `[build-system]`. They need not be installed in the environment of the
+  repository.
+  ([REQ-0301](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md),
+  [REQ-0307](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))

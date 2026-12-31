@@ -662,3 +662,44 @@ def test_pypa_install_with_uv(rbbuild, tmp_path):
     assert installed == ['app', 'dep', 'devdep']
     manifest = json.loads((rbbuild.workdir / 'obj/none-any/manifest.json').read_text())
     assert [key.split('@')[0] for key in manifest['dependencies']] == ['pkg:pypi/dep']
+_BACKEND = '''
+import tarfile, zipfile
+from pathlib import Path
+
+def _wheel(folder):
+    name = 'app-1.0-py3-none-any.whl'
+    with zipfile.ZipFile(Path(folder) / name, 'w') as archive:
+        archive.writestr('app-1.0.dist-info/METADATA', 'Metadata-Version: 2.1\\nName: app\\nVersion: 1.0\\n')
+        archive.writestr('app-1.0.dist-info/WHEEL',
+                         'Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n')
+        archive.writestr('app-1.0.dist-info/RECORD', '')
+    return name
+
+def build_wheel(folder, config_settings=None, metadata_directory=None):
+    return _wheel(folder)
+
+build_editable = build_wheel
+
+def build_sdist(folder, config_settings=None):
+    with tarfile.open(Path(folder) / 'app-1.0.tar.gz', 'w:gz') as archive:
+        archive.add('pyproject.toml', 'app-1.0/pyproject.toml')
+    return 'app-1.0.tar.gz'
+'''
+
+
+# The backend is a local wheel, so uv needs no index
+@pytest.mark.trace('SPEC-3308')
+@pytest.mark.skipif(shutil.which('uv') is None, reason='uv not available in PATH')
+def test_other_backend_is_installed_by_uv(rbbuild, tmp_path):
+    backend = _wheel(tmp_path, 'demobackend')
+    with zipfile.ZipFile(backend, 'a') as archive:
+        archive.writestr('demobackend.py', _BACKEND)
+    (rbbuild.workdir / 'pyproject.toml').write_text(
+        '[project]\nname = "app"\nversion = "1.0"\n'
+        f'\n[build-system]\nrequires = ["demobackend @ {backend.as_uri()}"]\n'
+        'build-backend = "demobackend"\n')
+
+    rbbuild.run(['-FIsbp'])
+
+    assert (rbbuild.workdir / 'obj/none-any/app-1.0-py3-none-any.whl').is_file()
+    assert not list((rbbuild.workdir / 'staging').rglob('demobackend.py'))

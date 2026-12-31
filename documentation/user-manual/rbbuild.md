@@ -645,6 +645,11 @@ files = ['$OBJ/my_component']
 ```
 
 
+# Python projects with other tools
+
+rbbuild builds projects with any build backend, e.g., hatchling. uv installs the
+backend from `requires` of `[build-system]` for the build.
+
 # Pandoc documents
 
 `rbbuild -D` builds a PDF file for every `[pandoc.<document-name>]` section

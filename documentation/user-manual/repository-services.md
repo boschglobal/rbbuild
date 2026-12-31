@@ -476,6 +476,14 @@ rbbuild --publish -C pypi
 In CI, set `RBB_CREDENTIALS=pypi:<token>`, or use
 [trusted publishing](https://docs.pypi.org/trusted-publishers/) without credentials.
 
+The channel `testpypi` uploads to [TestPyPI](https://test.pypi.org), a public copy of PyPI to try
+uploads. It has its own accounts and tokens:
+
+```shell
+rbbconf -s service.testpypi.credentials=<token>
+rbbuild --publish -C testpypi
+```
+
 Another index needs a remote service and a channel in the profile:
 
 ```toml

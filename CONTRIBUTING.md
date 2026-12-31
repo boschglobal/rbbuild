@@ -401,6 +401,14 @@ uv pip install --python /tmp/rbbuild-test obj/none-any/*.whl
 /tmp/rbbuild-test/bin/rbbuild -P standalone --version   # the version of the tag
 ```
 
+Maintainers also try the upload on [TestPyPI](https://test.pypi.org), with a token of
+TestPyPI, and check the project page there:
+
+```shell
+rbbconf -P standalone -s service.testpypi.credentials=<token>
+rbbuild -P standalone --publish -C testpypi
+```
+
 **Publish** (maintainers). A version on PyPI cannot be replaced:
 
 1. `git push origin $RBB_PACKAGE_VERSION`

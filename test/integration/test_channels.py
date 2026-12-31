@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 
 from pathlib import Path
 
@@ -757,11 +758,17 @@ def test_package_index_cannot_be_read(index, pkq_empty):
 
 
 @pytest.mark.trace('SPEC-6023')
-def test_channel_of_pypi(rbbconf_empty):
+@pytest.mark.parametrize('name, url, index_url', [
+    ('pypi', 'https://upload.pypi.org/legacy/', 'https://pypi.org/simple/'),
+    ('testpypi', 'https://test.pypi.org/legacy/', 'https://test.pypi.org/simple/'),
+])
+def test_channel_of_pypi(rbbconf_empty, name, url, index_url):
     rbbconf_empty.run(['-P', 'standalone', '-g', 'profile'])
-    console = rbbconf_empty.read_console()
-    assert '[profile.channels.pypi]' in console
-    assert 'https://upload.pypi.org/legacy/' in console
+    profile = tomllib.loads(rbbconf_empty.read_console())['profile']
+    channel = profile['channels'][name]
+    service = profile['services'][channel['remote-service']]
+    assert (channel['type'], service['type']) == ('pypi', 'pypi')
+    assert (service['url'], service['index-url']) == (url, index_url)
 
     rbbconf_empty.run(['-P', 'standalone', '-g', 'settings'])
     assert "default-channel = 'local'" in rbbconf_empty.read_console()

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+# Uploads can be tried on TestPyPI: rbbuild --publish -C testpypi. It has its
+# own accounts and tokens: rbbconf -s service.testpypi.credentials=<token>
+[profile.services.testpypi]
+type        = 'pypi'
+auth-method = 'none'
+url         = 'https://test.pypi.org/legacy/'
+index-url   = 'https://test.pypi.org/simple/'

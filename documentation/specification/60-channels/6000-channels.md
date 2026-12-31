@@ -104,5 +104,6 @@ The entries of channels and remote services are described in
   ([REQ-0612](../../requirements/06-deployment/0600-deployment.md),
   [REQ-0606](../../requirements/06-deployment/0600-deployment.md))
 * [SPEC-6023] The profile `standalone` shall contain the channel `pypi` for
-  PyPI. It shall only be used if it is selected.
+  PyPI, and `testpypi` for [TestPyPI](https://test.pypi.org), where uploads can
+  be tried. They shall only be used if they are selected.
   ([REQ-0612](../../requirements/06-deployment/0600-deployment.md))

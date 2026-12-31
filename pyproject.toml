@@ -7,7 +7,7 @@
 name            = 'rbbuild'
 version         = '6.1.dev1'
 requires-python = '>= 3.14'
-description     = 'Robert Bosch build tool'
+description     = 'Build, version, and deliver products from many repositories'
 license         = 'MIT'
 license-files   = ['LICENSE']
 readme          = 'README.md'

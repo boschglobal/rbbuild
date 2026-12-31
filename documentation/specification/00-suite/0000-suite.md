@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 # Tools and environment
 
 The actions of rbbuild are described in [rbbuild](../../user-manual/rbbuild.md),
-the installation in the [README](../../../README.md).
+the installation in the [user manual](../../user-manual/README.md).
 
 
 ## Tools

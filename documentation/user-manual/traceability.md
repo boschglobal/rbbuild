@@ -357,5 +357,5 @@ frameworks such as [Spec Kit](https://github.com/github/spec-kit) number
 their requirements per feature, e.g., `FR-001`, which does not follow the
 identifiers of rbbuild; their documents are not supported. For a comparison
 with Spec Kit and requirements tools, see
-[Traceability tools](comparison.md#traceability-tools).
+[Traceability tools](comparison.md#requirements-and-tests).
 

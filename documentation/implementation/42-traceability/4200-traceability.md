@@ -123,7 +123,7 @@ SPDX-License-Identifier: MIT
   saves assistants from reading and editing whole documents. Spec Kit numbers
   requirements per feature, e.g., `FR-001`, which does not fit `PREFIX-GGII+`;
   its documents are not supported. The user manual compares
-  [traceability tools](../../user-manual/comparison.md#traceability-tools).
+  [traceability tools](../../user-manual/comparison.md#requirements-and-tests).
 
 
 ## Items on the command line

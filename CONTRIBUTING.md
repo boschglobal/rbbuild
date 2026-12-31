@@ -366,8 +366,8 @@ We follow these principles when documenting code:
 ### Releases
 
 A release is built once, and the same files are published everywhere. The skill
-`prepare-release` in `.claude/skills` guides AI coding assistants through these
-steps.
+`prepare-release` in [.claude/skills](.claude/README.md) guides Claude Code and
+GitHub Copilot through these steps.
 
 **Prepare** (pull request):
 

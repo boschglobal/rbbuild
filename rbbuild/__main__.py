@@ -53,6 +53,7 @@ from rbbuild.package.metadata import Metadata
 from rbbuild.resolver.resolver import Resolver
 from rbbuild.service.ci.manager import CIManager
 from rbbuild.service.repository.manager import RepositoryManager, check_upload_permission
+from rbbuild.service.repository.package_index import index_files
 from rbbuild.service.repository.repository import VersionConflictError
 from rbbuild.service.utility import bump_conflict_version
 from rbbuild.sourcedir.staging_folder import StagingFolder
@@ -548,10 +549,17 @@ class RBBuildMain:
                 pkgman.publish(pkg)
 
 
+    # Raises before any channel is changed
+    def _check_index(self, channel: Channel):
+        pkg = copy(self.mypkg)
+        pkg.channel = channel
+        index_files(pkg)
+
+
     # Publishes to the selected channel (-C, RBB_CHANNEL, branch-pattern or
     # the default channel) and its publish-also channels: repository channels
-    # first, as a version conflict there changes the version; install
-    # channels next.
+    # first, as a version conflict there changes the version; package indexes
+    # and install channels next.
     @inject
     def publish(
         self,
@@ -567,10 +575,13 @@ class RBBuildMain:
         channels = [channel_factory(name=name, for_dependencies=False) for name in names]
         for channel in channels:
             check_upload_permission(channel)
-        repositories = [c for c in channels if not c.is_install]
+        indexes = [c for c in channels if c.is_index is True]
+        repositories = [c for c in channels if not c.is_install and c.is_index is not True]
         installs = [c for c in channels if c.is_install]
 
         self._load_pkg_for_publish(paths, manifest)
+        for channel in indexes:
+            self._check_index(channel)
         while True:
             try:
                 for channel in repositories:
@@ -588,7 +599,7 @@ class RBBuildMain:
                 self.package()
                 self._load_pkg_for_publish(paths, manifest)
 
-        for channel in installs:
+        for channel in [*indexes, *installs]:
             self._publish_to(channel)
 
 

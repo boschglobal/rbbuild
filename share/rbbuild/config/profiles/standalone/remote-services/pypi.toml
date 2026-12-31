@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+# Python packages on PyPI, for rbbuild --publish -C pypi. The credentials are a
+# token of PyPI: rbbconf -s service.pypi.credentials=<token>
+[profile.services.pypi]
+type        = 'pypi'
+auth-method = 'none'
+url         = 'https://upload.pypi.org/legacy/'
+index-url   = 'https://pypi.org/simple/'

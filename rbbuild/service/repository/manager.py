@@ -26,6 +26,7 @@ from rbbuild.service.installer import Installer
 from rbbuild.service.remote_service import AuthMethod, truststore_from_config
 from rbbuild.service.utility import matches_localversion, version_sort_function
 
+from .package_index import index_files
 from .repository import Repository
 
 
@@ -240,6 +241,10 @@ class RepositoryManager:
                     raise SyntaxError(
                         f'[profile.channels.{channel.name}]: redirect-repos names the install channel {chname}, which cannot be read'
                     )
+                if ch.is_index is True:
+                    raise SyntaxError(
+                        f'[profile.channels.{channel.name}]: redirect-repos names the package index {chname}, which cannot be read'
+                    )
                 if ch:
                     packages.extend(list(self._search_in_channel(pkg, ch, light=light)))
 
@@ -402,6 +407,9 @@ class RepositoryManager:
             return
         service = self.service(pkg.channel)
         self._check_connection(service)
+        if pkg.channel.is_index is True:
+            yield from service.publish(index_files(pkg))
+            return
         all_components = [*pkg.components]
         if pkg.manifest:
             all_components.append(pkg.manifest)
@@ -443,6 +451,8 @@ class RepositoryManager:
     def delete(self, pkg: Package):
         if pkg.channel.is_install:
             raise SyntaxError(f'Channel {pkg.channel.name} is an install channel: packages cannot be deleted from it')
+        if pkg.channel.is_index is True:
+            raise SyntaxError(f'Channel {pkg.channel.name} is a package index: packages cannot be deleted from it')
         if pkg.channel.permissions != 'delete':
             raise PermissionError(f'No permission to delete from {term.bright_white(pkg.channel.name)}: maximum permission level is set to {term.red(pkg.channel.permissions)}')
 

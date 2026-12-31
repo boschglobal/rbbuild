@@ -184,6 +184,10 @@ class PromoteMain:
                 raise RuntimeError('Source and destination channels are the same')
             if source_channel.is_install:
                 raise RuntimeError(f'Install channel {chin} cannot be a source of promote')
+            for channel in (source_channel, target_channel):
+                if channel.is_index:
+                    raise RuntimeError(f'Channel {channel.name} is a package index: only '
+                                       'rbbuild --publish can use it')
             if target_channel.is_install and args.all_packages:
                 raise RuntimeError(f'Install channel {chout}: --all-packages is not supported')
 

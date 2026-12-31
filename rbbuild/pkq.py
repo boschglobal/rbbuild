@@ -437,7 +437,7 @@ class PackageQueryMain:
             raise RuntimeError('One or more parent packages could not be found')
 
 
-    # Install channels are sinks: they cannot be queried
+    # Install channels and package indexes are sinks: they cannot be queried
     @inject
     def _check_selected_channels(
         self,

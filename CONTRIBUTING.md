@@ -413,7 +413,12 @@ rbbuild -P standalone --publish -C testpypi
 1. `git push origin $RBB_PACKAGE_VERSION`
 2. Create a GitHub release of the tag, with the wheel, the source distribution,
    the manifest, and the SBOM of `obj/none-any`.
-3. `uv publish obj/none-any/*.whl obj/none-any/*.tar.gz`
+3. Upload the wheel and the source distribution to PyPI, with a token of PyPI:
+
+   ```shell
+   rbbconf -P standalone -s service.pypi.credentials=<token>
+   rbbuild -P standalone --publish -C pypi
+   ```
 
 **Next version** (pull request), right after the release: increase `version` in
 `pyproject.toml` and add the suffix, e.g., `6.2.dev1`, and add a section "(not yet

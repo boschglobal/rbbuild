@@ -31,6 +31,19 @@ dependencies = [
     'jinja2>=3.1',
 ]
 
+keywords = [
+    'build',
+    'packaging',
+    'dependency-management',
+    'multi-repo',
+    'cmake',
+    'cpp',
+    'embedded',
+    'sbom',
+    'requirements',
+    'traceability',
+]
+
 classifiers = [
     'Development Status :: 5 - Production/Stable',
     'Intended Audience :: Developers',
@@ -55,7 +68,10 @@ rbreq        = 'rbbuild.rbreq:run'
 
 
 [project.urls]
-sourcecode = 'https://github.com/boschglobal/rbbuild/'
+Documentation = 'https://github.com/boschglobal/rbbuild/tree/main/documentation/user-manual'
+Changelog     = 'https://github.com/boschglobal/rbbuild/blob/main/CHANGELOG.md'
+Issues        = 'https://github.com/boschglobal/rbbuild/issues'
+Source        = 'https://github.com/boschglobal/rbbuild'
 
 
 [project.optional-dependencies]

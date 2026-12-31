@@ -22,6 +22,14 @@ SPDX-License-Identifier: MIT
 
   A pinned part wins over the build number of the CI.
   `RBB_PACKAGE_VERSION` replaces `version` before these rules apply.
+## Files of other versions in the build folder
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-5014](../../specification/50-packaging/5030-python.md)
+* Why: the wheel was the last file by name, so after building 1.9.0, the
+  manifest of 1.10.0 listed the wheel of 1.9.0.
+* How: the newest file is the one that uv just built. The name is not
+  predicted, because each backend normalizes the name and the version itself.
 
 
 ## Packages without toolchain

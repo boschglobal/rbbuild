@@ -340,6 +340,34 @@ def test_pypa_components_of_other_backend(pypa_mocked, rbbuild, monkeypatch):
     assert components['sdist'] == 'testproject-1.0.tar.gz'
 
 
+# Files of other versions in the build folder are not packaged, whatever the
+# order of their names
+@pytest.mark.trace('SPEC-5014')
+@pytest.mark.parametrize('versions', [('1.9.0', '1.10.0'), ('1.10.0', '1.9.0')])
+def test_pypa_components_of_rebuilt_version(pypa_mocked, rbbuild, monkeypatch, versions):
+    from rbbuild.buildsystem import pypa as pypa_mod
+
+    def uv(self, *args, **kwargs):
+        if args[0] == 'build':
+            out_dir = Path(args[args.index('--out-dir') + 1])
+            for suffix in ('-py3-none-any.whl', '.tar.gz'):
+                (out_dir / f'testproject-{version}{suffix}').write_bytes(b'')
+
+    monkeypatch.setattr(pypa_mod.PyPA, 'uv', uv)
+    monkeypatch.setattr(pypa_mod.PyPA, 'build', lambda self, target=None, njobs=None: None)
+    template = _PYPROJECT_TOML.replace('rbbuild.buildsystem.build', 'setuptools.build_meta')
+    for version in versions:
+        (rbbuild.workdir / 'pyproject.toml').write_text(
+            template.replace('version = "1.0"', f'version = "{version}"'))
+        rbbuild.run(['-Isbp'])
+
+    manifest = json.loads(
+        (rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json').read_text())
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert components['wheel'] == f'testproject-{versions[-1]}-py3-none-any.whl'
+    assert components['sdist'] == f'testproject-{versions[-1]}.tar.gz'
+
+
 # ---------------------------------------------------------------------------
 # rbbuild-native Python packaging (build-backend = rbbuild.buildsystem.build)
 #

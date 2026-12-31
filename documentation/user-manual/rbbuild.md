@@ -650,6 +650,26 @@ files = ['$OBJ/my_component']
 rbbuild builds projects with any build backend, e.g., hatchling. uv installs the
 backend from `requires` of `[build-system]` for the build.
 
+The other way round, pip and uv can build projects that use the backend of
+rbbuild:
+
+```toml
+[build-system]
+requires      = ['rbbuild']
+build-backend = 'rbbuild.buildsystem.build'
+```
+
+```shell
+uv build
+uv build -C component=<name>    # if there are several [packaging] sections of type python
+```
+
+* The version is `version` of `pyproject.toml` as it is, without the digits that
+  rbbuild generates.
+* The packages are read from `pyproject.toml`, not from `rbbuild.toml`.
+* Wheels with compiled code need `rbbuild -sbp`.
+
+
 # Pandoc documents
 
 `rbbuild -D` builds a PDF file for every `[pandoc.<document-name>]` section

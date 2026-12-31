@@ -51,6 +51,7 @@ SPDX-License-Identifier: MIT
 - `rbbconf -s` stores numbers and booleans with their type; strings are accepted for booleans, e.g., `publish = 'False'`
 - `[rbbuild]` of profiles and the user configuration sets defaults, e.g., `actions`; the repository overrides them
 - `rbbconf -g --source-path <folder>` shows the configuration that `rbbuild` uses in a repository
+- Projects with the build backend of rbbuild can be built with `uv build` and `pip install` (#38)
 - `rbbuild -p` installs the build backend of a Python project itself, e.g., hatchling (#38)
 - rbbuild finds its tools without an activated venv, e.g., after `uv tool install` (#38)
 

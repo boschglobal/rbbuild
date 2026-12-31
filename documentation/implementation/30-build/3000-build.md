@@ -36,6 +36,23 @@ SPDX-License-Identifier: MIT
   editable wheel this way. `--offline` works if the packages are in this cache.
 
 
+## Build backend for other build frontends
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-3304](../../specification/33-python/3300-python.md) to [SPEC-3307](../../specification/33-python/3300-python.md)
+* Why: `pip install` and `uv build` failed for projects with the build backend
+  of rbbuild, also for its own source distribution, which had no
+  `pyproject.toml`.
+* How:
+  * `_Frontend` stands in for `PyPA` and only reads `pyproject.toml`, so both
+    ways share the code that writes the files. A profile is not needed.
+  * The generated digits of the version depend on the day and the CI. Standard
+    tools expect the static version of `pyproject.toml`, so it is used as it
+    is. A source distribution keeps its version, so that its wheel fits it.
+  * A separate package for the backend was rejected: without the tools,
+    rbbuild itself is small enough.
+
+
 ## Files of other versions in the build folder
 
 * Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)

@@ -21,6 +21,24 @@ Python packages are described in
 * [SPEC-3303] The `shared-data` of a wheel shall be stored in its `.data`
   folder, so that installers install it into the prefix of the
   environment. ([REQ-0307](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3304] The build backend `rbbuild.buildsystem.build` shall build the
+  source distribution and the wheel of a `pyproject.toml` when a standard build
+  frontend calls it, e.g., `uv build` or `pip install`. It shall need neither a
+  profile nor the extras of rbbuild.
+  ([REQ-0322](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3305] When a build frontend calls the build backend, the version shall
+  be that of `PKG-INFO` in an unpacked source distribution, else `version` of
+  `[project]` without generated digits.
+  ([REQ-0322](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3306] When a build frontend calls the build backend for a project with
+  several `[packaging.<name>]` sections of type `python`, the configuration
+  setting `component` shall select one, e.g., `uv build -C component=<name>`.
+  Without it, the build shall fail and name the sections.
+  ([REQ-0322](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3307] When a build frontend calls the build backend for a section with
+  `platform-specific = true`, the build shall fail and name `rbbuild -sbp`,
+  because the compiled code comes from other build tools.
+  ([REQ-0322](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
 * [SPEC-3308] A project with another build backend shall be built in an
   isolated environment, into which uv installs the packages of `requires` of
   `[build-system]`. They need not be installed in the environment of the

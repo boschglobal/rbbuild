@@ -329,17 +329,14 @@ def test_build_sdist_pkg_info_contains_readme(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# build_sdist — raises without rbbuild backend
+# build_sdist — called by a build frontend
 # ---------------------------------------------------------------------------
 
-def test_build_sdist_raises_without_config(tmp_path):
-    with pytest.raises(NotImplementedError):
-        build_sdist(str(tmp_path), config_settings=None)
-
-
-def test_build_sdist_raises_without_rbbuild_key(tmp_path):
-    with pytest.raises(NotImplementedError):
-        build_sdist(str(tmp_path), config_settings={'package_name': 'x'})
+def test_build_sdist_without_python_section(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'pyproject.toml').write_text('[project]\nname = "x"\nversion = "1.0"\n')
+    with pytest.raises(ValueError, match='type python'):
+        build_sdist(str(tmp_path))
 
 
 # ---------------------------------------------------------------------------
@@ -399,17 +396,14 @@ def test_build_sdist_stores_at_source_path(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# build_wheel — raises without rbbuild backend
+# build_wheel — called by a build frontend
 # ---------------------------------------------------------------------------
 
-def test_build_wheel_raises_without_config(tmp_path):
-    with pytest.raises(NotImplementedError):
-        build_wheel(str(tmp_path), config_settings=None)
-
-
-def test_build_wheel_raises_without_rbbuild_key(tmp_path):
-    with pytest.raises(NotImplementedError):
-        build_wheel(str(tmp_path), config_settings={'package_name': 'x'})
+def test_build_wheel_without_python_section(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'pyproject.toml').write_text('[project]\nname = "x"\nversion = "1.0"\n')
+    with pytest.raises(ValueError, match='type python'):
+        build_wheel(str(tmp_path))
 
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 import base64
+import email.parser
 import hashlib
 import io
 import re
@@ -12,11 +13,18 @@ import tomllib
 import zipfile
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from packaging.licenses import (
     InvalidLicenseExpression,
     canonicalize_license_expression,
 )
+from packaging.version import Version
+
+from rbbuild.container.config_keys import internal_keys
+from rbbuild.package.metadata import Metadata
+
+from .packaging import Packaging
 
 
 # Used if [project] has no license-files (PEP 639).
@@ -28,10 +36,75 @@ def _pycache_filter(tarinfo):
     return None if '__pycache__' in Path(tarinfo.name).parts else tarinfo
 
 
-# Validates config_settings and returns (pypa, cname, comp, multi_wheel).
+# The version of a build that rbbuild does not control: a source distribution
+# keeps its version, and a repository has the version that it declares,
+# because standard tools expect the static version of pyproject.toml.
+class _FrontendMetadata(Metadata):
+    @property
+    def version(self) -> Version:
+        pkg_info = self.source_path / 'PKG-INFO'
+        if pkg_info.is_file():
+            message = email.parser.Parser().parsestr(pkg_info.read_text(encoding='utf-8'))
+            return Version(message['Version'])
+        return self._declared_version
+
+
+# Stands in for PyPA if a build frontend, e.g., pip or uv, calls the backend.
+# PEP 517 runs it in the root folder of the project.
+class _Frontend:
+    def __init__(self):
+        source = Path.cwd()
+        self.pyproject_toml = tomllib.loads(
+            (source / 'pyproject.toml').read_text(encoding='utf-8'))
+        project = self.pyproject_toml.get('project', {})
+        sections = self.pyproject_toml.get('tool', {}).get('rbbuild', {}).get('packaging', {})
+        self.paths = SimpleNamespace(source=source)
+        self.metadata = _FrontendMetadata(project, None, source_path=source)
+        self.requirements = project.get('dependencies', [])
+        self.optional_requirements = project.get('optional-dependencies', {})
+        self.packaging = Packaging(
+            {_section_name(name): internal_keys(comp) for name, comp in sections.items()},
+            self.paths)
+
+
+    # Same as _get_config(), for the section that the frontend selects
+    def config(self, component: str) -> tuple:
+        sections = {name: comp for name, comp in self.packaging.items()
+                    if comp.get('type') == 'python'}
+        names = ', '.join(sections)
+        if not sections:
+            raise ValueError('pyproject.toml has no section '
+                             '[tool.rbbuild.packaging.<name>] of type python')
+        if component is None and len(sections) > 1:
+            raise ValueError('Select one of the packages with the configuration setting '
+                             f'component, e.g., -C component=<name>: {names}')
+        cname = _section_name(component) if component else next(iter(sections))
+        if cname not in sections:
+            raise ValueError(f'Unknown component {component}, expected: {names}')
+        comp = sections[cname]
+        if comp.get('platform_specific') or _uses_build_results(comp):
+            raise ValueError(f'[packaging.{cname}] contains results of other build tools. '
+                             'Build it with: rbbuild -sbp')
+        return self, cname, comp, len(sections) > 1
+
+
+# Names of sections as in the configuration of rbbuild
+def _section_name(name: str) -> str:
+    return re.sub(r'[-.]+', '_', name).lower()
+
+
+# True for files of $OBJ, $STAGING, and $DOCUMENTATION
+def _uses_build_results(comp: dict) -> bool:
+    entries = [*comp.get('files', []), *comp.get('shared_data', [])]
+    return any((entry.get('src', '') if isinstance(entry, dict) else entry).startswith('$')
+               for entry in entries)
+
+
+# Returns (pypa, cname, comp, multi_wheel)
 def _get_config(config_settings):
-    if not config_settings or 'rbbuild_python_backend' not in config_settings:
-        raise NotImplementedError('This build backend only works with rbbuild!')
+    config_settings = config_settings or {}
+    if 'rbbuild_python_backend' not in config_settings:
+        return _Frontend().config(config_settings.get('component'))
     return (
         config_settings['rbbuild_python_backend'],
         config_settings['package_name'],
@@ -235,9 +308,11 @@ def build_sdist(sdist_directory, config_settings=None):
             tar.add(fname, arcname=str(Path(archive_prefix) / fname), filter=_pycache_filter)
 
         added = [Path(fname) for fname, _strip, _dest in [*files, *shared_data]]
-        for rel in license_files:
+        source = Path(pypa.paths.source)
+        pyproject = ['pyproject.toml'] if (source / 'pyproject.toml').is_file() else []
+        for rel in [*pyproject, *license_files]:
             if not any(Path(rel).is_relative_to(path) for path in added):
-                tar.add(Path(pypa.paths.source) / rel,
+                tar.add(source / rel,
                         arcname=str(Path(archive_prefix) / rel))
 
     return sdist_path.name
@@ -267,7 +342,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
             entries.append((item, (Path(dest) / rel).as_posix() if dest else rel.as_posix()))
 
     wheel_tag, purelib = _wheel_tag(
-        cname, comp, config_settings.get('toolchain'), [arcname for _, arcname in entries])
+        cname, comp, (config_settings or {}).get('toolchain'), [arcname for _, arcname in entries])
     whl_path  = wheel_directory / f'{name}-{version}-{wheel_tag}.whl'
 
     project       = pypa.pyproject_toml.get('project', {})

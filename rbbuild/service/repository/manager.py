@@ -72,6 +72,7 @@ class RepositoryManager:
         self.selected_channel = selected_channel
         self.target_toolchain = target_toolchain
         self.op_mode = op_mode
+        self._refreshed = set() if op_mode.refresh_cache is True else None
         self._cache_provider = cache_provider
         self._providers = providers
         self._services_config = services_config
@@ -119,7 +120,17 @@ class RepositoryManager:
         if 'user_options' in parameters:
             kwargs['user_options'] = Options(user)
 
-        return provider(**kwargs)
+        service = provider(**kwargs)
+        service.refreshed = self._refreshed
+        service.offline = self.op_mode.offline is True and service.needs_connection
+        return service
+
+
+    # Uploads and deletions cannot use the cache instead of the server
+    def _check_connection(self, service: Repository):
+        if service.offline is True:
+            raise ConnectionError(
+                f'{service.channel.name} cannot be changed with --offline')
 
 
     #  This method searches for packages specified by Package constraints
@@ -321,6 +332,8 @@ class RepositoryManager:
 
     def list_package_names(self, channel: Channel=None) -> Iterator[str]:
         service = self.service(channel)
+        if service.offline is True:
+            service = service.cache
         for pkgname in service.list_package_names(pattern=None):
             yield pkgname
 
@@ -332,7 +345,9 @@ class RepositoryManager:
         suffix = '-manifest.json'
 
         cached_fnames = set(service.cache.list_manifest_names(name, version))
-        remote_fnames = set(service.list_manifest_names(name, version))
+        remote_fnames = set()
+        if service.offline is not True:
+            remote_fnames = set(service.list_manifest_names(name, version))
 
         results = {}  # canonical → (fname, tc_or_None)
         for fname in cached_fnames | remote_fnames:
@@ -360,12 +375,17 @@ class RepositoryManager:
             yield canonical
 
 
+    # keep_cached: do not download files of the cache again with -f. An
+    # installed version may not be on the server anymore.
     def download(
         self,
         pkg: Package,
         progress_cb: Optional[Callable[[int, int], None]] = None,
+        keep_cached: bool = False,
     ) -> Iterator[Component]:
         service = self.service(pkg.channel)
+        if keep_cached:
+            service.refreshed = None
         if progress_cb:
             service.progress_cb = progress_cb
         for component in service.find_components(pkg=pkg):
@@ -381,6 +401,7 @@ class RepositoryManager:
             yield from self.deploy(pkg, pkg.channel, pkg.components)
             return
         service = self.service(pkg.channel)
+        self._check_connection(service)
         all_components = [*pkg.components]
         if pkg.manifest:
             all_components.append(pkg.manifest)
@@ -415,6 +436,7 @@ class RepositoryManager:
             for component in installer.files(components):
                 term.info(f'[{term.yellow("x")}] {component.filename} \u2192 {channel.name} ({term.cyan("dry run")})')
             return
+        self._check_connection(service)
         yield from installer.install(pkg.name, pkg.version, components)
 
 
@@ -429,6 +451,7 @@ class RepositoryManager:
             return
 
         service = self.service(pkg.channel)
+        self._check_connection(service)
         service.delete(name=pkg.name, version=pkg.version)
 
 
@@ -447,6 +470,7 @@ class RepositoryManager:
 
         src_service = self.service(pkg.channel)
         dst_service = self.service(destination_channel)
+        self._check_connection(dst_service)
 
         manifest_filename = dst_service.manifest.make_filename(
             name=pkg.name,

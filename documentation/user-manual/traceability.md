@@ -20,6 +20,9 @@ requirements refined: 15/24
 specification referenced by tests: 20/44
 ```
 
+[rbreq](rbreq.md) shows, searches, tests, and edits single items on the command
+line.
+
 
 ## Example
 
@@ -113,6 +116,8 @@ e.g., `[REQ-0101](../../requirements/01-ui/0100-devices.md)`, so that readers
 can follow it. A link must point to that file; an anchor after `#` is not
 checked. The trace documents of rbbuild use links for all references.
 
+Items of [packages](#several-repositories) are referenced without link.
+
 Identifiers in code blocks are ignored, so that documents can show
 examples.
 
@@ -132,6 +137,7 @@ their refinement or tests.
 
 Identifiers are never renumbered or reused. When an item is dropped, its
 identifier is listed in `retired` of the document (see Configuration).
+`rbreq <ID> --retire` does both.
 
 
 ## File and folder names
@@ -223,7 +229,8 @@ complete.
 
 `rbbuild -T` writes the report to
 `obj/<tcid>/Testing/trace/trace.md` (Markdown) and
-`obj/<tcid>/Testing/trace/trace.json` (for CI tools). It names the package
+`obj/<tcid>/Testing/trace/trace.json` (for CI tools and
+[other repositories](#several-repositories)). It names the package
 version and has a table per document:
 
 ```
@@ -264,9 +271,9 @@ links (`https://` or `http://`) in the text of each item in a column
 
 ### Test results
 
-The report lists the tests that reference an item, not their results: the
-trace check does not run the tests, and `rbbuild -D` may run before
-`rbbuild -T`. A report in a published package is still backed by passing
+The report `trace.md` lists the tests that reference an item, not their
+results: the trace check does not run the tests, and `rbbuild -D` may run
+before `rbbuild -T`. A report in a published package is still backed by passing
 tests, because `rbbuild --publish` runs only after `rbbuild -T` passed in
 the same pipeline. This holds if:
 
@@ -274,6 +281,31 @@ the same pipeline. This holds if:
 * the documents are distributed with the package only. A PDF of a local
   `rbbuild -D`, e.g., for a review, shows the references of the sources,
   whether their tests pass or not.
+
+`trace.json` contains the results of the last test run in `results`: `passed`,
+`failed`, `skipped`, or `unknown`, e.g., if the test file was changed after the
+run. List `trace` after `pytest` and `ctest` in `test-tools`, so that the
+results are up to date. A test with a `trace:` comment gets the result of the
+whole run, because the comment does not name its test.
+
+
+## Several repositories
+
+Requirements, code, and tests can be in separate repositories. Each repository
+publishes `trace.json` as the component `trace` of its package, and other
+repositories depend on this package. The example
+[traceability-multi-repo](../examples/traceability-multi-repo/README.md)
+explains the workflow and the configuration of all repositories.
+
+* A code repository lists the packages in `packages`. Its items and tests can
+  then reference the items of the packages.
+* A release repository also sets `consolidate = true`. `rbbuild -T` then fails
+  if
+  * a mandatory item is neither refined nor verified by a passed test, or has no
+    passed test although its document has `tested = true`;
+  * a test of any package failed;
+  * a package was checked with another text of an item than the one in the
+    release, or references an unknown or retired item.
 
 
 ## Configuration
@@ -283,6 +315,16 @@ the same pipeline. This holds if:
 * `tests`: list of folders with tests that reference items (default:
   `['test']`).
 * `marker`: name of the pytest marker (default: `trace`).
+* `packages`: list of dependencies whose documents are used, e.g.,
+  `['booking_requirements']`. These are names only: the version and
+  `components=trace` belong to the entry in
+  [dependencies](rbbuild.toml.md#dependencies-and-dependencies). In `refines`,
+  a document of a package is named `<package>:<document>`.
+* `consolidate`: if `true`, the items of all packages are checked together, for
+  a release (default: `false`).
+* `accepted-gaps`: table of the items that a release accepts without refinement
+  or passed test, with the reason, e.g., `REQ-0004 = 'Planned for 2.0'`. Entries
+  that are not needed are a finding.
 * `test-files`: list of file name patterns of tests with `trace:` comments
   (default: `['*.py', 'CMakeLists.txt', '*.cmake', '*.c', '*.cc', '*.cpp',
   '*.cxx', '*.h', '*.hh', '*.hpp']`).
@@ -307,18 +349,10 @@ The order of the documents is the order of the trace report.
 
 ## AI coding assistants
 
-AI coding assistants follow the rules of the repository, e.g., in
-`AGENTS.md` or `CLAUDE.md`. Rules that keep the documents traceable:
+For rules that keep the documents traceable, see
+[AI coding assistants](ai-assistants.md#requirements-and-specification).
 
-* Ask before adding or changing requirements. Every new item gets a new
-  identifier; identifiers are never renumbered or reused. Dropped
-  identifiers are listed in `retired`.
-* Each specification item names the requirements it refines.
-* Tests reference the items they verify with the marker or a `trace:`
-  comment.
-* Run `rbbuild -T` with `trace` in `test-tools` before a change is done.
-
-For an example, see `AGENTS.md` of rbbuild. Spec-driven development
+Spec-driven development
 frameworks such as [Spec Kit](https://github.com/github/spec-kit) number
 their requirements per feature, e.g., `FR-001`, which does not follow the
 identifiers of rbbuild; their documents are not supported. For a comparison

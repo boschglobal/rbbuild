@@ -58,9 +58,19 @@ This folder caches files as follows:
   in cached downloads rather than actual networking file transfer from
   Artifactory.
 
-The caching mechanism can be overriden by adding the `-f` parameter, e.g.,
-`rbbuild -f -F` will always download the manifest.json and the actual data
-from Artifactory and ignore the cache.
+`rbbuild -f -F` downloads the manifest.json and the files of all dependencies
+again and replaces them in the cache.
+
+With `--offline`, `rbbuild`, `pkq`, `promote`, and `rbreq` only use the packages,
+versions, and package lists of this cache:
+
+* A package or file that is not in the cache is an error. Run `rbbuild -FI` with a
+  connection before.
+* Channels on a server cannot be changed, e.g., with `--publish`. Channels of a
+  [local file service](repository-services.md) can still be used.
+* `pkq` cannot query Jira or a git service.
+* uv and npm also run offline and use their own caches. Container engines may
+  still download base images.
 
 
 ## Actions

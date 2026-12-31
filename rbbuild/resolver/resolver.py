@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from rbbuild.package.package import Package
-from rbbuild.core.runtime_settings import OperationMode
+from rbbuild.core.runtime_settings import OperationMode, not_found_hint
 from rbbuild.librbb.term import term
 from rbbuild.service.repository.manager import RepositoryManager
 from rbbuild.service.utility import matches_localversion, version_sort_function
@@ -64,6 +64,13 @@ class Resolver:
         return True
 
 
+    def _not_found_message(self, pkg_in: Package) -> str:
+        message = f'Could not resolve {pkg_in}'
+        if pkg_in.toolchain:
+            message += f' ({pkg_in.toolchain})'
+        return message + not_found_hint(self.op_mode)
+
+
     # transitive: if set to True, transitive dependencies will also be returned
     # skip_build_only: skip dependencies that are build_only or have traverse=False if True
     def run(
@@ -88,10 +95,7 @@ class Resolver:
                 for pkg in self.repoman.search(pkg=pkg_in):
                     break
                 if not pkg:
-                    err_msg = f'Could not resolve {pkg_in}'
-                    if pkg_in.toolchain:
-                        err_msg += f' ({pkg_in.toolchain})'
-                    problems.append(err_msg)
+                    problems.append(self._not_found_message(pkg_in))
                     continue
 
                 resolved_fixed.append((pkg_in, pkg))
@@ -249,10 +253,7 @@ class Resolver:
 
             # Final check
             if not pkg:
-                err_msg = f'Could not resolve {pkg_in}'
-                if pkg_in.toolchain:
-                    err_msg += f' ({pkg_in.toolchain})'
-                problems.append(err_msg)
+                problems.append(self._not_found_message(pkg_in))
 
 
         for warning in warnings:

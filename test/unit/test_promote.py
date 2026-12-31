@@ -28,7 +28,7 @@ from rbbuild.service.repository.manager import RepositoryManager
 def _op_mode(**kwargs) -> OperationMode:
     defaults = dict(
         debug=False, verbose=False, force=False, ignore_errors=False,
-        dry_run=False, offline=False, manifest_only=False, transitive=True,
+        dry_run=False, offline=False, transitive=True,
     )
     defaults.update(kwargs)
     return OperationMode(**defaults)
@@ -731,6 +731,8 @@ def test_main_range_open_start(monkeypatch):
 
 # Minimal stand-in for an Artifactory service used in promote tests.
 class _FakeService:
+    offline = False
+
     def __init__(self, url, tmpdir=None):
         self.url = url
         self.tmpdir = tmpdir

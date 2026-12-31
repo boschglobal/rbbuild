@@ -478,6 +478,33 @@ def test_new_version_replaces_files(store):
     assert (store.staging() / 'new.txt').exists()
 
 
+# The server does not have the installed version anymore
+@pytest.mark.trace('SPEC-2203')
+def test_update_of_deleted_version(store):
+    old = {'old.tar.gz': {'b/old.txt': 'old'}, 'old_plain.txt': 'old'}
+    store.publish('b', '1.0.0.1', files=old)
+    store.install(['b'])
+    assert (store.staging() / 'b/old.txt').exists()
+    store.rbbuild.run(['--delete', 'b-1.0.0.1'])
+    store.publish('b', '2.0.0.1', files={'new.tar.gz': {'b/new.txt': 'new'}})
+
+    assert store.install(['b'], keep=True) == {'b': '2.0.0.1'}
+    assert (store.staging() / 'b/new.txt').exists()
+    assert not (store.staging() / 'b/old.txt').exists()
+    assert not (store.staging() / 'old_plain.txt').exists()
+
+
+# The deleted version is still in the cache
+@pytest.mark.trace('SPEC-2204')
+def test_deleted_version_in_cache(store):
+    store.publish('b', '1.0.0.1')
+    store.publish('b', '2.0.0.1')
+    assert store.install(['b']) == {'b': '2.0.0.1'}
+    store.rbbuild.run(['--delete', 'b-2.0.0.1'])
+
+    assert store.install(['b']) == {'b': '1.0.0.1'}
+
+
 @pytest.mark.trace('SPEC-2204')
 @pytest.mark.parametrize('dist_path', [None, 'dist'])
 def test_download_cache(store, requests_mock, monkeypatch, tmp_path, dist_path):
@@ -498,6 +525,49 @@ def test_download_cache(store, requests_mock, monkeypatch, tmp_path, dist_path):
             if request.method == 'GET'] == [url]
     assert any(cache.rglob('tool-1.2.tar.gz'))
     assert any(cache.rglob('b-1.0.0.1-manifest.json'))
+
+
+# The server has other content than the cache. Each file is only downloaded
+# once per call, although -FI resolves and reads the packages twice.
+@pytest.mark.trace('SPEC-2205')
+@pytest.mark.parametrize('options, is_new', [
+    (['-fF'], True),
+    (['-fFI'], True),
+    (['-F'], False),
+    (['-fI'], False),
+])
+def test_forced_download(store, requests_mock, options, is_new):
+    url = 'https://example.com/files/tool-1.2.tar.gz'
+    server = requests_mock.get(url, content=_tar_gz({'tool/README': 'old'}))
+    store.publish('b', '1.0.0.1')
+    store.install([url, 'b'])
+    cache = store.rbbuild.user_home / '.cache/rbbuild/dist'
+    archive = next(cache.rglob('tool-1.2.tar.gz'))
+    manifest = next(cache.rglob('b-1.0.0.1-manifest.json'))
+    component = next(cache.rglob('b.tar.gz'))
+    old = archive.read_bytes()
+    published = manifest.read_text()
+    manifest.write_text(published + '\n')
+    component.write_bytes(old)
+    new = _tar_gz({'tool/README': 'new'})
+    server = requests_mock.get(url, content=new)
+
+    store.rbbuild.run(options)
+
+    assert server.call_count == (1 if is_new else 0)
+    assert archive.read_bytes() == (new if is_new else old)
+    assert manifest.read_text() == (published if is_new else published + '\n')
+    assert (component.read_bytes() != old) == is_new
+
+
+@pytest.mark.trace('SPEC-2205')
+def test_forced_download_of_update(store):
+    store.publish('b', '1.0.0.1')
+    store.install(['b'])
+    store.publish('b', '2.0.0.1')
+    shutil.rmtree(next(path for path in store.root.rglob('1.0.0.1') if path.is_dir()))
+
+    assert store.install(['b-2.0.0.1'], '-f', keep=True) == {'b': '2.0.0.1'}
 
 
 @pytest.mark.trace('SPEC-2401')

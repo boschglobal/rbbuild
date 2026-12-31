@@ -16,8 +16,19 @@ class OperationMode:
     ignore_errors: bool
     dry_run: bool
     offline: bool
-    manifest_only: bool
     transitive: bool
+    refresh_cache: bool = False    # download files again that are in the cache
+
+
+# End of a message about a package that was not found
+def not_found_hint(op_mode: OperationMode) -> str:
+    return ' in the download cache (--offline)' if op_mode.offline is True else ''
+
+
+# For services that have no cache
+def check_online(op_mode: OperationMode, service: str):
+    if op_mode.offline is True:
+        raise ConnectionError(f'{service} cannot be used with --offline')
 
 
 # result of compare_packages()

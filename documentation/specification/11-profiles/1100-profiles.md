@@ -36,3 +36,11 @@ Profiles are described in [rbbconf](../../user-manual/rbbconf.md#profiles).
   be named by its package and its version; a profile of the user by its
   name and `profile-version`, and a profile of rbbuild with the version of
   rbbuild. ([REQ-0106](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))
+* [SPEC-1107] The on/off settings of profiles and of the user configuration
+  shall be `true` or `false`. A string with one of these words in upper or
+  lower case, e.g., `'False'`, and `1` or `0`, also as a string, shall be
+  accepted as well, since published profiles may contain them. Any other value
+  shall be an error that names the setting. `rbbconf -s` shall still be able to
+  correct such a value of the user configuration.
+  ([REQ-0102](../../requirements/01-configuration/0100-configuration-and-scaffolding.md),
+  [REQ-0104](../../requirements/01-configuration/0100-configuration-and-scaffolding.md))

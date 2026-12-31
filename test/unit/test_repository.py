@@ -48,14 +48,14 @@ def test_list_versions_sorted_newest_first():
     assert result == ['1.2.3-master.5', '1.2.3-master.4', '1.0.0-master.6']
 
 
-# Cached versions no longer on remote are evicted
-def test_list_versions_evicts_deleted():
+# Cached versions no longer on remote are not listed, but stay in the cache
+def test_list_versions_keeps_deleted_in_cache():
     repo = _make_repo(
         remote_versions=['2.0.0'],
         cached_versions=['1.0.0', '2.0.0'],
     )
     result = repo.list_versions('mypkg', None)
-    repo.cache.delete.assert_called_once_with('mypkg', '1.0.0')
+    repo.cache.delete.assert_not_called()
     assert result == ['2.0.0']
 
 
@@ -83,6 +83,9 @@ def _make_repo_for_find_components(cache_hit=False, downloaded_path=None):
     repo.cache = cache
     repo.get_component.return_value = downloaded_path
     repo.find_components = Repository.find_components.__get__(repo, Repository)
+    repo.refreshed = None
+    repo._needs_download = Repository._needs_download.__get__(repo, Repository)
+    repo._add_to_cache = Repository._add_to_cache.__get__(repo, Repository)
     return repo, cache_path
 
 
@@ -170,6 +173,9 @@ def _find_downloaded(tmp_path, checksum, verify_checksums=True):
     repo.cache.get_component.return_value = tmp_path / 'cache' / downloaded.name
     repo.get_component.return_value = downloaded
     repo.find_components = Repository.find_components.__get__(repo, Repository)
+    repo.refreshed = None
+    repo._needs_download = Repository._needs_download.__get__(repo, Repository)
+    repo._add_to_cache = Repository._add_to_cache.__get__(repo, Repository)
     return repo, pkg, downloaded
 
 

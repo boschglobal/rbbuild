@@ -15,14 +15,16 @@ from typing import Dict, List
 
 from rbbuild.buildsystem.program_tool import program_tool
 from rbbuild.core.paths import Paths
+from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.package.package import Package, Tool
 from rbbuild.librbb.term import term
 from rbbuild.sourcedir.staging_folder import StagingFolder
 
 
 class NPM:
-    def __init__(self, paths: Paths):
+    def __init__(self, paths: Paths, op_mode: OperationMode):
         self.paths: Paths = paths
+        self.op_mode = op_mode
 
 
     @property
@@ -45,6 +47,8 @@ class NPM:
         environ.update({ 'npm_config_cache': str(self.npm_dist_path),
                          'save-exact': 'true',   # exact versions in package-lock.json
                          })
+        if self.op_mode.offline is True:
+            environ['npm_config_offline'] = 'true'
 
         argv = ['npm', npmcmd, *args]
         proc = subprocess.run(argv, env=environ, capture_output=capture_output)

@@ -315,8 +315,12 @@ def test_report_json(tmp_path):
     assert data['version'] == '1.2.3.4'
     spec = data['documents']['specification']
     assert spec['refines'] == ['requirements']
-    assert spec['items']['SPEC-2001'] == {
+    item = spec['items']['SPEC-2001']
+    assert len(item.pop('checksum')) == 64
+    assert item == {
         'location': 'specification/20-web/2000-pages.md:1',
+        'heading': '',
+        'text': 'Layout. (REQ-0001, REQ-0101)',
         'status': 'mandatory',
         'references': ['REQ-0001', 'REQ-0101'],
         'refined_by': [],

@@ -114,11 +114,13 @@ class BuildSystemContainer(containers.DeclarativeContainer):
         packaging              = packaging,
         metadata               = package.metadata,
         toolchain              = core.toolchain,
+        op_mode                = config.op_mode,
     )
 
     npm = providers.Singleton(
         NPM,
         paths=core.paths,
+        op_mode=config.op_mode,
     )
 
     docker = providers.Singleton(

@@ -35,7 +35,7 @@ from rbbuild.librbb.term import term
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _PYPROJECT = tomllib.loads((_REPOSITORY / 'pyproject.toml').read_text(encoding='utf-8'))
 
-_TOOLS = ('rbbuild', 'pkq', 'promote', 'rbbconf', 'rbfoss', 'rbbuild-gui')
+_TOOLS = ('rbbuild', 'pkq', 'promote', 'rbbconf', 'rbfoss', 'rbreq', 'rbbuild-gui')
 
 # The build script writes a file of the build folder, which is packaged
 _PROJECT = '''
@@ -267,6 +267,10 @@ def test_offline(rbbuild_empty, requests_mock, tmp_path):
     ('rbbuild -P ', 'standalone'),
     ('rbbconf -P test -l ', 'channels'),
     ('rbbuild -P test -C ', 'example-development'),
+    ('rbbconf -s rbreq.', 'rbreq.max-line='),
+    ('rbbconf --sou', '--source-path'),
+    ('rbreq --ret', '--retire'),
+    ('rbreq SPEC-420', 'SPEC-4201'),
 ])
 def test_bash_completion(user_home_empty, words, expected):
     script = _REPOSITORY / 'share/bash-completion/completions/rbbuild'

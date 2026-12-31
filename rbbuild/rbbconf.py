@@ -9,45 +9,100 @@ import sys
 import os
 import argparse
 import json
+import tomllib
 
 from dataclasses import asdict
 from dependency_injector.wiring import Provide, inject
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 from rbbuild import data_path
 from rbbuild.container.application import Application
-from rbbuild.container.config_keys import file_keys
+from rbbuild.container.config_keys import BOOLEAN_KEYS, file_keys, file_path, parse_boolean
 from rbbuild.container.configuration import RBBuildConfiguration
 
 from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import default_toolchain_setting
 
-from rbbuild.librbb.user_config_file import UserConfigFile
-from rbbuild.librbb.term import term, LogLevel
+from rbbuild.librbb.user_config_file import UserConfigFile, toml_settings, toml_value
+from rbbuild.librbb.term import term, ColorSchemeNone, LogLevel
 
 
 class RBBConfMain:
+
+    # Returns the settings of -s as (key, value), with keys as written in the
+    # user configuration. Unknown profiles and toolchains are an error.
+    def _parse_settings(self, config_string: str, platform: str, profiles: dict,
+                        toolchains: dict, defaults: dict) -> List[Tuple[str, str]]:
+        settings = []
+        for cfg in config_string.split(','):
+            if '=' not in cfg:
+                raise SyntaxError(f'Invalid string "{config_string}"\nExpected "[<section>.]<key>=<value"')
+
+            key, value = cfg.split('=', maxsplit=1)
+            key = '.'.join(file_path(key.split('.')))
+            settings.append((key, value))
+
+        for key, value in settings:
+            if key in ('profile', 'settings.profile'):
+                if value not in profiles:
+                    raise LookupError(f'Could not find profile "{value}". '
+                                      f'Available profiles: {", ".join(sorted(profiles))}')
+                toolchains = RBBuildConfiguration().profile_toolchains(value, profiles)
+
+        settings = [default_toolchain_setting(key, value, platform, toolchains)
+                    for key, value in settings]
+        for key, value in settings:
+            if key.startswith('settings.toolchain-') and value not in toolchains:
+                raise LookupError(f'Could not find toolchain "{value}" in the profile. '
+                                  f'Available toolchains: {", ".join(sorted(toolchains))}')
+        return [(key, self._typed_value(key, value, defaults)) for key, value in settings]
+
+
+    # -s only has strings: the type is the one of the default, or a known boolean
+    def _typed_value(self, key: str, value: str, defaults: dict):
+        path = key.split('.') if '.' in key else ['settings', key]
+        default = defaults
+        for name in path:
+            default = default.get(name) if isinstance(default, dict) else None
+
+        is_boolean = (len(path) == 4 and path[0] == 'profile'
+                      and path[3] in BOOLEAN_KEYS.get(path[1], ()))
+        if is_boolean or isinstance(default, bool):
+            try:
+                return parse_boolean(value)
+            except ValueError as ex:
+                raise SyntaxError(f'{key}: invalid value {ex}') from None
+        if isinstance(default, int):
+            try:
+                return int(value)
+            except ValueError:
+                raise SyntaxError(f'{key}: invalid value "{value}" (valid: a number)') from None
+        if isinstance(default, list):
+            return [value]
+        return value
+
 
     @inject
     def setconf(
         self,
         config_string: str,
         user_config_path: Path = Provide[Application.config.paths.user_config],
+        rbbuild_config: Path = Provide[Application.config.paths.rbbuild_config],
         platform: str = Provide[Application.config.settings.platform],
+        profiles: dict = Provide[Application.config.profiles],
         toolchains: dict = Provide[Application.config.profile.toolchains],
     ):
+        with open(rbbuild_config, 'rb') as fd:
+            defaults = tomllib.load(fd)
+        settings = self._parse_settings(config_string, platform, profiles, toolchains or {}, defaults)
+
         # Variable to beautify --getconf
         previous_secstr: str = None
 
         with UserConfigFile(user_conf_path=user_config_path) as user_data:
-            for cfg in config_string.split(','):
-                if '=' not in cfg:
-                    raise SyntaxError(f'Invalid string "{config_string}"\nExpected "[<section>.]<key>=<value"')
-
-                (key, value) = cfg.split('=', maxsplit=1)
-                key, value = default_toolchain_setting(key, value, platform, toolchains or {})
+            for key, value in settings:
                 user_data[key] = value
 
                 # User output
@@ -59,9 +114,10 @@ class RBBConfMain:
 
                 if displayed_section != previous_secstr:
                     term.info(f'[{term.bright_white(displayed_section)}]')
+                if not isinstance(value, str):
+                    value = toml_value(value)
                 term.info(f'{displayed_key} = {self._safe_value(displayed_key, value)}')
                 previous_secstr = displayed_section
-
 
 
     # Avoid displaying sensitive information such as user credentials
@@ -106,6 +162,8 @@ class RBBConfMain:
                     _post_process_tree_data(value)
                 elif isinstance(value, Path):
                     data[key] = str(value)
+                elif isinstance(value, set):
+                    data[key] = sorted(value)
                 # dataclass objects
                 elif type(value) is OperationMode:
                     data[key] = asdict(value)
@@ -117,38 +175,24 @@ class RBBConfMain:
         if format and format.lower() == 'json':
             output_text = json.dumps(data)
         elif not format or format.lower() == 'toml':
-            color = not format
+            color = not format and not outfile
             output_text = ''
 
-            def _unfold_config(config: dict, secnames: List[str]=[]):
-                for key, value in config.items():
-                    if type(value) is dict:
-                        yield from _unfold_config(value, secnames + [key])
-                    else:
-                        yield '.'.join(secnames), key, value
-
-            prev_section = None
-            for section, key, value in _unfold_config(data):
+            prev_section = ''
+            for section, key, value in toml_settings(data):
                 if section != prev_section:
-                    if prev_section is not None:
+                    if output_text:
                         output_text += '\n'
                     prev_section = section
-                    if color:
-                        output_text += f'[{term.bright_white(section)}]\n'
-                    else:
-                        output_text += f'[{section}]\n'
+                    output_text += f'[{term.bright_white(section) if color else section}]\n'
 
-                if type(value) in [dict, list, set]:
-                    output_text += f'{key} = {value}\n'
-                elif type(value) is str:
-                    output_text += f'{key} = {value!r}\n'
-                elif type(value) is None:
-                    output_text += f'{key} = None\n'
-                else:
-                    output_text += f'{key} = {str(value)!r}\n'
+                # Values without a type of TOML, e.g., None, are shown as strings
+                if type(value) not in [str, bool, int, float, list]:
+                    value = str(value)
+                output_text += f'{key} = {toml_value(value)}\n'
 
         if not outfile:
-            term.info(output_text, end='')
+            term.stdout(output_text, end='')
         else:
             term.info(f'Writing {outfile} ...')
             with open(outfile, 'w') as fd:
@@ -269,6 +313,7 @@ def parse_command_line():
     parser.add_argument( '-g', '--getconf',         action='store',       const='*', nargs='?', metavar='FILTER',                help='Print config options. If FILTER is defined: filter for <section>.<key>.')
     parser.add_argument( '-o', '--outfile',         action='store',                                                   help='Output file')
     parser.add_argument(       '--format',          action='store',                                                   help='Select output format. One of: JSON, TOML.')
+    parser.add_argument(       '--source-path',     action='store',                                                   help='With -g: show the configuration that rbbuild uses in the repository in this folder')
     parser.add_argument( '-f', '--force',           action='store_const', const=True, default=False,                  help='Force action' )
     parser.add_argument( '-v', '--verbose',         action='store_const', const=True, default=False, help='Verbose output' )
     parser.add_argument( '-n', '--dry-run',         action='store_const', const=True, default=False, help='Do not actually publish, only dry run (--publish)' )
@@ -285,6 +330,10 @@ def run():
     # --log-level
     term.log_level = args.log_level
 
+    # term checks the standard error, but -g prints to the standard output
+    if args.getconf and 'RBB_COLOR_ALWAYS_WRITE' not in os.environ and not sys.stdout.isatty():
+        term.color = ColorSchemeNone
+
     rbbuild_root_path = Path(
         os.environ.get('RBB_ROOT') or
         Path(__file__).resolve().parent
@@ -300,14 +349,26 @@ def run():
 
         rbbconf = RBBConfMain()
 
-        # Load CLI overrides
-        config.load_cli(**vars(args))
+        # The repository is only read on request: rbbconf works in every folder
+        if args.source_path:
+            if not args.getconf:
+                raise SyntaxError('--source-path can only be used with -g')
+            source_path = Path(args.source_path)
+            if not source_path.is_dir():
+                raise NotADirectoryError(f'--source-path: {source_path} is no folder')
+            config.load_cli_source_path(**vars(args))
+            config.load_project_configuration(source_path)
+            config.load_jenkinsfile(source_path)
 
+        config.load_cli_profile(**vars(args))
         config.load_profile(
             profile_name=config.settings.profile(),
             rbbuild_config_path=rbbuild_config_path,
             user_config_path=Path(config.paths.user_config()),
         )
+
+        # Load CLI overrides
+        config.load_cli(**vars(args))
 
         application = Application(config=config)
         application.wire(modules=[__name__])

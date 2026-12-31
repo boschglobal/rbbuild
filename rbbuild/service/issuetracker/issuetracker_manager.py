@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterator
 
+from rbbuild.core.runtime_settings import OperationMode, check_online
 from rbbuild.librbb.term import term
 
 from rbbuild.service.remote_service import (
@@ -117,10 +118,12 @@ class IssueTrackerManager:
         self,
         profile_config,
         user_config,   # user overrides and credentials
+        op_mode: OperationMode,
         **providers
     ):
         self._providers = providers
         self._profile_config = profile_config
+        self._op_mode = op_mode
         self._user_config = user_config if user_config else {}
 
 
@@ -141,6 +144,7 @@ class IssueTrackerManager:
         if not service_config:
             raise LookupError(f'Remote service {trackerid} is not configured for the current profile!')
 
+        check_online(self._op_mode, f'Issue tracker {key}')
         user = self._user_config.get(trackerid, {})
         return self._providers[service_config['type']](
             key = key,

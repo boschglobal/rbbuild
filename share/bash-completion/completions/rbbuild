@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Bash completion for rbbuild, pkq, rbbconf, promote and rbfoss.
+# Bash completion for rbbuild, pkq, rbbconf, promote, rbfoss, and rbreq.
 #
 # Source this file (e.g., from ~/.bashrc) to enable completion for all tools.
 # See documentation/user-manual/bash_completion.md.
@@ -20,7 +20,7 @@ _rbb_opts_rbbuild='
   -l --list -g --generate --generate-files -x --execute -d --debug
   -j --jobs -t --toolchain -f --force -P --profile -v --verbose
   -n --dry-run --define -L --deps-line -C --channel --components
-  --platform --manifest-only --depsfile --ignore-errors --offline
+  --platform --depsfile --ignore-errors --offline
   --source-path --version --log-level'
 
 _rbb_opts_pkq='
@@ -33,7 +33,7 @@ _rbb_opts_pkq='
 
 _rbb_opts_rbbconf='
   -h --help -l --list -s --setconf -g --getconf -o --outfile --format
-  -f --force -v --verbose -n --dry-run -t --toolchain --platform
+  --source-path -f --force -v --verbose -n --dry-run -t --toolchain --platform
   -P --profile --ignore-errors --log-level'
 
 _rbb_opts_promote='
@@ -47,6 +47,13 @@ _rbb_opts_rbfoss='
   -g --generate-report --cancel-run --report-type -c --clean -f --force
   -P --profile --ignore-errors --log-level -v --verbose -n --dry-run'
 
+_rbb_opts_rbreq='
+  -h --help -l --list -s --search --regex --status --groups -G --gaps
+  --references --referenced-by --impact -p --package -c --coverage
+  -T --run-tests -a --add --text -i --input --title --refines --retire --delete --set-status
+  --renumber --fix -n --dry-run --json -o --output --max-line --source-path -P --profile
+  --offline --log-level'
+
 # Fixed choices
 _rbb_log_levels='ERROR WARNING INFO DEBUG'
 _rbb_platforms='linux win32'
@@ -57,6 +64,7 @@ _rbb_change_filters='new deleted changed moved'
 _rbb_list_targets='profiles channels services toolchains all'
 _rbb_formats='JSON TOML'
 _rbb_report_types='xlsx html'
+_rbb_item_statuses='mandatory experimental planned'
 
 
 # Print the value of the first of the given options found before the word
@@ -117,6 +125,23 @@ _rbb_list_config_keys() {
   _rbb_rbbconf -g | awk '
     /^\[.*\]$/ { section = substr($0, 2, length($0) - 2); next }
     section != "" && $2 == "=" { print section "." $1 }'
+}
+
+
+# Identifiers of the items of the project, or of the package of -p
+_rbb_list_items() {
+  local package
+  if package=$(_rbb_line_value -p --package); then
+    env -u RBB_COLOR_ALWAYS_WRITE rbreq -p "$package" -l 2>/dev/null
+  else
+    env -u RBB_COLOR_ALWAYS_WRITE rbreq -l 2>/dev/null
+  fi | sed -n 's/^\[\([^]]*\)\].*/\1/p'
+}
+
+
+# Names of the document files, which rbreq accepts without their path
+_rbb_list_documents() {
+  command rbreq --groups 2>/dev/null | awk '{ n = split($3, p, "/"); print p[n] }'
 }
 
 
@@ -185,6 +210,15 @@ _rbb_complete_value() {
       _rbb_reply "$(sed -e 's/$/=/' <<<"$keys"
                     sed -n -e 's/^settings\.\(.*\)/\1=/p' <<<"$keys")" ;;
     rbfoss:--report-type)     _rbb_reply "$_rbb_report_types" ;;
+    rbreq:--status|rbreq:--set-status) _rbb_reply "$_rbb_item_statuses" ;;
+    rbreq:--refines)          _rbb_reply "$(_rbb_list_items)" ;;
+    rbreq:-a|rbreq:--add)     _rbb_reply "$(_rbb_list_documents)" ;;
+    rbreq:--impact|rbreq:-i|rbreq:--input|rbreq:-o|rbreq:--output)
+      _rbb_reply_files ;;
+    rbreq:--source-path|rbbconf:--source-path) _rbb_reply_dirs ;;
+    rbreq:-l|rbreq:--list|rbreq:-s|rbreq:--search|rbreq:--regex|rbreq:--text| \
+    rbreq:--title|rbreq:--max-line| \
+    rbreq:-p|rbreq:--package| \
     rbbuild:-j|rbbuild:--jobs|rbbuild:--define|rbbuild:-L|rbbuild:--deps-line| \
     rbbuild:--components|rbbuild:--upload|rbbuild:--delete| \
     pkq:-r|pkq:--reverse-search|pkq:--max-query-items|pkq:--jql| \
@@ -198,7 +232,7 @@ _rbb_complete_value() {
 
 # Completion entry point for tool $1
 _rbb_complete() {
-  local tool=$1 cur=${COMP_WORDS[COMP_CWORD]} opts i glued=0
+  local tool=$1 cur=${COMP_WORDS[COMP_CWORD]} opts i glued=0 value=0
   COMPREPLY=()
 
   # "--opt=value" and "<in>:<out>" are split by bash into three words.
@@ -224,9 +258,15 @@ _rbb_complete() {
     COMPREPLY=($(compgen -W "${!opts}" -- "$cur"))
   elif ((i >= 0)) && [[ ${COMP_WORDS[i]} == -* ]]; then
     if _rbb_complete_value "$tool" "${COMP_WORDS[i]}"; then
+      value=1
       # No fallback to file names for values that were looked up
       ((${#COMPREPLY[@]})) || _rbb_reply_none
     fi
+  fi
+
+  # The arguments of rbreq are identifiers
+  if [[ $tool == rbreq && $cur != -* ]] && ((!value)); then
+    _rbb_reply "$(_rbb_list_items)"
   fi
 
   return 0
@@ -238,6 +278,7 @@ _pkq()     { _rbb_complete pkq; }
 _rbbconf() { _rbb_complete rbbconf; }
 _promote() { _rbb_complete promote; }
 _rbfoss()  { _rbb_complete rbfoss; }
+_rbreq()   { _rbb_complete rbreq; }
 
 # Files are completed for positional arguments of rbbuild (e.g., --upload)
 complete -o default -F _rbbuild rbbuild
@@ -245,3 +286,4 @@ complete -F _pkq pkq
 complete -F _rbbconf rbbconf
 complete -F _promote promote
 complete -F _rbfoss rbfoss
+complete -F _rbreq rbreq

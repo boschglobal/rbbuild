@@ -12,10 +12,9 @@ from dependency_injector import providers
 from pathlib import Path
 from typing import List
 
-from rbbuild.container.config_keys import internal_keys
+from rbbuild.container.config_keys import boolean_option, internal_keys
 from rbbuild.container.config_roots import config_root_packages, load_config_roots
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
-from rbbuild.core.cache import CacheMode
 from rbbuild.deps.converter import deps_json_to_config, load_deps_json
 from rbbuild.librbb.term import term
 
@@ -87,6 +86,12 @@ class RBBuildConfiguration(providers.Configuration):
     # toolchain-<platform> settings of the user config; they override the profile
     _user_toolchain_defaults: dict = None
 
+    # [rbbuild] of the user config and the project; they override the profile
+    _rbbuild_settings: tuple = ()
+
+    # The profile is selected by the user config, not by -P or the Jenkinsfile
+    _is_user_profile: bool = False
+
     # Remote services of RBB_CREDENTIALS
     _env_credentials: frozenset = frozenset()
 
@@ -108,6 +113,7 @@ class RBBuildConfiguration(providers.Configuration):
         user_config = user_config_path / 'rbbuild.toml'
         if user_config.exists():
             self._load_toml_file(user_config, profile=False, user=True)
+            self._is_user_profile = True
             self._user_toolchain_defaults = {
                 key: value for key, value in (self.settings() or {}).items()
                 if key.startswith('toolchain_')
@@ -202,6 +208,7 @@ class RBBuildConfiguration(providers.Configuration):
         _ignore_version_keys(cfg)
         self.from_dict(cfg)
         self._project_source_path = source_path
+        self._rbbuild_settings = (*self._rbbuild_settings, cfg.get('rbbuild', {}))
 
         # Environment variables override
         if 'RBB_PACKAGE_NAME' in os.environ:
@@ -274,6 +281,7 @@ class RBBuildConfiguration(providers.Configuration):
         # [settings.profile]
         if 'profile' in jenkinsfile:
             self.settings.profile.from_value(jenkinsfile['profile'])
+            self._is_user_profile = False
 
 
     # We need to do this before loading files from source path (Jenkinsfile, pyproject.toml)
@@ -284,6 +292,7 @@ class RBBuildConfiguration(providers.Configuration):
     def load_cli_profile(self, **kwargs):
         if kwargs.get('profile'):
             self.settings.profile.from_value(kwargs['profile'])
+            self._is_user_profile = False
 
 
     # A toolchain is only needed if an active build tool needs one. The tools
@@ -293,7 +302,9 @@ class RBBuildConfiguration(providers.Configuration):
         if self._project_source_path is None:
             return True
 
-        build_tools = self.rbbuild.build_tools() or self.tool.rbbuild.build_tools() or list(_TOOLCHAIN_BUILD_TOOLS)
+        build_tools = self.rbbuild.build_tools()
+        if build_tools is None:
+            build_tools = list(_TOOLCHAIN_BUILD_TOOLS)
         source = Path(self.paths.source() or self._project_source_path)
         return any(
             tool in build_tools and (source / marker).exists()
@@ -338,32 +349,9 @@ class RBBuildConfiguration(providers.Configuration):
             ignore_errors=kwargs.get('ignore_errors', False),
             dry_run=kwargs.get('dry_run', False),
             offline=kwargs.get('offline', False),
-            manifest_only=kwargs.get('manifest_only', False),
             transitive=not kwargs.get('no_traverse', False),
         )
         self.op_mode.from_value(op_mode)
-
-        # Cache mode
-        # This variable controls the behavior of caching and downloading (e.g., rbbuild -F):
-        # * normal:        synchronize online and only download if the file is not cached
-        # * cache_only:    Never check online
-        # * force:         Never use the cache
-        # * manifest_only: Only synchronize manifest file
-        if op_mode.force is True:
-            cache_mode = CacheMode.force
-        elif op_mode.offline is True:
-            cache_mode = CacheMode.cache_only
-        elif op_mode.manifest_only is True:
-            cache_mode = CacheMode.manifest_only
-        else:
-            cache_mode = CacheMode.normal
-
-        # Disable synchronizing with remote if -F was not specified
-        #if 'fetch' not in self.rbbuild.actions() and not kwargs.get('publish'):
-        #    if cache_mode == CacheMode.normal:
-        #        cache_mode = CacheMode.cache_only
-
-        self.cache_mode.from_value(cache_mode)
 
         # --components
         # Handle skipping of components via command line parameter. Example:
@@ -459,6 +447,13 @@ class RBBuildConfiguration(providers.Configuration):
 
         self.profiles.from_dict(profiles)
 
+        if profile_name not in profiles and self._is_user_profile:
+            from rbbuild.librbb.term import term
+            term.warning('profile', f'Could not find profile {profile_name} of the user configuration, '
+                                    'using standalone. Available profiles: rbbconf -l profiles')
+            profile_name = 'standalone'
+            self.settings.profile.from_value(profile_name)
+
         if profile_name not in profiles:
             raise LookupError(f'Could not find profile {profile_name}')
 
@@ -467,6 +462,8 @@ class RBBuildConfiguration(providers.Configuration):
         chain = self._profile_chain(profile_name, profiles)
         for name in chain:
             self._load_toml_file(profiles[name], profile=True)
+        for settings in self._rbbuild_settings:
+            self.from_dict({'rbbuild': settings})
         profile_paths = [profiles[name].parent for name in chain]
         self._set_profile_package(profile_name, profiles[profile_name].parent,
                                   rbbuild_config_path, config_roots, root_packages)
@@ -505,9 +502,7 @@ class RBBuildConfiguration(providers.Configuration):
         })
 
         # Toolchains
-        toolchains = {}
-        for path in profile_paths:
-            toolchains.update(self._load_toolchains(path))
+        toolchains = self.profile_toolchains(profile_name, profiles)
         self.from_dict({'profile': {'toolchains': toolchains}})
 
         # Channels - handler for URL (not configurable)
@@ -551,6 +546,14 @@ class RBBuildConfiguration(providers.Configuration):
         return chain
 
 
+    # Toolchains of a profile and the profiles it imports
+    def profile_toolchains(self, profile_name: str, profiles: dict) -> dict:
+        toolchains = {}
+        for name in self._profile_chain(profile_name, profiles):
+            toolchains.update(self._load_toolchains(profiles[name].parent))
+        return toolchains
+
+
     # A toolchain is defined by toolchains/<platform>-<tcid>.toml. Tool-specific
     # sections (the keys are in the Toolchain class):
     #   [toolchain]  native
@@ -579,7 +582,7 @@ class RBBuildConfiguration(providers.Configuration):
                 'platform': platform,
                 'tcid': tcid,
                 'cmake_file': cmake_file,
-                'native': data.get('toolchain', {}).get('native', False),
+                'native': boolean_option(data.get('toolchain', {}), 'native', False, f'Toolchain {name}'),
             }
             python_sections[name] = data.get('python', {})
             wheel = data.get('wheel', {})
@@ -671,13 +674,13 @@ class RBBuildConfiguration(providers.Configuration):
 
         self._expand_vars(cfg)
         cfg = internal_keys(cfg)
-        if not user:
+        if user:
+            self._rbbuild_settings = (cfg.get('rbbuild', {}),)
+        else:
             _reject_credentials(cfg, toml)
         # The explicit toolchain only comes from -t or RBB_TOOLCHAIN_ID; rbbuild 5 keys are ignored
         for legacy_key in ('toolchain', 'toolchains'):
             cfg.get('settings', {}).pop(legacy_key, None)
-        if 'rbbuild' in cfg.get('tool', {}):
-            cfg['tool']['rbbuild'] = _normalize_config(cfg['tool']['rbbuild'])
         # Template variables are used as identifiers in templates (base-image -> base_image)
         for key in ('template-variables', 'template_variables'):
             if key in cfg.get('profile', {}):

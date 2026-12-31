@@ -33,3 +33,8 @@ SPDX-License-Identifier: MIT
   settings of the profile.
 * [REQ-0111] Repositories that declare their dependencies in the files of
   earlier versions of rbbuild, e.g., `deps.json`, shall keep working.
+* [REQ-0112] The tools that work on a repository shall take their settings from
+  the repository, so that every developer and CI use the same ones without
+  options. The tools that work on channels, packages, or the settings of the
+  user shall work in every folder, and a repository in this folder shall not
+  change their settings.

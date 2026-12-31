@@ -63,7 +63,7 @@ class StagingFolder:
         if installed_pkg:
             if version_changed:
                 # Version updated: remove all previously installed components
-                for component in self.repoman.download(installed_pkg):
+                for component in self.repoman.download(installed_pkg, keep_cached=True):
                     term.info(f'[{term.red("-")}] {component.filename}')
                     self.uninstall_component(
                         installed_pkg, component, component.localpath, install_prefix
@@ -73,7 +73,7 @@ class StagingFolder:
                 new_comps = set(pkg.components)
                 comps_to_remove = set(installed_pkg.components) - new_comps
                 if comps_to_remove:
-                    for component in self.repoman.download(installed_pkg):
+                    for component in self.repoman.download(installed_pkg, keep_cached=True):
                         if component in comps_to_remove:
                             term.info(f'[{term.red("-")}] {component.filename}')
                             self.uninstall_component(

@@ -18,6 +18,7 @@ SPDX-License-Identifier: MIT
 - Sphinx templates of profiles set `latex_documents` instead of `rinoh_documents`
 - Manifests of format version 1 are no longer read
 - Removed the tool `concat_files`
+- Removed `rbbuild --manifest-only`, which had no effect
 
 ## New features
 
@@ -41,6 +42,14 @@ SPDX-License-Identifier: MIT
 - Keys in configuration files are written with dashes; underscores are still accepted
 - Generated wheels and sdists comply with PEP 639
 - `version` accepts `.devN`, e.g., `1.2.dev1`, for versions that are not released yet
+- New tool `rbreq`: queries, tests, and edits the items of requirements and specifications (#35)
+- Traceability across repositories, with a check of the complete release (#35)
+- `--offline` only uses the download cache; changing a channel on a server fails
+- `rbbconf -s rbreq.max-line=<n>` sets the default of `rbreq --max-line` (#35)
+- `rbbconf -s` rejects unknown profiles and toolchains; a missing profile of the user falls back to `standalone`
+- `rbbconf -s` stores numbers and booleans with their type; strings are accepted for booleans, e.g., `publish = 'False'`
+- `[rbbuild]` of profiles and the user configuration sets defaults, e.g., `actions`; the repository overrides them
+- `rbbconf -g --source-path <folder>` shows the configuration that `rbbuild` uses in a repository
 
 
 # Version 6.0 (released 2026-10-28)

@@ -81,7 +81,7 @@ def test_install_package_same_version_component_removed(tmp_path):
 
     staging, repoman, index_db = _make_staging_folder({repr(pkg): installed_pkg})
 
-    def download_side_effect(p):
+    def download_side_effect(p, keep_cached=False):
         return [comp_a, comp_b] if p is installed_pkg else [comp_a]
 
     repoman.download.side_effect = download_side_effect
@@ -104,7 +104,7 @@ def test_install_package_same_version_component_added(tmp_path):
 
     staging, repoman, index_db = _make_staging_folder({repr(pkg): installed_pkg})
 
-    def download_side_effect(p):
+    def download_side_effect(p, keep_cached=False):
         return [comp_a] if p is installed_pkg else [comp_a, comp_b]
 
     repoman.download.side_effect = download_side_effect
@@ -127,7 +127,7 @@ def test_install_package_version_updated_full_reinstall(tmp_path):
 
     staging, repoman, index_db = _make_staging_folder({repr(new_pkg): old_pkg})
 
-    def download_side_effect(p):
+    def download_side_effect(p, keep_cached=False):
         return [old_comp] if p is old_pkg else [new_comp]
 
     repoman.download.side_effect = download_side_effect

@@ -9,7 +9,7 @@ import shutil
 from abc import ABCMeta, abstractmethod
 from copy import copy
 from pathlib import Path
-from typing import Callable, Iterator, List, Tuple
+from typing import Callable, Iterator, List, Set, Tuple
 
 from rbbuild.core.channel import Channel
 from rbbuild.core.toolchain import Toolchain
@@ -37,6 +37,19 @@ class Repository(RemoteService, metaclass=ABCMeta):
     # Components that come over a network are checked against the checksum of
     # the manifest; local files and the cache are trusted.
     verify_checksums = True
+
+    # False for services that can be used with --offline
+    needs_connection = True
+
+    # The manifests come from the server, not from the dependency itself
+    has_remote_manifests = True
+
+    # Only use the cache, set by RepositoryManager
+    offline = False
+
+    # Files that were downloaded again in this run, shared by all services of
+    # RepositoryManager. None: use the files of the cache.
+    refreshed: Set[Path] = None
 
 
     def __init__(
@@ -177,23 +190,32 @@ class Repository(RemoteService, metaclass=ABCMeta):
         if version:
             return [version]
 
-        cached_versions = set(self.cache.get_versions(name))
-        remote_versions = set(self.get_versions(name))
+        # Versions that the server does not list anymore stay in the cache: their
+        # files are needed to uninstall them
+        source = self.cache if self.offline is True else self
+        return sorted(set(source.get_versions(name)), key=version_sort_function, reverse=True)
 
-        # remove cached versions that are no longer found in the remote
-        deleted_versions = set(cached_versions) - set(remote_versions)
-        for deleted_version in deleted_versions:
-            self.cache.delete(name, deleted_version)
-            cached_versions.remove(deleted_version)
 
-        versions = remote_versions
+    # True once per file and run if the files of the cache are replaced
+    def _needs_download(self, localfile: Path) -> bool:
+        if self.refreshed is None or self.offline is True:
+            return not localfile.exists()
+        return localfile not in self.refreshed
 
-        return sorted(versions, key=version_sort_function, reverse=True)
+
+    def _add_to_cache(self, downloaded: Path, localfile: Path):
+        localfile.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(downloaded, localfile)
+        if self.refreshed is not None:
+            self.refreshed.add(localfile)
 
 
     def find_package(self, pkg: Package) -> Package:
         localfile = self.cache.get_package(pkg=pkg)
-        if not localfile.exists():
+        if self._needs_download(localfile):
+            if self.offline is True and self.has_remote_manifests:
+                return None
+
             try:
                 downloaded = self.get_package(pkg=pkg)
             except LookupError:
@@ -201,9 +223,7 @@ class Repository(RemoteService, metaclass=ABCMeta):
             except Exception:
                 raise
 
-            # Add to cache
-            localfile.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(downloaded, localfile)
+            self._add_to_cache(downloaded, localfile)
 
         pkg_out = self.manifest.load(localfile)
         return pkg_out
@@ -215,7 +235,12 @@ class Repository(RemoteService, metaclass=ABCMeta):
     ) -> Iterator[Component]:
         for comp in pkg.components:
             localfile = self.cache.get_component(pkg, comp)
-            if not localfile.exists():
+            if self._needs_download(localfile):
+                if self.offline is True:
+                    raise LookupError(
+                        f'{comp.filename} of {pkg.name}-{pkg.version} is not in the '
+                        'download cache (--offline)')
+
                 downloaded = self.get_component(pkg, comp)
                 if not downloaded:
                     continue
@@ -228,9 +253,7 @@ class Repository(RemoteService, metaclass=ABCMeta):
                             f'({pkg.name}-{pkg.version}): expected '
                             f'{comp.checksum}, got {sha1sum}')
 
-                # Add to cache
-                localfile.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(downloaded, localfile)
+                self._add_to_cache(downloaded, localfile)
 
             component = copy(comp)
             component.localpath = localfile

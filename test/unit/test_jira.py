@@ -5,6 +5,7 @@
 
 import pytest
 
+from unittest.mock import MagicMock
 from urllib.parse import quote_plus
 
 from rbbuild.service.issuetracker.issuetracker_manager import Issue, IssueTrackerManager, OrderHint
@@ -153,6 +154,7 @@ def _make_manager(profile_config, user_config=None):
     return IssueTrackerManager(
         profile_config=profile_config,
         user_config=user_config or {},
+        op_mode=MagicMock(),
         jira=lambda **kw: Jira(auth_method=AuthMethod.NONE, **kw),
     )
 

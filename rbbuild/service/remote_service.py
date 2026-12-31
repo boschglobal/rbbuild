@@ -14,7 +14,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from truststore import SSLContext as TruststoreContext
 
-from rbbuild.container.config_keys import Options
+from rbbuild.container.config_keys import Options, boolean_option
 from rbbuild.librbb.term import term
 
 
@@ -40,12 +40,7 @@ class AuthMethod(Enum):
 
 # Reads 'truststore' of a [profile.services.<name>] table; false if undefined.
 def truststore_from_config(service_config: dict, service_name: str) -> bool:
-    value = service_config.get('truststore', False)
-    if not isinstance(value, bool):
-        raise SyntaxError(
-            f'[profile.services.{service_name}]: invalid truststore "{value}" (valid: true, false)'
-        )
-    return value
+    return boolean_option(service_config, 'truststore', False, f'[profile.services.{service_name}]')
 
 
 # requests verifies against the certifi bundle by default

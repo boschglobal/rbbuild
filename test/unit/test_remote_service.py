@@ -91,12 +91,14 @@ def test_truststore_from_config_undefined_is_false():
     assert truststore_from_config({'type': 'jira'}, 'svc') is False
 
 
-@pytest.mark.parametrize('value', [True, False])
-def test_truststore_from_config_values(value):
-    assert truststore_from_config({'truststore': value}, 'svc') is value
+@pytest.mark.parametrize('value, expected', [
+    (True, True), (False, False), ('true', True), ('True', True), ('False', False),
+    (1, True), (0, False)])
+def test_truststore_from_config_values(value, expected):
+    assert truststore_from_config({'truststore': value}, 'svc') is expected
 
 
-@pytest.mark.parametrize('value', ['true', 1, 'system'])
+@pytest.mark.parametrize('value', ['', 2, 'system'])
 def test_truststore_from_config_invalid_raises(value):
     with pytest.raises(SyntaxError, match=r'svc.*invalid truststore'):
         truststore_from_config({'truststore': value}, 'svc')

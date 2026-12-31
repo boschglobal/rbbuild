@@ -24,3 +24,17 @@ SPDX-License-Identifier: MIT
   code ([#7](https://github.com/boschglobal/rbbuild/issues/7)).
 * [REQ-0408] (planned) The results of the static code analysis, the tests,
   and the coverage shall be sent to SonarQube ([#7](https://github.com/boschglobal/rbbuild/issues/7)).
+* [REQ-0409] The items of the trace documents shall be searched, checked, and
+  tested on the command line, individually and without running all tests, so
+  that developers and AI coding assistants do not need to read whole
+  documents ([#35](https://github.com/boschglobal/rbbuild/issues/35)).
+* [REQ-0410] The items of the trace documents shall be edited on the command
+  line, so that the rules for identifiers and links are kept
+  ([#35](https://github.com/boschglobal/rbbuild/issues/35)).
+* [REQ-0411] Requirements, specifications, and tests shall be able to live in
+  separate repositories that exchange them as packages. Each repository shall
+  be checked on its own
+  ([#35](https://github.com/boschglobal/rbbuild/issues/35)).
+* [REQ-0412] A release repository shall check over all its packages that every
+  requirement is implemented and verified by passed tests, for the current text
+  of the requirement ([#35](https://github.com/boschglobal/rbbuild/issues/35)).

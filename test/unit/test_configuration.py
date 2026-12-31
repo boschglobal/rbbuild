@@ -157,11 +157,11 @@ def test_rbbuild_test_tools_and_sca_tools(tmp_path):
 def test_default_config_tool_keys_are_normalized(tmp_path):
     (tmp_path / 'rbbuild.toml').write_text(
         f'[paths]\nuser_config = "{(tmp_path / "user").as_posix()}"\n'
-        '[tool.rbbuild]\nbuild-tools = ["cmake"]\nsca-tools = ["ruff"]\n')
+        '[rbbuild]\nbuild-tools = ["cmake"]\nsca-tools = ["ruff"]\n')
     cfg = RBBuildConfiguration()
     cfg.load_configuration(tmp_path, tmp_path)
-    assert cfg.tool.rbbuild.build_tools() == ['cmake']
-    assert cfg.tool.rbbuild.sca_tools() == ['ruff']
+    assert cfg.rbbuild.build_tools() == ['cmake']
+    assert cfg.rbbuild.sca_tools() == ['ruff']
 
 
 # Variables that rbbuild replaces itself are kept; others are environment variables
@@ -176,9 +176,9 @@ def test_expand_vars_keeps_rbbuild_variables(monkeypatch):
 def test_shipped_default_config_tools():
     cfg = RBBuildConfiguration()
     cfg.load_configuration(Path('rbbuild'), Path('share/rbbuild/config'))
-    assert cfg.tool.rbbuild.build_tools() == ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']
-    assert cfg.tool.rbbuild.sca_tools() == ['ruff']
-    assert cfg.tool.rbbuild.test_tools() is None
+    assert cfg.rbbuild.build_tools() == ['rbbuild', 'cmake', 'pypa', 'npm', 'docker']
+    assert cfg.rbbuild.sca_tools() == ['ruff']
+    assert cfg.rbbuild.test_tools() is None
 
 
 # ---------------------------------------------------------------------------

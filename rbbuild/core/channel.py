@@ -10,6 +10,8 @@ from fnmatch import fnmatch
 from git import Repo, InvalidGitRepositoryError
 from typing import List, Optional
 
+from rbbuild.container.config_keys import boolean_option
+
 
 # Channels of this type install packages on a host instead of storing them.
 # They are sinks: they can be published or promoted to, but never read.
@@ -95,7 +97,8 @@ def publish_channel_names(
 
     # The first repository channel determines the version (.devN)
     repositories = [n for n in names if not _is_install(channels_config, n)]
-    development = {bool(channels_config[n].get('development', False)) for n in repositories}
+    development = {boolean_option(channels_config[n], 'development', False, f'[profile.channels.{n}]')
+                   for n in repositories}
     if len(development) > 1:
         raise SyntaxError(
             f'Channels {", ".join(repositories)} differ in "development"; '
@@ -129,6 +132,7 @@ class Channel:
         cfg = channels_config.get(name)
         if not cfg:
             raise LookupError(f'Channel {name} not found')
+        section = f'[profile.channels.{name}]'
 
         self.name: str                 = name
         self.type: str                 = cfg['type']
@@ -142,8 +146,8 @@ class Channel:
         self.project: str              = cfg.get('project') # cfg.get('project', '~' + os.environ.get('USER', ''))
         # permission level, one of: read, upload, overwrite, delete --> enum
         self.permissions: str          = cfg.get('permissions', 'delete')
-        self.publish: bool             = cfg.get('publish', True)
-        self.development: bool         = cfg.get('development', False)   # will append .devN to the version if True
+        self.publish: bool             = boolean_option(cfg, 'publish', True, section)
+        self.development: bool         = boolean_option(cfg, 'development', False, section)   # will append .devN to the version if True
         self.config: dict              = cfg
 
         if not self.remote_service:

@@ -6,6 +6,7 @@
 # Configuration of repositories, profiles, and users, and the files that
 # rbbuild -g creates
 
+import importlib
 import json
 import sys
 import tomllib
@@ -17,6 +18,7 @@ import pytest
 
 import rbbuild.container.configuration as configuration
 
+from rbbuild.librbb.term import ColorSchemeWhiteOnBlack, term
 from rbbuild.version import __version__
 
 
@@ -98,6 +100,97 @@ def test_build_tools_replace_defaults(rbbuild):
     assert [path.name for path in (rbbuild.workdir / 'obj').iterdir()] == ['none-any']
 
 
+# Writes a table with actions into the files of the user, the profile mine, or
+# the repository. The error of an unknown action shows which file is used.
+def _write_actions(rbbuild, source, table, actions):
+    path = {
+        'user': _user_config(rbbuild) / 'rbbuild.toml',
+        'profile': _user_config(rbbuild) / 'profiles/mine/mine.toml',
+        'rbbuild.toml': rbbuild.workdir / 'rbbuild.toml',
+        'pyproject.toml': rbbuild.workdir / 'pyproject.toml',
+    }[source]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'a') as fd:
+        fd.write(f'\n[{table}]\nactions = {actions}\n')
+
+
+@pytest.mark.trace('SPEC-1002', 'SPEC-1008')
+@pytest.mark.parametrize('sources, used', [
+    (['profile'],                                           'profile'),
+    (['profile', 'user'],                                   'user'),
+    (['profile', 'user', 'pyproject.toml'],                 'pyproject.toml'),
+    (['profile', 'user', 'rbbuild.toml'],                   'rbbuild.toml'),
+    (['profile', 'user', 'pyproject.toml', 'rbbuild.toml'], 'rbbuild.toml'),
+    (['profile', 'pyproject.toml'],                         'pyproject.toml'),
+])
+def test_order_of_rbbuild_settings(rbbuild_empty, sources, used):
+    _write_project(rbbuild_empty)
+    _write_profile(_user_config(rbbuild_empty), 'mine', _IMPORT_STANDALONE)
+    for source in sources:
+        table = 'tool.rbbuild' if source == 'pyproject.toml' else 'rbbuild'
+        _write_actions(rbbuild_empty, source, table, [f'of-{source}'])
+
+    with pytest.raises(SyntaxError, match=f'Unknown actions in "actions": of-{used}$'):
+        rbbuild_empty.run(['-P', 'mine'])
+
+
+@pytest.mark.trace('SPEC-1002')
+def test_actions_of_command_line(rbbuild_empty):
+    _write_project(rbbuild_empty)
+    _write_actions(rbbuild_empty, 'rbbuild.toml', 'rbbuild', ['unknown'])
+    rbbuild_empty.run(['-s'])
+
+
+@pytest.mark.trace('SPEC-1008')
+@pytest.mark.parametrize('source', ['user', 'profile', 'rbbuild.toml'])
+def test_tool_rbbuild_is_only_used_in_pyproject_toml(rbbuild_empty, source):
+    _write_project(rbbuild_empty)
+    _write_profile(_user_config(rbbuild_empty), 'mine', _IMPORT_STANDALONE)
+    _write_actions(rbbuild_empty, source, 'tool.rbbuild', ['unknown'])
+
+    rbbuild_empty.run(['-P', 'mine'])
+
+    assert (rbbuild_empty.workdir / 'obj').exists()
+    console = rbbuild_empty.read_console()
+    assert 'tool.rbbuild' not in console
+    assert 'unknown' not in console
+
+
+# Also replaces the actions of the user
+@pytest.mark.trace('SPEC-1002')
+@pytest.mark.parametrize('source, table', [
+    ('rbbuild.toml', 'rbbuild'), ('pyproject.toml', 'tool.rbbuild')])
+def test_no_actions(rbbuild_empty, source, table):
+    _write_project(rbbuild_empty)
+    _write_actions(rbbuild_empty, 'user', 'rbbuild', ['unknown'])
+    _write_actions(rbbuild_empty, source, table, [])
+
+    rbbuild_empty.run([])
+
+    assert not (rbbuild_empty.workdir / 'obj').exists()
+
+
+@pytest.mark.trace('SPEC-1002')
+def test_no_sca_tools_of_user(rbbuild_empty):
+    _write_project(rbbuild_empty)
+    _user_config(rbbuild_empty).mkdir(parents=True)
+    (_user_config(rbbuild_empty) / 'rbbuild.toml').write_text('[rbbuild]\nsca-tools = []\n')
+
+    rbbuild_empty.run(['--sca'])
+
+    assert 'No static code analysis tool available' in rbbuild_empty.read_console()
+
+
+@pytest.mark.trace('SPEC-1002')
+def test_no_build_tools(rbbuild_empty):
+    _write_project(rbbuild_empty, _PROJECT + '\n[rbbuild]\nbuild-tools = []\n')
+    (rbbuild_empty.workdir / 'CMakeLists.txt').write_text('project(site)\n')
+
+    rbbuild_empty.run(['-sb'])
+
+    assert 'toolchain: none-any' in rbbuild_empty.read_console()
+
+
 @pytest.mark.trace('SPEC-1003')
 @pytest.mark.parametrize('options, jenkinsfiles, user_profile, profile', [
     ([], {}, 'test', 'test'),
@@ -114,6 +207,216 @@ def test_profile_order(rbbuild, options, jenkinsfiles, user_profile, profile):
     (_user_config(rbbuild) / 'rbbuild.toml').write_text(settings)
 
     assert _profile_tool(_package(rbbuild, *options))['name'] == profile
+
+
+# Runs the real entry point of a tool, and returns its standard output and
+# standard error
+def _run_tool(monkeypatch, capsys, workdir, tool, *args):
+    monkeypatch.chdir(workdir)
+    monkeypatch.setattr(sys, 'argv', [tool, *args])
+    monkeypatch.setattr(term, 'log_file', sys.stderr)
+    monkeypatch.setattr(term, 'out_file', sys.stdout)
+    try:
+        importlib.import_module(f'rbbuild.{tool}').run()
+    except SystemExit:
+        pass
+    return capsys.readouterr()
+
+
+def _set_unknown_user_profile(rbbuild):
+    _user_config(rbbuild).mkdir(parents=True)
+    (_user_config(rbbuild) / 'rbbuild.toml').write_text("[settings]\nprofile = 'missing'\n")
+
+
+# An unknown profile in the Jenkinsfile is only an error for the tools that
+# read it
+@pytest.mark.trace('SPEC-1007')
+@pytest.mark.parametrize('tool, args, is_read', [
+    ('__main__', ['-l'],                     True),
+    ('rbfoss',   ['-D'],                     True),
+    ('rbreq',    ['-l'],                     True),
+    ('pkq',      ['-l'],                     False),
+    ('pkq',      ['-R'],                     False),
+    ('promote',  ['-n', 'site-1.0'],         False),
+    ('rbbconf',  ['-g', 'settings.profile'], False),
+])
+def test_tools_that_read_jenkinsfile(rbbuild_empty, monkeypatch, capsys, tool, args, is_read):
+    _write_project(rbbuild_empty)
+    (rbbuild_empty.workdir / 'Jenkinsfile').write_text('rbbuild() {\n    profile = "missing"\n}\n')
+
+    _, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, tool, *args)
+
+    assert ('Could not find profile missing' in err) == is_read
+
+
+@pytest.mark.trace('SPEC-1206')
+@pytest.mark.parametrize('tool, args', [
+    ('__main__', ['-l']),
+    ('rbfoss',   ['-D']),
+    ('rbreq',    ['-l']),
+    ('pkq',      ['-l']),
+    ('promote',  ['-n', 'site-1.0']),
+    ('rbbconf',  ['-l', 'profiles']),
+])
+def test_unknown_profile_of_user(rbbuild_empty, monkeypatch, capsys, tool, args):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+
+    out, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, tool, *args)
+
+    warnings = [line for line in err.splitlines() if 'missing' in line]
+    assert len(warnings) == 1
+    assert 'standalone' in warnings[0]
+    assert '[failed]' not in warnings[0]
+    assert 'missing' not in out
+
+
+@pytest.mark.trace('SPEC-1206')
+def test_unknown_profile_of_user_is_replaced(rbbuild_empty):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+    assert _profile_tool(_package(rbbuild_empty))['name'] == 'standalone'
+
+
+# The profile of the user is not used, so it needs no warning
+@pytest.mark.trace('SPEC-1206')
+@pytest.mark.parametrize('options, jenkinsfile_profile', [
+    (['-P', 'test'], None), ([], 'test')])
+def test_unknown_profile_of_user_is_overridden(rbbuild_empty, options, jenkinsfile_profile):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+    if jenkinsfile_profile:
+        (rbbuild_empty.workdir / 'Jenkinsfile').write_text(
+            f'rbbuild() {{\n    profile = "{jenkinsfile_profile}"\n}}\n')
+
+    assert _profile_tool(_package(rbbuild_empty, *options))['name'] == 'test'
+    assert 'missing' not in rbbuild_empty.read_console()
+
+
+# Also if the user configuration has the same unknown profile
+@pytest.mark.trace('SPEC-1206')
+@pytest.mark.parametrize('options, jenkinsfile_profile', [
+    (['-P', 'missing'], None), ([], 'missing')])
+def test_unknown_profile_of_call_or_repository(rbbuild_empty, options, jenkinsfile_profile):
+    _write_project(rbbuild_empty)
+    _set_unknown_user_profile(rbbuild_empty)
+    if jenkinsfile_profile:
+        (rbbuild_empty.workdir / 'Jenkinsfile').write_text(
+            f'rbbuild() {{\n    profile = "{jenkinsfile_profile}"\n}}\n')
+
+    with pytest.raises(LookupError, match='Could not find profile missing'):
+        rbbuild_empty.run(['-l', *options])
+
+
+# Runs rbbconf -g outside of the repository, and returns its result
+def _getconf(rbbuild, monkeypatch, capsys, *args) -> dict:
+    out, err = _run_tool(monkeypatch, capsys, rbbuild.user_home, 'rbbconf', '-g', *args)
+    assert '[failed]' not in err
+    return json.loads(out) if '--format=json' in args else tomllib.loads(out)
+
+
+@pytest.mark.trace('SPEC-1210')
+def test_getconf_of_repository(rbbuild_empty, monkeypatch, capsys):
+    _write_project(rbbuild_empty, _PROJECT + "\n[rbbuild]\nsca-tools = ['reuse']\n")
+    (rbbuild_empty.workdir / 'pyproject.toml').write_text(
+        "[tool.rbbuild]\nsca-tools = []\ntest-tools = ['trace']\n")
+    _user_config(rbbuild_empty).mkdir(parents=True)
+    (_user_config(rbbuild_empty) / 'rbbuild.toml').write_text(
+        "[rbbuild]\nactions = ['build']\nsca-tools = ['ruff']\n")
+
+    config = _getconf(rbbuild_empty, monkeypatch, capsys, '--source-path', str(rbbuild_empty.workdir))
+    assert config['rbbuild']['sca-tools'] == ['reuse']
+    assert config['rbbuild']['test-tools'] == ['trace']
+    assert config['rbbuild']['actions'] == ['build']
+    assert config['project']['name'] == 'site'
+    assert config['settings']['toolchain-required'] is False
+
+    config = _getconf(rbbuild_empty, monkeypatch, capsys)
+    assert config['rbbuild']['sca-tools'] == ['ruff']
+    assert 'project' not in config
+
+
+# Also in the folder of the repository, the files are only read with the option
+@pytest.mark.trace('SPEC-1210', 'SPEC-1007')
+@pytest.mark.parametrize('options, profile', [
+    ([], 'standalone'),
+    (['--source-path', '.'], 'test'),
+    (['--source-path', '.', '-P', 'standalone'], 'standalone'),
+])
+def test_getconf_profile_of_repository(rbbuild_empty, monkeypatch, capsys, options, profile):
+    _write_project(rbbuild_empty)
+    (rbbuild_empty.workdir / 'Jenkinsfile').write_text('rbbuild() {\n    profile = "test"\n}\n')
+    out, _ = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir,
+                       'rbbconf', '-g', 'settings.profile', '--format=json', *options)
+    assert json.loads(out) == {'settings': {'profile': profile}}
+
+
+@pytest.mark.trace('SPEC-1202', 'SPEC-1210')
+@pytest.mark.parametrize('options', [[], ['--format=toml'], ['--format=json']])
+def test_getconf_names_and_tables_of_repository(rbbuild_empty, monkeypatch, capsys, options):
+    _write_project(rbbuild_empty, '''
+[project]
+name = 'site'
+
+[packaging.my_docs]
+files = [{src = 'site/*.html', dest = "it's"}, 'a\\b']
+
+[[dependencies]]
+deps     = ['libfoo build_only']
+platform = 'linux'
+''')
+    config = _getconf(rbbuild_empty, monkeypatch, capsys, '--source-path',
+                      str(rbbuild_empty.workdir), *options)
+    assert config['packaging'] == {'my_docs': {
+        'files': [{'src': 'site/*.html', 'dest': "it's"}, 'a\\b']}}
+    assert config['dependencies'] == [{'deps': ['libfoo build_only'], 'platform': 'linux'}]
+
+
+@pytest.mark.trace('SPEC-1210')
+@pytest.mark.parametrize('args, error', [
+    (['-g', '--source-path', 'missing'], 'missing'),
+    (['-l', '--source-path', '.'], '--source-path'),
+    (['-s', 'profile=test', '--source-path', '.'], '--source-path'),
+])
+def test_invalid_source_path_of_rbbconf(rbbuild_empty, monkeypatch, capsys, args, error):
+    _write_project(rbbuild_empty)
+    out, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', *args)
+    assert out == ''
+    assert '[failed]' in err
+    assert error in err
+    assert not (_user_config(rbbuild_empty) / 'rbbuild.toml').exists()
+
+
+# Names with dots are quoted, and settings without section come first
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_prints_valid_toml(rbbuild_empty, monkeypatch, capsys):
+    config = _getconf(rbbuild_empty, monkeypatch, capsys)
+    assert config == _getconf(rbbuild_empty, monkeypatch, capsys, '--format=json')
+    assert 'linux-pypy3.9' in config['profile']['toolchains']
+
+
+# The result can be read by other programs, also with a warning
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_prints_to_standard_output(rbbuild_empty, monkeypatch, capsys):
+    _set_unknown_user_profile(rbbuild_empty)
+    out, err = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', '--format=json')
+    assert json.loads(out)['settings']['profile'] == 'standalone'
+    assert 'missing' in err
+
+
+@pytest.mark.trace('SPEC-1202')
+def test_getconf_has_no_colors_in_pipes_and_files(rbbuild_empty, monkeypatch, capsys):
+    monkeypatch.setattr(term, 'color', ColorSchemeWhiteOnBlack)
+    monkeypatch.delenv('RBB_COLOR_ALWAYS_WRITE', raising=False)
+    out, _ = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', 'rbreq')
+    assert out == '[rbreq]\nmax-line = 80\n'
+
+    monkeypatch.setenv('RBB_COLOR_ALWAYS_WRITE', '1')
+    monkeypatch.setattr(term, 'color', ColorSchemeWhiteOnBlack)
+    out, _ = _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', 'rbreq')
+    assert '\033' in out
+    _run_tool(monkeypatch, capsys, rbbuild_empty.workdir, 'rbbconf', '-g', 'rbreq', '-o', 'out.toml')
+    assert (rbbuild_empty.workdir / 'out.toml').read_text() == '[rbreq]\nmax-line = 80\n'
 
 
 @pytest.mark.trace('SPEC-1101', 'SPEC-1106')

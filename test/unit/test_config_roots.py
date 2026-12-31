@@ -220,6 +220,18 @@ def test_toolchain_defined_by_toml(dirs):
     assert 'wheel_platform_tag' not in tc
 
 
+@pytest.mark.parametrize('value, expected', [("'True'", True), ("'false'", False)])
+def test_toolchain_native_as_string(dirs, value, expected):
+    _toolchain(dirs, 'linux-native', f'[toolchain]\nnative = {value}\n')
+    assert _toolchains(dirs)['linux-native']['native'] is expected
+
+
+def test_toolchain_native_invalid(dirs):
+    _toolchain(dirs, 'linux-native', "[toolchain]\nnative = 'xxx'\n")
+    with pytest.raises(SyntaxError, match='linux-native.*native'):
+        _toolchains(dirs)
+
+
 def test_toolchain_wheel_platform_tag(dirs):
     _toolchain(dirs, 'linux-ubuntu-armhf', "[wheel]\nplatform-tag = 'linux_armv7l'\n")
     tc = _toolchains(dirs)['linux-ubuntu-armhf']

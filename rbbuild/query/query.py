@@ -8,7 +8,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from copy import copy
 
 from rbbuild.core.channel import Channel
-from rbbuild.core.runtime_settings import OperationMode
+from rbbuild.core.runtime_settings import OperationMode, not_found_hint
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.deps.parser import DepsParser
 from rbbuild.package.diff import CompareResult, PackageDiff
@@ -260,7 +260,10 @@ class Query:
         pkg_prev = next(self.repoman.search(deps_item=prev_str, channel=channel), None)
         pkg_cur = next(self.repoman.search(deps_item=cur_str, channel=channel), None)
         if not pkg_prev or not pkg_cur:
-            raise LookupError(f'Could not find package {prev_str} / {cur_str}')
+            hint = not_found_hint(self.op_mode)
+            missing = ' / '.join(text for text, pkg in ((prev_str, pkg_prev), (cur_str, pkg_cur))
+                                 if not pkg)
+            raise LookupError(f'Could not find package {missing}{hint}')
 
         cmp_res = self.package_diff.compare(pkg_prev, pkg_cur, traverse_deps=self.op_mode.transitive)
 

@@ -18,7 +18,7 @@ from rbbuild.buildsystem.pypa import PyPA
 
 # Build a minimal PyPA instance whose source directory is tmp_path.
 # Pass pyproject_toml_text to have a pyproject.toml written to disk.
-def _make_pypa(tmp_path, pyproject_toml_text=None):
+def _make_pypa(tmp_path, pyproject_toml_text=None, offline=False):
     paths = MagicMock()
     paths.source  = tmp_path
     paths.staging = tmp_path / 'staging'
@@ -34,6 +34,7 @@ def _make_pypa(tmp_path, pyproject_toml_text=None):
         packaging=MagicMock(),
         metadata=MagicMock(),
         toolchain=MagicMock(),
+        op_mode=MagicMock(offline=offline),
     )
 
 
@@ -511,6 +512,21 @@ def test_install_deps_installs_groups_and_editable_project(tmp_path, monkeypatch
     assert 'myapp' not in {pkg.name for pkg in mypkg.dependencies.values()}
     assert 'pytest' not in {pkg.name for pkg in staging_folder.index_db.data.values()}
     staging_folder.index_db.store.assert_called_once()
+
+
+# rbbuild -FI --offline: also for other calls of uv, e.g., uv build
+@pytest.mark.parametrize('offline', [False, True])
+def test_uv_offline(tmp_path, monkeypatch, offline):
+    monkeypatch.delenv('UV_OFFLINE', raising=False)
+    p = _make_pypa(tmp_path, offline=offline)
+    p.uv_config = None
+    p.toolchain.apply_python_environment = lambda environ: environ
+    environs = []
+    monkeypatch.setattr(p, '_ensure_venv', lambda: None)
+    monkeypatch.setattr(p, '_execute', lambda argv, environ: environs.append(environ))
+    p.uv('build')
+
+    assert environs[0].get('UV_OFFLINE') == ('1' if offline else None)
 
 
 def test_install_deps_offline_with_other_build_backend(tmp_path, monkeypatch):

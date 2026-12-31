@@ -8,8 +8,9 @@ SPDX-License-Identifier: MIT
 # Why rbbconf
 
 *rbbconf* is a command-line tool for reading/writing settings
-(e.g., access credentials) and querying project- or repository-specific
-profile information.
+(e.g., access credentials) and querying profiles. It works in every folder and
+does not read the configuration of a repository, except with
+[`-g --source-path`](#list-configuration-parameters--g----getconf).
 
 
 # Profiles
@@ -145,9 +146,11 @@ Application settings for all rbbuild tools are stored here. The file shipped wit
 |                              | staging-root                 | staging                | Downloaded dependencies are extracted in this folder    |
 |                              | documentation-root           | obj                    | Documentation output, relative to the source path       |
 |                              | dist                         | $HOME/.cache/rbbuild/dist | Download cache. Override by `RBB_DIST_PATH`          |
-| `[tool.rbbuild]`             |                              |                        |                                                         |
+| `[rbreq]`                    |                              |                        |                                                         |
+|                              | max-line                     | 80                     | Default of `rbreq --max-line`. `0` or `-1`: no limit. Ignored in a repository |
+| `[rbbuild]`                  |                              |                        |                                                         |
 |                              | actions                      | ['setup', 'build']     | Actions if rbbuild is called without parameters         |
-|                              | build\_tools                 | ['rbbuild', 'cmake']   | Build tools that are considered                         |
+|                              | build-tools                  | ['rbbuild', 'cmake']   | Build tools that are considered. See [rbbuild.toml](rbbuild.toml.md#rbbuild) for all entries |
 
 
 ### Profiles folder
@@ -298,6 +301,9 @@ The following calls are equivalent and store `toolchain-linux = 'linux-yocto-arm
    rbbconf -s toolchain=linux-yocto-armhf-4.0
    rbbconf -s toolchain=yocto-armhf-4.0      # for the current platform
 ```
+The toolchain must exist in the selected profile, or in the profile that the same
+call sets (`rbbconf -s profile=myprofile,toolchain-linux=...`). `rbbconf -l toolchains`
+lists the toolchains.
 
 The following syntax is accepted for `rbbconf --setconf` (`-s` for short):
 ```
@@ -306,6 +312,15 @@ The following syntax is accepted for `rbbconf --setconf` (`-s` for short):
 If `<section>` is not present, "settings" will be assumed.
 For example, `rbbconf -s settings.profile=myprofile` can be abbreviated
 to `rbbconf -s profile=myprofile`.
+
+Keys are stored with dashes: `rbbconf -s rbreq.max_line=0` sets `max-line` and
+replaces an existing `max_line`.
+
+Values are stored with the type of the setting: `rbreq.max-line` as a number,
+`truststore` of a service and `publish`, `development`, and `sudo` of a channel as
+`true` or `false`, and lists, e.g., `rbbuild.actions`, with the value as their
+only entry. Invalid values are an error. All other values are stored as strings.
+Edit the file to set a list with several entries.
 
 Multiple settings can be set with a single command as shown in the following
 example:
@@ -317,7 +332,16 @@ example:
 ## List configuration parameters (-g / --getconf)
 
 `rbbconf --getconf` (`-g` for short) prints out all sections and key value
-pairs for the current configuration.
+pairs for the current configuration. They are printed to the standard output, warnings
+to the standard error, e.g., for `rbbconf -g --format=json | jq .settings`.
+
+A repository can override these values, e.g., in the section `[rbbuild]`. Add
+`--source-path <folder>` to show the configuration that `rbbuild` uses in the repository
+in this folder, including the profile of its `Jenkinsfile`:
+
+```shell
+rbbconf -g rbbuild --source-path .
+```
 
 By passing the optional FILTER parameter, specific sections or keys can
 be searched.
@@ -360,6 +384,10 @@ group of projects.
 With `rbbconf --list profiles` (or `-l profiles` for short), users can retrieve
 the list of installed profiles. The currently selected profile will be marked
 with a green `*` symbol.
+
+`rbbconf -s profile=<name>` only accepts an available profile. If this profile is
+removed later, all tools print a warning and use `standalone`, also `promote` and
+`rbbuild --publish`. An unknown profile of `-P` or of the `Jenkinsfile` is an error.
 
 Profiles are usually provided by installed profile packages. These register
 themselves as configuration roots (entry-point group `rbbuild.config`, see

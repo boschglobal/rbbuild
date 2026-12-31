@@ -21,3 +21,7 @@ Installation is described in
 * [SPEC-2204] Downloaded files of all services shall be stored in
   `~/.cache/rbbuild/dist`, or `RBB_DIST_PATH`, and reused by all
   repositories of the user. ([REQ-0207](../../requirements/02-dependencies/0200-dependencies.md))
+* [SPEC-2205] `rbbuild -F --force` shall download the manifests and files of
+  the dependencies again, also those that are in the download cache, and
+  replace them there. Without `-F`, `--force` shall not change the use of the
+  cache. ([REQ-0207](../../requirements/02-dependencies/0200-dependencies.md))

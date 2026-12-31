@@ -66,6 +66,20 @@ class LocalFileStorage:
         return sorted(f.name for f in pkg_dir.iterdir() if f.name.endswith(suffix))
 
 
+    def list_package_names(self, pattern: str) -> Iterator[str]:
+        if not self.base_path.is_dir():
+            return
+
+        for item in sorted(self.base_path.iterdir(), key=lambda p: p.name):
+            if not item.is_dir():
+                continue
+
+            if pattern:
+                if not fnmatch(pattern, item.name):
+                    continue
+            yield item.name
+
+
     def get_versions(self, name: str) -> List[str]:
         pkg_path = self.base_path / name
 
@@ -131,6 +145,7 @@ class LocalFileStorage:
 
 class LocalFileService(LocalFileStorage, Repository):
     verify_checksums = False
+    needs_connection = False
 
 
     def __init__(
@@ -237,18 +252,3 @@ class LocalFileService(LocalFileStorage, Repository):
 
         self.deploy_file(component.localpath, component.checksum, target)
         term.info(f'\r[{term.green("*")}] {component.filename}', end='')
-
-
-    def list_package_names(self, pattern: str) -> Iterator[str]:
-        if not self.base_path.is_dir():
-            return
-
-        for item in sorted(self.base_path.iterdir(), key=lambda p: p.name):
-            if not item.is_dir():
-                continue
-
-            if pattern:
-                if not fnmatch(pattern, item.name):
-                    continue
-            yield item.name
-

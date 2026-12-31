@@ -61,3 +61,47 @@ SPDX-License-Identifier: MIT
 * How: all tasks call `rbbuild`; only the problem matcher depends on the
   platform.
 
+
+## Unknown profiles and toolchains of the user
+
+* Tickets: NOTICKET-0002
+* Specification: [SPEC-1206](../../specification/12-settings/1200-settings.md), [SPEC-1207](../../specification/12-settings/1200-settings.md), [SPEC-1208](../../specification/12-settings/1200-settings.md)
+* Why: `rbbconf -s` stored any profile and toolchain. With an unknown profile,
+  all tools failed, also the call of `rbbconf` that would have corrected it.
+* How:
+  * Only a profile of the user configuration is replaced by `standalone`. `-P`
+    and the `Jenkinsfile` ask for a certain profile, so that another one would
+    give a wrong result.
+  * An unknown toolchain is not replaced when it is used: the packages could be
+    built for a wrong target.
+  * `rbbconf -s` checks all settings before it writes the first one. A stored
+    toolchain is not checked again if only the profile changes, since a
+    `Jenkinsfile` can select another profile anyway.
+
+
+## Section of the settings of rbbuild
+
+* Tickets: NOTICKET-0004
+* Specification: [SPEC-1002](../../specification/10-repository/1000-repository.md), [SPEC-1008](../../specification/10-repository/1000-repository.md)
+* Why: the defaults of rbbuild were in `[tool.rbbuild]`, like in a
+  `pyproject.toml`, but those of a repository were stored as `[rbbuild]`. Each
+  use had to look up both, and treated empty lists differently.
+* How:
+  * All files are stored as `[rbbuild]`; only the reader of `pyproject.toml`
+    knows `[tool.rbbuild]`. The former section is not read anymore.
+  * The profile is loaded last, since the repository can select it. The
+    `[rbbuild]` sections of the user and of the repository are therefore applied
+    again after the profile.
+
+
+## Configuration of a repository in rbbconf
+
+* Tickets: NOTICKET-0005
+* Specification: [SPEC-1210](../../specification/12-settings/1200-settings.md), [SPEC-1202](../../specification/12-settings/1200-settings.md), [SPEC-1007](../../specification/10-repository/1000-repository.md)
+* Why: `rbbconf -g` does not show the settings that `rbbuild` uses in a
+  repository, since `rbbconf` works in every folder.
+* How:
+  * The repository is only read with `--source-path`. Reading it in the current
+    folder by default would make the result depend on this folder.
+  * `-l` and `-s` do not accept the option: they work on the user configuration
+    and its profile.

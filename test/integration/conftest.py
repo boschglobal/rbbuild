@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+import importlib
 import json
 import pytest
 import shutil
@@ -265,6 +266,28 @@ def rbfoss(source_path, user_home, monkeypatch):
 @pytest.fixture
 def rbfoss_empty(source_path, user_home_empty, monkeypatch):
     yield TestRBFoss(user_home=user_home_empty, workdir=source_path, config_path=_CONFIG_PATH, monkeypatch=monkeypatch)
+
+
+# Runs rbreq in a folder and returns its exit status, standard output, and
+# standard error
+@pytest.fixture
+def run_rbreq(capsys, monkeypatch):
+    def run(cwd: Path, *args) -> tuple[int, str, str]:
+        rbreq = importlib.import_module('rbbuild.rbreq')
+        capsys.readouterr()
+        with monkeypatch.context() as m:
+            m.chdir(cwd)
+            m.setattr(sys, 'argv', ['rbreq', *args])
+            m.setattr(term, 'out_file', sys.stdout)
+            m.setattr(term, 'log_file', sys.stderr)
+            try:
+                rbreq.run()
+                status = 0
+            except SystemExit as ex:
+                status = ex.code or 0
+        out, err = capsys.readouterr()
+        return status, out, err
+    return run
 
 
 class TestCycloneDXSchema:

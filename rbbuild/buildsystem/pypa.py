@@ -21,6 +21,7 @@ from typing import List
 from packaging.requirements import Requirement
 
 from rbbuild.core.paths import Paths
+from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.package.metadata import Metadata
 from rbbuild.package.component import Component
@@ -48,6 +49,7 @@ class PyPA:
         packaging: Packaging,
         metadata: Metadata,
         toolchain: Toolchain,
+        op_mode: OperationMode,
     ):
         self.paths = paths
         self.remote_services_config = remote_services_config
@@ -56,6 +58,7 @@ class PyPA:
         self.packaging = packaging
         self.metadata = metadata
         self.toolchain = toolchain
+        self.op_mode = op_mode
 
 
     @functools.cached_property
@@ -148,6 +151,14 @@ class PyPA:
         self._execute(argv, input=service_config['credentials'].encode('utf-8'))
 
 
+    # Environment of the toolchain for uv
+    def _environment(self) -> dict:
+        environ = self.toolchain.apply_python_environment(os.environ.copy())
+        if self.op_mode.offline is True:
+            environ['UV_OFFLINE'] = '1'
+        return environ
+
+
     # Creates the staging venv if it does not yet exist. uv only creates the
     # venv: the Python executable of the toolchain (if any) must be available.
     def _ensure_venv(self):
@@ -156,13 +167,13 @@ class PyPA:
             python = self.toolchain.python_path
             if python:
                 argv += ['--python', str(python), '--no-python-downloads']
-            self._execute(argv, environ=self.toolchain.apply_python_environment(os.environ.copy()))
+            self._execute(argv, environ=self._environment())
 
 
     @functools.cached_property
     def _uv_cli_defaults(self):
         argv = []
-        environ = self.toolchain.apply_python_environment(os.environ.copy())
+        environ = self._environment()
 
         # default index
         if self.uv_config and 'default_index' in self.uv_config:

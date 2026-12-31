@@ -165,7 +165,7 @@ files in the repository (as of December 2026). For rbbuild, see
 | Levels | Any, configured | Spec, plan, tasks | Any | Any | Tree of documents | Any, configured |
 | Links from tests | pytest marker, `trace:` comment | Community extensions | Tags in comments | `@relation` markers | References to files | Test cases as needs |
 | Links from source code | No | The agent compares code and spec | Yes | Yes | References to files | With Sphinx-CodeLinks |
-| Test results | No, runs with the tests | No | No | JUnit XML (experimental) | No | With Sphinx-Test-Reports |
+| Test results | JUnit XML, for releases | No | No | JUnit XML (experimental) | No | With Sphinx-Test-Reports |
 | Checked by | `rbbuild -T` | AI agent (`analyze`, `converge`) | `oft trace` | `strictdoc` | `doorstop` | Sphinx build |
 | License | MIT | MIT | GPL-3.0 | Apache-2.0 | LGPL-3.0 | MIT |
 
@@ -175,8 +175,8 @@ files in the repository (as of December 2026). For rbbuild, see
 problems:
 
 * **Creating or checking.** Spec Kit leads an AI agent from a specification to
-  a plan, tasks, and code. rbbuild writes nothing; it checks documents and
-  tests, whoever wrote them.
+  a plan, tasks, and code. rbbuild checks documents and tests, whoever wrote
+  them; [rbreq](rbreq.md) edits single items, but does not write their text.
 * **Feature or product.** Spec Kit has one folder per feature, and the team
   decides what is kept after delivery. In rbbuild, the documents describe the
   whole product, and identifiers are never reused.
@@ -225,10 +225,11 @@ agents. It merges each change into lasting specifications, and
 
 * **Source code.** rbbuild links tests, but not the code that implements an
   item.
-* **Changes.** rbbuild does not report that an item changed after its tests or
-  refinements were written.
+* **Changes.** rbbuild only reports changed items between repositories, in the
+  check of a release. Within a repository, it does not report that an item
+  changed after its tests or refinements were written.
 * **Exchange and editing.** rbbuild has no import or export for requirements
-  tools, no editor, and no HTML report.
+  tools, no graphical editor, and no HTML report.
 * **Regulated projects.** rbbuild has no safety manual or tool qualification.
 
 

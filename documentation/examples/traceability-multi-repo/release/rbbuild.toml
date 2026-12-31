@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name    = 'booking'
+version = '1.0'
+
+[rbbuild]
+test-tools = ['pytest', 'trace']
+
+[[dependencies]]
+deps       = ['booking_requirements components=trace build_only']
+installdir = 'requirements'
+
+[[dependencies]]
+deps       = ['booking_server components=server,trace']
+installdir = 'server'
+
+[[dependencies]]
+deps       = ['booking_app components=app,trace']
+installdir = 'app'
+
+[trace]
+packages    = ['booking_requirements', 'booking_server', 'booking_app']
+consolidate = true
+
+[trace.accepted-gaps]
+REQ-0004 = 'Payment is planned for version 2.0'
+
+[packaging.report]
+files = ['$OBJ/Testing/trace/trace.md']

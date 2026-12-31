@@ -9,6 +9,7 @@ import uuid
 
 from typing import List, Optional
 
+from rbbuild.container.config_keys import boolean_option
 from rbbuild.core.channel import Channel
 from rbbuild.librbb.term import term
 from rbbuild.package.component import ARCHIVE_SUFFIXES, TAR_SUFFIXES, Component
@@ -75,7 +76,7 @@ class Installer:
                 f'{section}: rollback copy is supported by the methods {", ".join(_FOLDER_METHODS)}'
             )
         self.toolchains: Optional[List[str]] = cfg.get('toolchains')
-        self.sudo = bool(cfg.get('sudo', False))
+        self.sudo = boolean_option(cfg, 'sudo', False, section)
         self.commands = {
             key: _command_list(cfg.get(key), section, key)
             for key in ('pre_install', 'post_install', 'verify')

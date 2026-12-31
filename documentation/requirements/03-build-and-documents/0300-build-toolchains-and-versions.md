@@ -43,3 +43,5 @@ SPDX-License-Identifier: MIT
 * [REQ-0322] Python repositories that use the build backend of rbbuild shall be
   buildable with the standard Python tools, e.g., pip and uv, without calling
   rbbuild.
+* [REQ-0323] (planned) Python wheels with compiled code shall be buildable so that they
+  run on common Linux distributions and can be published on PyPI.

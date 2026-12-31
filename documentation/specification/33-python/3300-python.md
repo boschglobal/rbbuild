@@ -45,3 +45,6 @@ Python packages are described in
   repository.
   ([REQ-0301](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md),
   [REQ-0307](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))
+* [SPEC-3309] (planned) For a toolchain with a `manylinux` tag, `rbbuild -p` shall repair
+  and tag the wheel with `auditwheel`, and fail if the wheel does not comply.
+  ([REQ-0323](../../requirements/03-build-and-documents/0300-build-toolchains-and-versions.md))

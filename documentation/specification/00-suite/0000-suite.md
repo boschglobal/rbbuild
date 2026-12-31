@@ -97,3 +97,6 @@ the installation in the [README](../../../README.md).
   needs it shall fail with an error that names the program and
   `rbbuild[tools]`. Other actions shall not need the program.
   ([REQ-0015](../../requirements/0000-general.md))
+* [SPEC-0023] (planned) A GitHub Action shall install a given version of rbbuild, restore
+  the download cache, and run `rbbuild` with given arguments.
+  ([REQ-0002](../../requirements/0000-general.md))

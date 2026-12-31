@@ -9,6 +9,7 @@ from .artifactory import Artifactory
 from .google_drive import GoogleDrive
 from .local_file_storage import LocalFileStorage, LocalFileService
 from .manager import RepositoryManager
+from .package_index import PackageIndex
 from .plugins import load_repository_plugins
 from .s3 import S3
 from .ssh import SSH
@@ -82,6 +83,11 @@ class RepositoryContainer(containers.DeclarativeContainer):
         op_mode     = config.op_mode,
     )
 
+    package_index = providers.Factory(
+        PackageIndex,
+        op_mode     = config.op_mode,
+    )
+
     # https://refactoring.guru/design-patterns/facade
     repoman = providers.Singleton(
         RepositoryManager,
@@ -100,6 +106,7 @@ class RepositoryContainer(containers.DeclarativeContainer):
             's3':                 s3.provider,
             'ssh':                ssh.provider,
             'google_drive':       google_drive.provider,
+            'pypi':               package_index.provider,
             'url':                url.provider,
             **_plugin_providers(config, core, package),
         },

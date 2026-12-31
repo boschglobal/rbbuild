@@ -4,15 +4,13 @@
 # SPDX-License-Identifier: MIT
 
 import functools
-import shutil
 import subprocess
-import sys
 
-from pathlib import Path
 
 from rbbuild.buildsystem.cmake import MakeTool
 from rbbuild.core.paths import Paths
 from rbbuild.core.runtime_settings import RuntimeSettings
+from rbbuild.librbb.program import require_program
 from rbbuild.librbb.term import term
 from rbbuild.package.metadata import Metadata
 
@@ -33,10 +31,7 @@ class CTest:
 
     @functools.cached_property
     def ctest_executable(self):
-        found = shutil.which('ctest')
-        if found is None:
-            found = shutil.which('ctest', path=str(Path(sys.executable).parent))
-        return found
+        return require_program('ctest')
 
 
     @property

@@ -505,6 +505,14 @@ class RBBuildConfiguration(providers.Configuration):
         toolchains = self.profile_toolchains(profile_name, profiles)
         self.from_dict({'profile': {'toolchains': toolchains}})
 
+        # A channel of the type pypi is a package index, e.g., PyPI, if its
+        # remote service has this type, too, else a repository of Artifactory
+        services = self.profile.services() or {}
+        for name, channel in (self.profile.channels() or {}).items():
+            service = services.get(channel.get('remote_service')) or {}
+            if channel.get('type') == 'pypi' and service.get('type') == 'pypi':
+                self.from_dict({'profile': {'channels': {name: {'package_index': True}}}})
+
         # Channels - handler for URL (not configurable)
         self.profile.channels.url.from_dict({
             'type': 'url',

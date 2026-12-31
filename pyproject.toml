@@ -5,9 +5,9 @@
 
 [project]
 name            = 'rbbuild'
-version         = '6.1.dev1'
+version         = '6.1'
 requires-python = '>= 3.14'
-description     = 'Robert Bosch build tool'
+description     = 'Build, version, and deliver products from many repositories'
 license         = 'MIT'
 license-files   = ['LICENSE']
 readme          = 'README.md'
@@ -21,19 +21,27 @@ maintainers = [
 ]
 
 dependencies = [
-    'uv>=0.11.32',
     'requests>=2.34.0',
     'truststore>=0.10',
-    'ninja>=1.13',
-    'cmake>=4.5',
     'packageurl-python>=0.13.4',
     'packaging>=25.0',
-    'sphinx>=9.0',
     'dependency-injector>=4.48',
     'gitpython>=3.2',
     'tomlkit>=0.13',
     'jinja2>=3.1',
-    'ruff>=0.17',
+]
+
+keywords = [
+    'build',
+    'packaging',
+    'dependency-management',
+    'multi-repo',
+    'cmake',
+    'cpp',
+    'embedded',
+    'sbom',
+    'requirements',
+    'traceability',
 ]
 
 classifiers = [
@@ -60,10 +68,21 @@ rbreq        = 'rbbuild.rbreq:run'
 
 
 [project.urls]
-sourcecode = 'https://github.com/boschglobal/rbbuild/'
+Documentation = 'https://github.com/boschglobal/rbbuild/tree/main/documentation/user-manual'
+Changelog     = 'https://github.com/boschglobal/rbbuild/blob/main/CHANGELOG.md'
+Issues        = 'https://github.com/boschglobal/rbbuild/issues'
+Source        = 'https://github.com/boschglobal/rbbuild'
 
 
 [project.optional-dependencies]
+# Programs that rbbuild calls. The package itself only depends on libraries.
+tools = [
+    'uv>=0.11.32',
+    'cmake>=4.5',
+    'ninja>=1.13',
+    'sphinx>=9.0',
+    'ruff>=0.17',
+]
 ui = [
     'PySide6>=6.11',
     'pygments>=2.18',
@@ -77,7 +96,12 @@ dev = [
     'pytest-cov>=7.1',
     'cyclonedx-python-lib[json-validation]>=0.7.1',
     'reuse>=6.0',
-    # The tests need the ui extra, which rbbuild -FI does not install
+    # The tests need the extras, which rbbuild -FI does not install
+    'uv>=0.11.32',
+    'cmake>=4.5',
+    'ninja>=1.13',
+    'sphinx>=9.0',
+    'ruff>=0.17',
     'PySide6>=6.11',
     'pygments>=2.18',
 ]

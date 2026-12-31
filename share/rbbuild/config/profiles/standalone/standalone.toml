@@ -20,6 +20,15 @@ remote-service = 'local'
 repository     = 'default'
 root-path      = 'components'
 
+# Only used if they are selected, e.g., rbbuild --publish -C pypi
+[profile.channels.pypi]
+type           = 'pypi'
+remote-service = 'pypi'
+
+[profile.channels.testpypi]
+type           = 'pypi'
+remote-service = 'testpypi'
+
 # Install channels for this machine (Linux and macOS). Folder:
 # <path of the service local>/local/<repository>/<root-path>
 

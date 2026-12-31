@@ -5,7 +5,7 @@ SPDX-FileContributor: Tolga Dalman
 SPDX-License-Identifier: MIT
 -->
 
-# Version 6.1 (not yet released)
+# Version 6.1 (released 2026-12-31)
 
 ## Breaking changes
 
@@ -17,39 +17,30 @@ SPDX-License-Identifier: MIT
 - `rbbuild -x` fails if the program fails, `rbfoss -D` if a dependency is not cleared
 - Sphinx templates of profiles set `latex_documents` instead of `rinoh_documents`
 - Manifests of format version 1 are no longer read
-- Removed the tool `concat_files`
-- Removed `rbbuild --manifest-only`, which had no effect
+- Removed the tool `concat_files` and the option `rbbuild --manifest-only`
+- uv, CMake, Ninja, Sphinx, and ruff are no longer installed by default: use `rbbuild[tools]` (#38)
 
 ## New features
 
 - Remote services: SSH, Google Drive, Amazon S3, and compatible services
 - Install channels: `rbbuild --publish` and `promote` install packages on hosts and devices
-- `rbbuild --publish` runs last and also publishes to the channels in `publish-also`
-- Channels can be selected by the branch (`branch-pattern`)
+- Channels can be selected by the branch (`branch-pattern`); `publish-also` adds further channels
 - Remote services can use the CA certificates of the system (`truststore = true`)
 - `rbbuild -p` builds container images; `rbbuild -g` generates a `Dockerfile`
 - CMake projects can be packaged with `[packaging]` sections only, without `RBPackage()`
-- `version` accepts up to four digits, e.g., `1.2.3.4`, to pin the revision and the build
+- `version` accepts up to four digits, e.g., `1.2.3.4`, and `.devN` for versions that are not released yet
 - `rbbuild -FI` sets up the project venv like `uv sync`; `rbbuild -T` uses it for pytest
 - Dependency attribute `localversion` selects development packages of a branch
-- Test tool `trace`: checks the traceability of requirements, specification, and tests (#25, #33)
+- New tool `rbreq` and test tool `trace`: requirements, specification, and tests, also across repositories (#25, #33, #35)
 - SCA tool `reuse`: checks the copyright and license information
 - `rbbuild -D` uses lualatex for all documents: any script, `lang`, `metadata`, and diagrams
 - The manifest and the SBOM name licenses, copyright, build programs, and the use of dependencies
 - `pkq` lists commits and issues of GitHub repositories between two versions
-- `rbfoss` reads `[oss]` of the project configuration
-- Profiles can provide their own templates for generated files
+- Profiles can provide templates for generated files, and defaults of rbbuild in `[rbbuild]`
 - Keys in configuration files are written with dashes; underscores are still accepted
-- Generated wheels and sdists comply with PEP 639
-- `version` accepts `.devN`, e.g., `1.2.dev1`, for versions that are not released yet
-- New tool `rbreq`: queries, tests, and edits the items of requirements and specifications (#35)
-- Traceability across repositories, with a check of the complete release (#35)
-- `--offline` only uses the download cache; changing a channel on a server fails
-- `rbbconf -s rbreq.max-line=<n>` sets the default of `rbreq --max-line` (#35)
-- `rbbconf -s` rejects unknown profiles and toolchains; a missing profile of the user falls back to `standalone`
-- `rbbconf -s` stores numbers and booleans with their type; strings are accepted for booleans, e.g., `publish = 'False'`
-- `[rbbuild]` of profiles and the user configuration sets defaults, e.g., `actions`; the repository overrides them
-- `rbbconf -g --source-path <folder>` shows the configuration that `rbbuild` uses in a repository
+- Standard Python packaging: build backend for pip and uv (PEP 517), isolated builds (PEP 518), and license metadata (PEP 639) (#38)
+- `--offline` only uses the download cache
+- `rbbuild --publish -C pypi` uploads Python packages to PyPI (#38)
 
 
 # Version 6.0 (released 2026-10-28)

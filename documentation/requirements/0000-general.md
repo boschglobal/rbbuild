@@ -70,3 +70,5 @@ describe how to use the tools.
 * [REQ-0013] (experimental) The rbbuild suite shall run on macOS.
 * [REQ-0014] (planned) The command line tools shall support shell completion
   in PowerShell.
+* [REQ-0015] The rbbuild suite shall be installable without the programs that
+  only some repositories need, e.g., CMake, Sphinx, or uv.

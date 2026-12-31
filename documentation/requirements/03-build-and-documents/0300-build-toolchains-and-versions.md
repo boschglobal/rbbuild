@@ -40,3 +40,8 @@ SPDX-License-Identifier: MIT
   instructions in its `CMakeLists.txt`.
 * [REQ-0317] (experimental) The rbbuild suite shall build repositories with
   npm.
+* [REQ-0322] Python repositories that use the build backend of rbbuild shall be
+  buildable with the standard Python tools, e.g., pip and uv, without calling
+  rbbuild.
+* [REQ-0323] (planned) Python wheels with compiled code shall be buildable so that they
+  run on common Linux distributions and can be published on PyPI.

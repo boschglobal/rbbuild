@@ -5,11 +5,13 @@
 
 import os
 import re
-import shutil
 import sysconfig
 
 from pathlib import Path
 from typing import Optional
+
+from rbbuild.librbb.program import find_program
+
 
 # Variables with a list of paths: values of the toolchain are prepended
 _PATH_VARIABLES = ('PATH', 'PYTHONPATH')
@@ -105,13 +107,13 @@ class Toolchain:
 
 
     # The Python executable of the toolchain: an absolute path, or a name that
-    # is looked up in PATH. It is never provisioned by rbbuild.
+    # is looked up like other programs. It is never provisioned by rbbuild.
     @property
     def python_path(self) -> Optional[Path]:
         if not self.python_executable:
             return None
 
-        found = shutil.which(self.python_executable)
+        found = find_program(self.python_executable)
         if not found:
             raise FileNotFoundError(f'Python executable "{self.python_executable}" of toolchain {self} not found')
         return Path(found)

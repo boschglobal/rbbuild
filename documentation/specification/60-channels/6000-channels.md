@@ -12,12 +12,13 @@ The entries of channels and remote services are described in
 
 * [SPEC-6001] A channel shall have one of the types `rbbuild` (packages with
   a manifest per toolchain), `plain` (any files; the manifest is generated
-  from the files of a version), `pypi` (a PyPI repository of Artifactory),
+  from the files of a version), `pypi` (a PyPI repository of Artifactory, or a
+  package index, see [SPEC-6018](6000-channels.md)),
   `install` (see [install channels](../61-install-channels/6100-install-channels.md)),
   or a type of a plugin. ([REQ-0601](../../requirements/06-deployment/0600-deployment.md), [REQ-0602](../../requirements/06-deployment/0600-deployment.md))
 * [SPEC-6002] A channel shall be stored in a remote service of the type
   `artifactory`, `s3` (also S3-compatible services), `google_drive`, `ssh`,
-  `local_file_service`, or a type that a plugin package registers. A plugin
+  `local_file_service`, `pypi`, or a type that a plugin package registers. A plugin
   type with the name of a built-in type shall replace it. ([REQ-0601](../../requirements/06-deployment/0600-deployment.md))
 * [SPEC-6003] The selected channel shall be, in this order: the channels of
   `-C` (also `-C a,b`), of `RBB_CHANNEL`, the channel whose `branch-pattern`
@@ -78,3 +79,31 @@ The entries of channels and remote services are described in
   `<name>-<version>[-<toolchain>]-manifest.json`. Packages without toolchain
   shall have no toolchain in their file names. Plain components shall keep
   the name of their file. ([REQ-0601](../../requirements/06-deployment/0600-deployment.md), [REQ-0503](../../requirements/05-packaging/0500-packaging-manifest-and-sbom.md))
+* [SPEC-6018] A channel of the type `pypi` whose remote service has the type
+  `pypi` shall be a package index: `url` of the service is its upload URL, and
+  `index-url` the URL of its simple index. `rbbuild --publish` shall upload the
+  wheels and source distributions of the package to it with `uv publish`, but
+  no other components and no manifest. A package without wheels and source
+  distributions shall be an error.
+  ([REQ-0612](../../requirements/06-deployment/0600-deployment.md))
+* [SPEC-6019] The credentials of a package index shall be passed to uv in the
+  environment, not as arguments. Without credentials, uv shall be able to use
+  trusted publishing.
+  ([REQ-0612](../../requirements/06-deployment/0600-deployment.md),
+  [REQ-0005](../../requirements/0000-general.md))
+* [SPEC-6020] Files that a package index already has shall be skipped if they
+  are identical, else be an error. Unlike in [SPEC-6008](6000-channels.md), the
+  version shall not be changed.
+  ([REQ-0612](../../requirements/06-deployment/0600-deployment.md))
+* [SPEC-6021] Publishing a version with a local part, e.g.,
+  `1.2.3.4.dev1+main`, to a package index shall be an error before any channel
+  is changed. ([REQ-0612](../../requirements/06-deployment/0600-deployment.md))
+* [SPEC-6022] A package index shall only be written, like an install channel
+  ([SPEC-6012](6000-channels.md)). `rbbuild --publish` shall publish to it
+  after the repository channels and before the install channels.
+  ([REQ-0612](../../requirements/06-deployment/0600-deployment.md),
+  [REQ-0606](../../requirements/06-deployment/0600-deployment.md))
+* [SPEC-6023] The profile `standalone` shall contain the channel `pypi` for
+  PyPI, and `testpypi` for [TestPyPI](https://test.pypi.org), where uploads can
+  be tried. They shall only be used if they are selected.
+  ([REQ-0612](../../requirements/06-deployment/0600-deployment.md))

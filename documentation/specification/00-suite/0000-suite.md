@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 # Tools and environment
 
 The actions of rbbuild are described in [rbbuild](../../user-manual/rbbuild.md),
-the installation in the [README](../../../README.md).
+the installation in the [user manual](../../user-manual/README.md).
 
 
 ## Tools
@@ -73,7 +73,7 @@ the installation in the [README](../../../README.md).
   ([REQ-0007](../../requirements/0000-general.md))
 * [SPEC-0014] (experimental) The suite shall run on Windows 11. ([REQ-0007](../../requirements/0000-general.md))
 * [SPEC-0015] (experimental) The suite shall run on macOS. ([REQ-0013](../../requirements/0000-general.md))
-* [SPEC-0016] The packages that the suite and its extra `ui` depend on
+* [SPEC-0016] The packages that the suite and its extras depend on
   shall be under permissive open source licenses (e.g., MIT, BSD,
   Apache-2.0, ISC, PSF, MPL-2.0) or the LGPL. A test
   shall check the license metadata of the installed packages. ([REQ-0010](../../requirements/0000-general.md))
@@ -86,3 +86,17 @@ the installation in the [README](../../../README.md).
 * [SPEC-0019] With `--offline`, the package managers that rbbuild calls, e.g.,
   uv and npm, shall run in their offline mode.
   ([REQ-0009](../../requirements/0000-general.md))
+* [SPEC-0020] The package `rbbuild` shall only depend on Python libraries. The
+  extra `tools` shall add the programs that rbbuild calls: uv, CMake, Ninja,
+  Sphinx, and ruff. The extra `ui` shall add the libraries of `rbbuild-gui`.
+  ([REQ-0015](../../requirements/0000-general.md))
+* [SPEC-0021] A program shall be taken from `PATH`, else from the environment
+  in which rbbuild is installed, so that this environment does not need to be
+  activated. This includes the Python executable of a toolchain. ([REQ-0015](../../requirements/0000-general.md))
+* [SPEC-0022] If a program of the extra `tools` is not found, the action that
+  needs it shall fail with an error that names the program and
+  `rbbuild[tools]`. Other actions shall not need the program.
+  ([REQ-0015](../../requirements/0000-general.md))
+* [SPEC-0023] (planned) A GitHub Action shall install a given version of rbbuild, restore
+  the download cache, and run `rbbuild` with given arguments.
+  ([REQ-0002](../../requirements/0000-general.md))

@@ -287,9 +287,8 @@ def test_bash_completion(user_home_empty, words, expected):
     assert expected in result.stdout.split()
 
 
-# Editable, as in the developer setup: the build backend of rbbuild only
-# builds wheels within rbbuild. The packages that rbbuild depends on come from
-# the current environment, so that no network is needed.
+# Editable, as in the developer setup. The packages that rbbuild depends on
+# come from the current environment, so that no network is needed.
 @pytest.mark.trace('SPEC-0012')
 @pytest.mark.parametrize('installer', ['uv', 'pip'])
 def test_install(installer, tmp_path, user_home_empty):
@@ -345,8 +344,8 @@ def _license_ok(metadata) -> bool:
 @pytest.mark.trace('SPEC-0016')
 def test_licenses_of_dependencies():
     project = _PYPROJECT['project']
-    todo = [Requirement(r) for r in [*project['dependencies'],
-                                     *project['optional-dependencies']['ui']]]
+    extras = project['optional-dependencies'].values()
+    todo = [Requirement(r) for r in [*project['dependencies'], *sum(extras, [])]]
     for requirement in todo:
         importlib.metadata.distribution(requirement.name)
     found, failed = set(), []
@@ -366,3 +365,130 @@ def test_licenses_of_dependencies():
         todo.extend(r for r in map(Requirement, distribution.requires or [])
                     if r.marker is None or r.marker.evaluate({'extra': ''}))
     assert failed == []
+
+
+@pytest.mark.trace('SPEC-0020')
+def test_programs_are_an_extra():
+    project = _PYPROJECT['project']
+    extras = {extra: {Requirement(r).name for r in requirements}
+              for extra, requirements in project['optional-dependencies'].items()}
+    programs = {'uv', 'cmake', 'ninja', 'sphinx', 'ruff'}
+
+    assert not programs & {Requirement(r).name for r in project['dependencies']}
+    assert extras.keys() == {'tools', 'ui'}
+    assert extras['tools'] == programs
+
+
+# Programs of the test run, before a test changes PATH
+_PATH = os.environ['PATH']
+
+
+def _which(program: str) -> str:
+    return shutil.which(program, path=_PATH)
+
+
+# A project that needs all programs of the extra tools
+def _write_project_with_programs(workdir: Path):
+    (workdir / 'CMakeLists.txt').write_text(
+        'cmake_minimum_required(VERSION 3.25)\nproject(demo LANGUAGES NONE)\n')
+    (workdir / 'pyproject.toml').write_text(
+        "[project]\nname = 'demo'\nversion = '1.0'\n\n"
+        "[build-system]\nrequires = ['setuptools']\n"
+        "build-backend = 'setuptools.build_meta'\n\n"
+        "[tool.rbbuild]\nsca-tools = ['ruff']\ndocumentation-tools = ['sphinx']\n\n"
+        "[tool.rbbuild.sphinx.manual]\nsourcedir = 'doc'\n")
+    (workdir / 'doc').mkdir()
+    (workdir / 'doc/index.rst').write_text('Manual\n======\n')
+
+
+def _write_program(path: Path, script: str):
+    path.write_text(f'#!/bin/sh\n{script}\n')
+    path.chmod(0o755)
+
+
+# rbbuild is installed in an environment without the extra tools.
+# PATH only has the Python executable of the toolchain linux-native.
+@pytest.fixture
+def environment_without_programs(tmp_path, monkeypatch):
+    bindir = tmp_path / 'environment/bin'
+    bindir.mkdir(parents=True)
+    path = tmp_path / 'path'
+    path.mkdir()
+    (path / 'python3.14').symlink_to(sys.executable)
+    monkeypatch.setattr(sys, 'executable', str(bindir / 'python'))
+    monkeypatch.setenv('PATH', str(path))
+    return bindir
+
+
+@_skip_on_windows
+@pytest.mark.trace('SPEC-0022')
+@pytest.mark.parametrize('options, program', [
+    (['-FI'], 'uv'),
+    (['-s', '-t', 'linux-native'], 'cmake'),
+    (['-D'], 'sphinx-build'),
+    (['--sca'], 'ruff'),
+])
+def test_missing_program(rbbuild_empty, environment_without_programs,
+                         options, program):
+    _write_project_with_programs(rbbuild_empty.workdir)
+    with pytest.raises(Exception, match=rf'{program}.*rbbuild\[tools\]'):
+        rbbuild_empty.run(options)
+
+
+@_skip_on_windows
+@pytest.mark.trace('SPEC-0022')
+def test_missing_program_that_is_not_needed(rbbuild_empty, environment_without_programs):
+    (rbbuild_empty.workdir / 'rbbuild.toml').write_text(
+        "[project]\nname = 'demo'\nversion = '1.0'\n\n"
+        "[packaging.readme]\nfiles = ['README.md']\n")
+    (rbbuild_empty.workdir / 'README.md').write_text('demo\n')
+    rbbuild_empty.run(['-FIsbp'])
+    assert list(rbbuild_empty.workdir.glob('obj/*/demo-*-manifest.json'))
+
+
+# The program logs its call and fails, which ends the action
+@_skip_on_windows
+@pytest.mark.trace('SPEC-0021')
+@pytest.mark.parametrize('options, program', [
+    (['-FI'], 'uv'),
+    (['-s', '-t', 'linux-native'], 'cmake'),
+    (['-D'], 'sphinx-build'),
+    (['--sca'], 'ruff'),
+])
+def test_program_of_environment(rbbuild_empty, environment_without_programs,
+                                tmp_path, options, program):
+    _write_project_with_programs(rbbuild_empty.workdir)
+    log = tmp_path / 'log'
+    _write_program(environment_without_programs / 'ninja', 'exit 1')
+    _write_program(environment_without_programs / program, f'echo called >> {log}\nexit 1')
+    with pytest.raises(Exception):
+        rbbuild_empty.run(options)
+    assert log.exists()
+
+
+@_skip_on_windows
+@pytest.mark.trace('SPEC-0021')
+def test_toolchain_python_of_environment(rbbuild_empty, environment_without_programs,
+                                         tmp_path):
+    (tmp_path / 'path/python3.14').rename(environment_without_programs / 'python3.14')
+    log = tmp_path / 'log'
+    _write_program(tmp_path / 'path/ninja', 'exit 1')
+    _write_program(tmp_path / 'path/cmake', f'echo "$*" >> {log}')
+    _write_project_with_programs(rbbuild_empty.workdir)
+    rbbuild_empty.run(['-s', '-t', 'linux-native'])
+    assert f'{environment_without_programs}/python3.14' in log.read_text()
+
+
+# ninja is called by rbbuild and by CMake
+@_skip_on_windows
+@pytest.mark.skipif(shutil.which('ninja') is None or shutil.which('cmake') is None,
+                    reason='CMake and Ninja are required')
+@pytest.mark.trace('SPEC-0021')
+def test_ninja_of_environment(rbbuild_empty, environment_without_programs, monkeypatch):
+    for program in ('cmake', 'ninja'):
+        (environment_without_programs / program).symlink_to(_which(program))
+    (rbbuild_empty.workdir / 'CMakeLists.txt').write_text(
+        'cmake_minimum_required(VERSION 3.25)\nproject(demo LANGUAGES NONE)\n'
+        'add_custom_target(out ALL COMMAND ${CMAKE_COMMAND} -E touch out.txt)\n')
+    rbbuild_empty.run(['-sb', '-t', 'linux-native'])
+    assert (rbbuild_empty.workdir / 'obj/linux-native/out.txt').exists()

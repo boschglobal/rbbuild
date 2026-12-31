@@ -158,7 +158,7 @@ used. In that case, rbbuild derives it from `requires-python` in
 [reuse](https://reuse.software/) checks that every file of the project has
 copyright and license information as defined by the REUSE specification. It is
 not run by default: add it to `sca-tools`, e.g.,
-`sca-tools = ['ruff', 'reuse']`. reuse is not installed with rbbuild: install it
+`sca-tools = ['ruff', 'reuse']`. ruff is part of `rbbuild[tools]`, reuse is not: install it
 in the venv of rbbuild (`uv pip install reuse`). If it is listed but missing,
 or if it reports findings, rbbuild ends with a non-zero error-code.
 
@@ -643,6 +643,31 @@ configuration to rbbuild.toml:
 [packaging.my_component]
 files = ['$OBJ/my_component']
 ```
+
+
+# Python projects with other tools
+
+rbbuild builds projects with any build backend, e.g., hatchling. uv installs the
+backend from `requires` of `[build-system]` for the build.
+
+The other way round, pip and uv can build projects that use the backend of
+rbbuild:
+
+```toml
+[build-system]
+requires      = ['rbbuild']
+build-backend = 'rbbuild.buildsystem.build'
+```
+
+```shell
+uv build
+uv build -C component=<name>    # if there are several [packaging] sections of type python
+```
+
+* The version is `version` of `pyproject.toml` as it is, without the digits that
+  rbbuild generates.
+* The packages are read from `pyproject.toml`, not from `rbbuild.toml`.
+* Wheels with compiled code need `rbbuild -sbp`.
 
 
 # Pandoc documents

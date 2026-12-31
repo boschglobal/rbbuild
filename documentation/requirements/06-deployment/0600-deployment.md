@@ -38,3 +38,5 @@ SPDX-License-Identifier: MIT
 * [REQ-0610] Publishing, promoting, and deleting shall support a dry run
   that shows what would change.
 * [REQ-0611] Documents, e.g., HTML, shall be publishable on a web server.
+* [REQ-0612] Python packages shall be publishable on PyPI and on other Python
+  package indexes.

@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 
 from pathlib import Path
 
@@ -639,3 +640,135 @@ def test_promote_tags_commit_on_bitbucket(channels, promote_empty, requests_mock
 
     assert tags.call_count == 1
     assert tags.last_request.json() == {'name': version, 'startPoint': commit}
+
+
+# Package indexes: a stub replaces uv
+_INDEX = '''
+[profile.services.index]
+type        = 'pypi'
+auth-method = 'none'
+url         = 'https://upload.example.com/legacy/'
+index-url   = 'https://index.example.com/simple/'
+
+[profile.channels.index]
+type           = 'pypi'
+remote-service = 'index'
+'''
+
+_UV = '''#!/bin/sh
+[ "$1" = "--version" ] && { echo "uv 0.14.0"; exit 0; }
+echo "$*" >> {root}/uv.log
+echo "$UV_PUBLISH_TOKEN" >> {root}/token.log
+[ ! -e {root}/fail-uv ]
+'''
+
+_WHEEL = '''
+[packaging.lib]
+type  = 'python'
+files = ['site_lib']
+'''
+
+
+@pytest.fixture
+def index(channels, user_home_empty):
+    profile = user_home_empty / '.config/rbbuild/profiles/test/test.toml'
+    profile.write_text(profile.read_text() + _INDEX)
+    uv = channels.root / 'bin/uv'
+    uv.write_text(_UV.replace('{root}', str(channels.root)))
+    uv.chmod(0o755)
+    workdir = channels.rbbuild.workdir
+    (workdir / 'rbbuild.toml').write_text(_PROJECT + _WHEEL)
+    (workdir / 'site_lib').mkdir()
+    (workdir / 'site_lib/__init__.py').write_text('')
+    return channels
+
+
+@pytest.mark.trace('SPEC-6018', 'SPEC-6020')
+def test_publish_to_package_index(index):
+    version = index.package('--publish', '-C', 'index')
+
+    calls = index.log('uv.log')
+    assert calls and all(call.startswith('publish ') for call in calls)
+    words = ' '.join(calls).split()
+    assert 'https://upload.example.com/legacy/' in ' '.join(words)
+    assert '--check-url' in ' '.join(words)
+    assert 'https://index.example.com/simple/' in ' '.join(words)
+    files = {Path(word).name for word in words if word.endswith(('.whl', '.gz', '.xz', '.json'))}
+    assert files == {f'site-{version}-py3-none-any.whl', f'site-{version}.tar.gz'}
+
+
+@pytest.mark.trace('SPEC-6018')
+def test_publish_to_package_index_without_wheel(index):
+    (index.rbbuild.workdir / 'rbbuild.toml').write_text(_PROJECT)
+    with pytest.raises(Exception, match='wheel'):
+        index.package('--publish', '-C', 'index')
+    assert index.log('uv.log') == []
+
+
+@pytest.mark.trace('SPEC-6019')
+def test_credentials_of_package_index(index, monkeypatch):
+    monkeypatch.setenv('RBB_CREDENTIALS', 'index:pypi-secret')
+    index.package('--publish', '-C', 'index')
+    assert set(index.log('token.log')) == {'pypi-secret'}
+    assert 'pypi-secret' not in ' '.join(index.log('uv.log'))
+    assert 'pypi-secret' not in index.rbbuild.read_console()
+
+
+@pytest.mark.trace('SPEC-6019')
+def test_package_index_without_credentials(index):
+    index.package('--publish', '-C', 'index')
+    assert set(index.log('token.log')) == {''}
+
+
+@pytest.mark.trace('SPEC-6020')
+def test_package_index_refuses_file(index):
+    (index.root / 'fail-uv').write_text('')
+    version = index.package()
+    with pytest.raises(Exception):
+        index.rbbuild.run(['--publish', '-C', 'index'])
+    assert index.log('uv.log')
+    manifests = list((index.rbbuild.workdir / 'obj').glob('*/site-*-manifest.json'))
+    assert [m.name for m in manifests] == [f'site-{version}-manifest.json']
+
+
+@pytest.mark.trace('SPEC-6021')
+def test_package_index_refuses_local_version(index):
+    project = index.rbbuild.workdir / 'rbbuild.toml'
+    project.write_text(project.read_text().replace("'1.2'", "'1.2.dev1'"))
+    with pytest.raises(Exception, match=r'1\.2\.\d+\.0\.dev1\+'):
+        index.package('--publish', '-C', 'rel,index')
+    assert index.versions('rel') == []
+    assert index.log('uv.log') == []
+
+
+@pytest.mark.trace('SPEC-6022')
+def test_package_index_is_published_between(index):
+    (index.root / 'fail-uv').write_text('')
+    with pytest.raises(Exception):
+        index.package('--publish', '-C', 'web,index,rel')
+    assert index.log('uv.log')
+    assert len(index.versions('rel')) == 1
+    assert index.log('post.log') == []
+
+
+@pytest.mark.trace('SPEC-6022')
+def test_package_index_cannot_be_read(index, pkq_empty):
+    with pytest.raises(SyntaxError, match='index.*cannot be read'):
+        pkq_empty.run(['-l', 'index:site'])
+
+
+@pytest.mark.trace('SPEC-6023')
+@pytest.mark.parametrize('name, url, index_url', [
+    ('pypi', 'https://upload.pypi.org/legacy/', 'https://pypi.org/simple/'),
+    ('testpypi', 'https://test.pypi.org/legacy/', 'https://test.pypi.org/simple/'),
+])
+def test_channel_of_pypi(rbbconf_empty, name, url, index_url):
+    rbbconf_empty.run(['-P', 'standalone', '-g', 'profile'])
+    profile = tomllib.loads(rbbconf_empty.read_console())['profile']
+    channel = profile['channels'][name]
+    service = profile['services'][channel['remote-service']]
+    assert (channel['type'], service['type']) == ('pypi', 'pypi')
+    assert (service['url'], service['index-url']) == (url, index_url)
+
+    rbbconf_empty.run(['-P', 'standalone', '-g', 'settings'])
+    assert "default-channel = 'local'" in rbbconf_empty.read_console()

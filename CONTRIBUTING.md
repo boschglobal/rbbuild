@@ -229,11 +229,16 @@ repository are needed.
 
 #### Prerequisites
 
-Python 3.14 or higher. Install rbbuild with the development dependency-group from
-the project root:
+Install rbbuild from the sources in
+[development mode](https://setuptools.pypa.io/en/latest/userguide/development_mode.html):
 
 ```shell
-uv pip install -e .[ui] --group dev
+uv venv ~/.cache/rbbuild
+source ~/.cache/rbbuild/bin/activate     # Linux
+~/.cache/rbbuild/Scripts/Activate.ps1    # Windows PowerShell
+
+cd ~/git/rbbuild                         # path of the git repository
+uv pip install -e .[tools,ui] --group dev
 ```
 
 
@@ -361,8 +366,8 @@ We follow these principles when documenting code:
 ### Releases
 
 A release is built once, and the same files are published everywhere. The skill
-`prepare-release` in `.claude/skills` guides AI coding assistants through these
-steps.
+`prepare-release` in [.claude/skills](.claude/README.md) guides Claude Code and
+GitHub Copilot through these steps.
 
 **Prepare** (pull request):
 
@@ -390,10 +395,17 @@ on another day would get another revision. Use the profile `standalone`, because
 the manifest and the SBOM name the profile. Then test the files in `obj/none-any`:
 
 ```shell
-uvx twine check obj/none-any/*.whl obj/none-any/*.tar.gz
 uv venv /tmp/rbbuild-test
 uv pip install --python /tmp/rbbuild-test obj/none-any/*.whl
 /tmp/rbbuild-test/bin/rbbuild -P standalone --version   # the version of the tag
+```
+
+Maintainers also try the upload on [TestPyPI](https://test.pypi.org), with a token of
+TestPyPI, and check the project page there:
+
+```shell
+rbbconf -P standalone -s service.testpypi.credentials=<token>
+rbbuild -P standalone --publish -C testpypi
 ```
 
 **Publish** (maintainers). A version on PyPI cannot be replaced:
@@ -401,7 +413,12 @@ uv pip install --python /tmp/rbbuild-test obj/none-any/*.whl
 1. `git push origin $RBB_PACKAGE_VERSION`
 2. Create a GitHub release of the tag, with the wheel, the source distribution,
    the manifest, and the SBOM of `obj/none-any`.
-3. `uv publish obj/none-any/*.whl obj/none-any/*.tar.gz`
+3. Upload the wheel and the source distribution to PyPI, with a token of PyPI:
+
+   ```shell
+   rbbconf -P standalone -s service.pypi.credentials=<token>
+   rbbuild -P standalone --publish -C pypi
+   ```
 
 **Next version** (pull request), right after the release: increase `version` in
 `pyproject.toml` and add the suffix, e.g., `6.2.dev1`, and add a section "(not yet

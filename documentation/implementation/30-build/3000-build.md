@@ -24,6 +24,45 @@ SPDX-License-Identifier: MIT
   `RBB_PACKAGE_VERSION` replaces `version` before these rules apply.
 
 
+## Isolated build of other build backends
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-3308](../../specification/33-python/3300-python.md)
+* Why: `rbbuild -p` built with `--no-build-isolation`, so the build backend
+  had to be a dependency of the repository, although `[build-system]` names
+  it.
+* How: `uv build` creates the build environment. It takes a few tenths of a
+  second longer with a filled cache of uv; `rbbuild -FI` already built the
+  editable wheel this way. `--offline` works if the packages are in this cache.
+
+
+## Build backend for other build frontends
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-3304](../../specification/33-python/3300-python.md) to [SPEC-3307](../../specification/33-python/3300-python.md)
+* Why: `pip install` and `uv build` failed for projects with the build backend
+  of rbbuild, also for its own source distribution, which had no
+  `pyproject.toml`.
+* How:
+  * `_Frontend` stands in for `PyPA` and only reads `pyproject.toml`, so both
+    ways share the code that writes the files. A profile is not needed.
+  * The generated digits of the version depend on the day and the CI. Standard
+    tools expect the static version of `pyproject.toml`, so it is used as it
+    is. A source distribution keeps its version, so that its wheel fits it.
+  * A separate package for the backend was rejected: without the tools,
+    rbbuild itself is small enough.
+
+
+## Files of other versions in the build folder
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-5014](../../specification/50-packaging/5030-python.md)
+* Why: the wheel was the last file by name, so after building 1.9.0, the
+  manifest of 1.10.0 listed the wheel of 1.9.0.
+* How: the newest file is the one that uv just built. The name is not
+  predicted, because each backend normalizes the name and the version itself.
+
+
 ## Packages without toolchain
 
 * Tickets: [#33](https://github.com/boschglobal/rbbuild/issues/33)

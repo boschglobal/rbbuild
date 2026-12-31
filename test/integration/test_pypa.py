@@ -340,6 +340,34 @@ def test_pypa_components_of_other_backend(pypa_mocked, rbbuild, monkeypatch):
     assert components['sdist'] == 'testproject-1.0.tar.gz'
 
 
+# Files of other versions in the build folder are not packaged, whatever the
+# order of their names
+@pytest.mark.trace('SPEC-5014')
+@pytest.mark.parametrize('versions', [('1.9.0', '1.10.0'), ('1.10.0', '1.9.0')])
+def test_pypa_components_of_rebuilt_version(pypa_mocked, rbbuild, monkeypatch, versions):
+    from rbbuild.buildsystem import pypa as pypa_mod
+
+    def uv(self, *args, **kwargs):
+        if args[0] == 'build':
+            out_dir = Path(args[args.index('--out-dir') + 1])
+            for suffix in ('-py3-none-any.whl', '.tar.gz'):
+                (out_dir / f'testproject-{version}{suffix}').write_bytes(b'')
+
+    monkeypatch.setattr(pypa_mod.PyPA, 'uv', uv)
+    monkeypatch.setattr(pypa_mod.PyPA, 'build', lambda self, target=None, njobs=None: None)
+    template = _PYPROJECT_TOML.replace('rbbuild.buildsystem.build', 'setuptools.build_meta')
+    for version in versions:
+        (rbbuild.workdir / 'pyproject.toml').write_text(
+            template.replace('version = "1.0"', f'version = "{version}"'))
+        rbbuild.run(['-Isbp'])
+
+    manifest = json.loads(
+        (rbbuild.workdir / 'obj' / _TOOLCHAIN_ID / 'manifest.json').read_text())
+    components = {c['name']: c['filename'] for c in manifest['package']['components']}
+    assert components['wheel'] == f'testproject-{versions[-1]}-py3-none-any.whl'
+    assert components['sdist'] == f'testproject-{versions[-1]}.tar.gz'
+
+
 # ---------------------------------------------------------------------------
 # rbbuild-native Python packaging (build-backend = rbbuild.buildsystem.build)
 #
@@ -421,6 +449,17 @@ def test_rbbuild_python_pkg_sdist_contains_pkg_info(rbbuild_python_project, rbbu
     with tarfile.open(sdist, 'r:gz') as tar:
         names = tar.getnames()
     assert any('PKG-INFO' in n for n in names)
+
+
+# Installers need pyproject.toml to build a wheel from the sdist
+@pytest.mark.trace('SPEC-3301')
+def test_rbbuild_python_pkg_sdist_contains_pyproject(pypa_mocked, rbbuild):
+    rbbuild.run(['-Isbp'])
+    build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
+    sdist = next(path for path in build_dir.glob('*.tar.gz') if path.stat().st_size)
+    with tarfile.open(sdist, 'r:gz') as tar:
+        root = sdist.name.removesuffix('.tar.gz')
+        assert tar.extractfile(f'{root}/pyproject.toml').read().decode() == _PYPROJECT_TOML
 
 
 # The wheel must contain WHEEL, METADATA, and RECORD inside a .dist-info directory.
@@ -634,3 +673,133 @@ def test_pypa_install_with_uv(rbbuild, tmp_path):
     assert installed == ['app', 'dep', 'devdep']
     manifest = json.loads((rbbuild.workdir / 'obj/none-any/manifest.json').read_text())
     assert [key.split('@')[0] for key in manifest['dependencies']] == ['pkg:pypi/dep']
+
+
+# ---------------------------------------------------------------------------
+# The build backend, called by a build frontend instead of rbbuild
+# ---------------------------------------------------------------------------
+
+def _build(folder: Path, out: Path, monkeypatch, hook='build_wheel', settings=None) -> Path:
+    from rbbuild.buildsystem import build
+    out.mkdir(exist_ok=True)
+    with monkeypatch.context() as context:
+        context.chdir(folder)
+        return out / getattr(build, hook)(str(out), settings)
+
+
+def _add_section(workdir: Path, text: str):
+    with open(workdir / 'pyproject.toml', 'a') as fd:
+        fd.write(text)
+
+
+@pytest.mark.trace('SPEC-3304')
+def test_backend_called_by_frontend(pypa_project, tmp_path, monkeypatch):
+    monkeypatch.setenv('PATH', '')
+    wheel = _build(pypa_project, tmp_path / 'out', monkeypatch)
+    sdist = _build(pypa_project, tmp_path / 'out', monkeypatch, 'build_sdist')
+
+    with zipfile.ZipFile(wheel) as archive:
+        assert archive.read('testproject/__init__.py').decode() == _INIT_PY
+        metadata = archive.read('testproject-1.0.dist-info/METADATA').decode()
+    assert 'Requires-Dist: packaging>=25.0' in metadata
+    with tarfile.open(sdist) as archive:
+        assert 'testproject-1.0/testproject/__init__.py' in archive.getnames()
+
+
+@pytest.mark.trace('SPEC-3304')
+@pytest.mark.skipif(shutil.which('uv') is None, reason='uv not available in PATH')
+def test_uv_build_with_backend(pypa_project, tmp_path):
+    subprocess.run(['uv', 'build', '--offline', '--no-build-isolation', '--python', sys.executable,
+                    '--out-dir', str(tmp_path / 'out'), str(pypa_project)], check=True)
+    files = {path.name for path in (tmp_path / 'out').iterdir()} - {'.gitignore'}
+    assert files == {'testproject-1.0.tar.gz', 'testproject-1.0-py3-none-any.whl'}
+
+
+# rbbuild generates the digits that version omits; a wheel built from its
+# source distribution has the same version
+@pytest.mark.trace('SPEC-3305')
+def test_backend_version_of_sdist(pypa_mocked, rbbuild, tmp_path, monkeypatch):
+    rbbuild.run(['-Isbp'])
+    build_dir = rbbuild.workdir / 'obj' / _TOOLCHAIN_ID
+    sdist = next(path for path in build_dir.glob('*.tar.gz') if path.stat().st_size)
+    with tarfile.open(sdist) as archive:
+        archive.extractall(tmp_path / 'sdist', filter='data')
+    root = sdist.name.removesuffix('.tar.gz')
+    assert root != 'testproject-1.0'
+
+    wheel = _build(tmp_path / 'sdist' / root, tmp_path / 'out', monkeypatch)
+
+    assert wheel.name == f'{root}-py3-none-any.whl'
+
+
+@pytest.mark.trace('SPEC-3305')
+def test_backend_version_of_repository(pypa_project, tmp_path, monkeypatch):
+    wheel = _build(pypa_project, tmp_path / 'out', monkeypatch)
+    assert wheel.name == 'testproject-1.0-py3-none-any.whl'
+
+
+@pytest.mark.trace('SPEC-3306')
+def test_backend_selects_component(pypa_project, tmp_path, monkeypatch):
+    _add_section(pypa_project, '\n[tool.rbbuild.packaging.tools]\ntype = "python"\nfiles = ["tools"]\n')
+    (pypa_project / 'tools').mkdir()
+    (pypa_project / 'tools/__init__.py').write_text('')
+
+    with pytest.raises(Exception, match='component.*(wheel.*tools|tools.*wheel)'):
+        _build(pypa_project, tmp_path / 'out', monkeypatch)
+
+    wheel = _build(pypa_project, tmp_path / 'out', monkeypatch, settings={'component': 'tools'})
+    assert wheel.name == 'testproject_tools-1.0-py3-none-any.whl'
+    with zipfile.ZipFile(wheel) as archive:
+        assert 'tools/__init__.py' in archive.namelist()
+
+
+@pytest.mark.trace('SPEC-3307')
+def test_backend_refuses_compiled_code(pypa_project, tmp_path, monkeypatch):
+    pyproject = pypa_project / 'pyproject.toml'
+    pyproject.write_text(pyproject.read_text().replace(
+        'files = ["testproject"]', 'files = ["testproject"]\nplatform-specific = true'))
+    with pytest.raises(Exception, match='rbbuild -sbp'):
+        _build(pypa_project, tmp_path / 'out', monkeypatch)
+
+
+_BACKEND = '''
+import tarfile, zipfile
+from pathlib import Path
+
+def _wheel(folder):
+    name = 'app-1.0-py3-none-any.whl'
+    with zipfile.ZipFile(Path(folder) / name, 'w') as archive:
+        archive.writestr('app-1.0.dist-info/METADATA', 'Metadata-Version: 2.1\\nName: app\\nVersion: 1.0\\n')
+        archive.writestr('app-1.0.dist-info/WHEEL',
+                         'Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n')
+        archive.writestr('app-1.0.dist-info/RECORD', '')
+    return name
+
+def build_wheel(folder, config_settings=None, metadata_directory=None):
+    return _wheel(folder)
+
+build_editable = build_wheel
+
+def build_sdist(folder, config_settings=None):
+    with tarfile.open(Path(folder) / 'app-1.0.tar.gz', 'w:gz') as archive:
+        archive.add('pyproject.toml', 'app-1.0/pyproject.toml')
+    return 'app-1.0.tar.gz'
+'''
+
+
+# The backend is a local wheel, so uv needs no index
+@pytest.mark.trace('SPEC-3308')
+@pytest.mark.skipif(shutil.which('uv') is None, reason='uv not available in PATH')
+def test_other_backend_is_installed_by_uv(rbbuild, tmp_path):
+    backend = _wheel(tmp_path, 'demobackend')
+    with zipfile.ZipFile(backend, 'a') as archive:
+        archive.writestr('demobackend.py', _BACKEND)
+    (rbbuild.workdir / 'pyproject.toml').write_text(
+        '[project]\nname = "app"\nversion = "1.0"\n'
+        f'\n[build-system]\nrequires = ["demobackend @ {backend.as_uri()}"]\n'
+        'build-backend = "demobackend"\n')
+
+    rbbuild.run(['-FIsbp'])
+
+    assert (rbbuild.workdir / 'obj/none-any/app-1.0-py3-none-any.whl').is_file()
+    assert not list((rbbuild.workdir / 'staging').rglob('demobackend.py'))

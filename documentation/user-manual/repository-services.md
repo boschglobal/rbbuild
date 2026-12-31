@@ -17,6 +17,7 @@ Packages are stored in repositories. rbbuild supports these repository service t
 | `s3` | Amazon S3 and S3-compatible services | `rbbuild`, `plain` | not used (AWS Signature Version 4) | yes |
 | `google_drive` | Google Drive (My Drive, Shared Drive) | `rbbuild`, `plain` | `oauth2` | yes |
 | `ssh` | Folder on a host reached by SSH | `rbbuild`, `plain` | `none` (keys or agent of the SSH client) | yes (same host and user) |
+| `pypi` | PyPI and other Python package indexes, see [Package indexes](#package-indexes) | `pypi` | not used (token) | no |
 
 Three parts configure a repository:
 
@@ -57,7 +58,8 @@ The channel types are:
   `<name>-<version>[-<toolchain>]-manifest.json`. Packages without toolchain have no
   toolchain in their file names, and plain components keep the name of their file.
 * `plain`: arbitrary files. The manifest is generated from the files of the version folder.
-* `pypi`: PyPI repository (Artifactory only). Like `plain`, the manifest is generated.
+* `pypi`: PyPI repository of Artifactory. Like `plain`, the manifest is generated. With a remote
+  service of the type `pypi`, a [package index](#package-indexes).
 * `install`: installs packages on a host instead of storing them, see
   [Install channels](#install-channels).
 * A type provided by a plugin package, see [Plugins](plugins.md).
@@ -457,6 +459,49 @@ On a branch without matching `branch-pattern`, `rbbuild --publish` publishes to 
 and installs on the device. `rbbuild --publish -C mydevice` (or `RBB_CHANNEL=mydevice`) only
 installs on the device, also the same version again; dependencies then come from the default
 channel.
+
+
+## Package indexes
+
+`rbbuild --publish` uploads the wheels and source distributions of a package to PyPI or another
+Python package index with [uv](https://docs.astral.sh/uv/guides/package/). The profile
+`standalone` has the channel `pypi` for PyPI:
+
+```shell
+rbbconf -s service.pypi.credentials=<token>
+rbbuild --publish -n -C pypi       # only show the files
+rbbuild --publish -C pypi
+```
+
+In CI, set `RBB_CREDENTIALS=pypi:<token>`, or use
+[trusted publishing](https://docs.pypi.org/trusted-publishers/) without credentials.
+
+The channel `testpypi` uploads to [TestPyPI](https://test.pypi.org), a public copy of PyPI to try
+uploads. It has its own accounts and tokens:
+
+```shell
+rbbconf -s service.testpypi.credentials=<token>
+rbbuild --publish -C testpypi
+```
+
+Another index needs a remote service and a channel in the profile:
+
+```toml
+[profile.services.my-index]
+type      = 'pypi'
+url       = 'https://pypi.example.com/legacy/'   # for uploads
+index-url = 'https://pypi.example.com/simple/'
+
+[profile.channels.my-index]
+type           = 'pypi'
+remote-service = 'my-index'
+```
+
+* Files that the index already has are skipped. If their content differs, publishing fails: increase
+  the version.
+* Development versions of rbbuild, e.g., `1.2.3.4.dev1+main`, are refused, as PyPI does not accept
+  them.
+* Only `rbbuild --publish` can use the channel. Dependencies, `pkq`, and `promote` cannot.
 
 
 ## Google Drive

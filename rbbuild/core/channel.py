@@ -56,6 +56,15 @@ def _is_install(channels_config: dict, chname: str) -> bool:
     return (channels_config.get(chname) or {}).get('type') == INSTALL_TYPE
 
 
+# Package indexes are sinks, too. RBBuildConfiguration sets package_index.
+def _is_index(channels_config: dict, chname: str) -> bool:
+    return (channels_config.get(chname) or {}).get('package_index') is True
+
+
+def _is_sink(channels_config: dict, chname: str) -> bool:
+    return _is_install(channels_config, chname) or _is_index(channels_config, chname)
+
+
 def _selected_names(selection: Optional[str], channels_config: dict, source_path: str) -> List[str]:
     if selection:
         return [name.strip() for name in selection.split(',') if name.strip()]
@@ -63,10 +72,12 @@ def _selected_names(selection: Optional[str], channels_config: dict, source_path
     return [branch_channel] if branch_channel else []
 
 
-# Raises if a channel is read that cannot be read: install channels are sinks
+# Raises if a channel is read that cannot be read
 def check_readable(name: str, channels_config: dict, purpose: str):
     if _is_install(channels_config, name):
         raise SyntaxError(f'Channel {name} is an install channel and cannot be read ({purpose})')
+    if _is_index(channels_config, name):
+        raise SyntaxError(f'Channel {name} is a package index and cannot be read ({purpose})')
 
 
 # Channels to publish to: the selection ("a,b"), else the channel matching the
@@ -96,7 +107,7 @@ def publish_channel_names(
                 names.append(linked)
 
     # The first repository channel determines the version (.devN)
-    repositories = [n for n in names if not _is_install(channels_config, n)]
+    repositories = [n for n in names if not _is_sink(channels_config, n)]
     development = {boolean_option(channels_config[n], 'development', False, f'[profile.channels.{n}]')
                    for n in repositories}
     if len(development) > 1:
@@ -122,10 +133,10 @@ class Channel:
         # Dependencies are resolved from the first repository channel of the
         # selection ("a,b", else the channel whose "branch_pattern" matches
         # the project branch), else from "default_channel". Install channels
-        # are skipped: they cannot be read.
+        # and package indexes are skipped: they cannot be read.
         if for_dependencies:
             candidates = _selected_names(name, channels_config, source_path)
-            name = next((n for n in candidates if not _is_install(channels_config, n)), None)
+            name = next((n for n in candidates if not _is_sink(channels_config, n)), None)
             if not name:
                 name = default_channel
 
@@ -157,6 +168,11 @@ class Channel:
     @property
     def is_install(self) -> bool:
         return self.type == INSTALL_TYPE
+
+
+    @property
+    def is_index(self) -> bool:
+        return self.config.get('package_index') is True
 
 
     def __repr__(self) -> str:

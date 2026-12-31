@@ -28,6 +28,7 @@ from rbbuild.package.component import Component
 from rbbuild.package.license import License
 from rbbuild.package.package import Package, Tool
 from rbbuild.librbb.crypto import compute_sha1sum
+from rbbuild.librbb.program import find_program, require_program
 from rbbuild.librbb.term import term
 
 from rbbuild.sourcedir.staging_folder import StagingFolder
@@ -101,19 +102,14 @@ class PyPA:
         return proc
 
 
-    # uv executable resolved once; raises if uv is not installed.
     @functools.cached_property
     def _uv_executable(self) -> str:
-        uv = shutil.which('uv')
-        if not uv:
-            raise RuntimeError('uv not found on PATH')
-
-        return uv
+        return require_program('uv')
 
 
     # Programs of the build for the manifest and the SBOM
     def tools(self) -> List[Tool]:
-        return [program_tool(shutil.which('uv'), 'uv', 'Astral')]
+        return [program_tool(find_program('uv'), 'uv', 'Astral')]
 
 
     def _uv_auth_login(self, service: str, service_config: dict, service_name: str):
@@ -527,7 +523,6 @@ class PyPA:
         try:
             self.uv(
                 'build',
-                '--no-build-isolation',
                 '--out-dir', str(self.paths.build),
                 str(self.paths.source),
             )
@@ -536,8 +531,12 @@ class PyPA:
             raise
         term.redraw_last_line(f'{term.green("success")}')
 
-        wheels = sorted(self.paths.build.glob('*.whl'))
-        sdists = sorted(self.paths.build.glob('*.tar.gz'))
+        # The build folder may still have the files of other versions
+        def modified(path):
+            return path.stat().st_mtime_ns
+
+        wheels = sorted(self.paths.build.glob('*.whl'), key=modified)
+        sdists = sorted(self.paths.build.glob('*.tar.gz'), key=modified)
         if not wheels or not sdists:
             raise RuntimeError(f'uv build produced no output in {self.paths.build}')
 

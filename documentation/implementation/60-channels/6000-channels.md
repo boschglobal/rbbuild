@@ -247,3 +247,20 @@ SPDX-License-Identifier: MIT
   * A file stays in the cache until its new version is complete.
   * To remove an installed version, its files are taken from the cache, since the
     server may not have this version anymore.
+
+
+## Package indexes
+
+* Tickets: [#38](https://github.com/boschglobal/rbbuild/issues/38)
+* Specification: [SPEC-6018](../../specification/60-channels/6000-channels.md) to [SPEC-6023](../../specification/60-channels/6000-channels.md)
+* Why: Python packages were uploaded to PyPI by hand.
+* How:
+  * `uv publish` instead of twine: rbbuild uses uv already, and uv supports
+    trusted publishing and skips files that were uploaded before.
+  * The type of the remote service tells an index from a PyPI repository of
+    Artifactory, whose channels have the type `pypi`, too. The configuration
+    stores the result as `package_index` of the channel.
+  * The version is not changed if it exists, because a version on PyPI is
+    final and chosen by the user.
+  * An index cannot be a target of `promote`: it has no manifests that show
+    which versions exist.

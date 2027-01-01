@@ -5,7 +5,7 @@
 
 [project]
 name            = 'rbbuild'
-version         = '6.1'
+version         = '6.2.dev1'
 requires-python = '>= 3.14'
 description     = 'Build, version, and deliver products from many repositories'
 license         = 'MIT'

@@ -501,7 +501,9 @@ remote-service = 'my-index'
   the version.
 * Development versions of rbbuild, e.g., `1.2.3.4.dev1+main`, are refused, as PyPI does not accept
   them.
-* Only `rbbuild --publish` can use the channel. Dependencies, `pkq`, and `promote` cannot.
+* Only `rbbuild --publish` and dependencies with a PackageURL, e.g., `pkg:pypi/jinja2
+  channel=my-index`, can use the channel, see [Files from PyPI](rbbuild.toml.md#files-from-pypi).
+  `pkq` and `promote` cannot.
 
 
 ## Google Drive

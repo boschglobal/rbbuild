@@ -149,3 +149,38 @@ SPDX-License-Identifier: MIT
     abort queries that only list the package.
   * A later version is read with a warning. Refusing it would make a package
     unusable even if the change does not concern the reader.
+
+
+## Entries that only change the metadata
+
+* Tickets: [#41](https://github.com/boschglobal/rbbuild/issues/41)
+* Specification: [SPEC-0024](../../specification/00-suite/0000-suite.md),
+  [SPEC-2008](../../specification/20-declaration/2000-declaration.md) to [SPEC-2012](../../specification/20-declaration/2000-declaration.md), [SPEC-5110](../../specification/51-manifest/5100-manifest.md) to
+  [SPEC-5114](../../specification/51-manifest/5100-manifest.md)
+* Why: the data of packages that uv installs could not be corrected, and
+  software that rbbuild does not install was missing in the SBOM.
+* How:
+  * The action is always explicit, as a value of `package_install_action`.
+    Deciding it by the type of the PackageURL was rejected: an entry such as
+    `pkg:pypi/jinja2 package_install_action=copy` fetches a file.
+  * One value for both cases was rejected: a mistyped or outdated correction
+    would silently declare a component that does not exist.
+  * The entries are applied when the manifest is written, after all build
+    tools. So they work for every build tool that lists its packages.
+  * A package of a package manager is recognized by a PackageURL without a
+    channel. Corrections also apply to such packages in the manifests of
+    dependencies, as they are part of the same SBOM.
+  * Consumers do not fetch a nested package with a PackageURL but no channel.
+    Before, this was decided by the type `pypi`.
+  * The name of a license, `{name = '...'}`, is free text and not checked.
+
+
+## Dependencies among Python packages
+
+* Tickets: [#41](https://github.com/boschglobal/rbbuild/issues/41)
+* Specification: [SPEC-5203](../../specification/52-sbom/5200-sbom.md)
+* Why: the SBOM listed all Python packages as direct dependencies.
+* How: the manifest still lists them flat, with the PackageURLs of the packages
+  they need in the new field `requires`. Nesting them was rejected: Python
+  packages may need each other, and shared dependencies would be repeated.
+  Earlier versions of rbbuild ignore the field.

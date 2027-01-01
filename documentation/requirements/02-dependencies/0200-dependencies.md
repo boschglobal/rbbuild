@@ -44,3 +44,5 @@ SPDX-License-Identifier: MIT
   a given package as a dependency.
 * [REQ-0215] (experimental) Dependencies managed by npm shall be installed
   with npm.
+* [REQ-0216] The files of a Python package on a package index, e.g., PyPI,
+  shall be declarable as a dependency, e.g., to include them in a product.

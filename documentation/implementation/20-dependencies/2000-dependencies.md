@@ -148,3 +148,39 @@ SPDX-License-Identifier: MIT
 * How: the user manual follows the code: entries of the same package are
   merged unless their versions differ, and the download cache holds the
   files of all services, including local file services.
+
+
+## Files from a Python package index
+
+* Tickets: [#41](https://github.com/boschglobal/rbbuild/issues/41)
+* Specification: [SPEC-2008](../../specification/20-declaration/2000-declaration.md), [SPEC-2304](../../specification/23-language-packages/2300-language-packages.md) to
+  [SPEC-2308](../../specification/23-language-packages/2300-language-packages.md)
+* Why: the type of a PackageURL was ignored, so `pkg:pypi/b` fetched any package
+  `b` of the channel. It would have been named `pkg:pypi/b` in the SBOM, and
+  tools would have searched vulnerabilities of other software.
+* How:
+  * rbbuild reads the index itself, because uv has no command that only
+    downloads files.
+  * The wheels that fit are found with the tags that the Python of the toolchain
+    reports, like in uv. It runs with the path of `packaging`, as it may have no
+    packages.
+  * The built-in channel `python-index` stands for the index of the profile.
+    Manifests name it, so that the users of a package use their own index.
+  * In a manifest, the channel tells the packages that rbbuild fetched from those
+    that uv installed: both have a PackageURL `pkg:pypi`.
+  * The list of files of a version is cached like a manifest, so a pinned
+    version needs no connection later.
+  * Files on another host than the index do not get its credentials.
+
+
+## Files of other sources are not passed on
+
+* Tickets: [#41](https://github.com/boschglobal/rbbuild/issues/41)
+* Specification: [SPEC-2013](../../specification/20-declaration/2000-declaration.md)
+* Why: a file from a URL or a package index is usually an input of the
+  repository, e.g., to package it again. Its users got it nevertheless, and
+  `traverse=0` and `build_only` had no effect on such entries.
+* How: the parser sets `traverse=0`, unless the entry or its section sets it.
+  The rule names `rbbuild` instead of the other types, so that it also holds
+  for types that are supported later. The flags are stored in the manifest, so
+  packages that are already published behave as before.

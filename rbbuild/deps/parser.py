@@ -9,11 +9,12 @@ import re
 
 from copy import copy
 from dataclasses import dataclass
+from packageurl import PackageURL
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from typing import Dict, Tuple, List, Iterator, Union, Callable
 
-from rbbuild.core.channel import Channel
+from rbbuild.core.channel import PYTHON_INDEX, Channel
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.deps.purl_parser import PURLParser
 from rbbuild.package.component import resolve_traverse
@@ -141,7 +142,8 @@ class DepsParser:
     #                            <flag>|<key>=<value>
     #                            Defined attrs:
     #                            build_only|traverse|installdir=<path>|
-    #                            package_install_action=COPY|DEFAULT|channel=<name>|
+    #                            package_install_action=default|copy|
+    #                            update-metadata|metadata-only|channel=<name>|
     #                            toolchain=<name>|components=<name>[,<name>]*|
     #                            suffixes=<name>[,<name>]*|copyright=<name>|url=<url>|
     #                            purl=<purl>|branch=<name>|localversion=<name>
@@ -155,6 +157,7 @@ class DepsParser:
             item, sec_attrs = self.parse_attrs(item, sec_attrs)
 
         pkg = Package()
+        pkg.entry = item.split(maxsplit=1)[0] if item.strip() else None
         attrs = {}
         channel = None
 
@@ -163,18 +166,31 @@ class DepsParser:
             if not pkgstr:
                 return None
 
-            purl_parser = PURLParser()
-            pkg.purl = purl_parser.parse(pkgstr, attrs)
+            if pkgstr.startswith('pkg:') and not self._install_action(attrs).is_fetched:
+                if 'purl' in attrs:
+                    raise SyntaxError(f'{pkgstr}: the attribute purl is not allowed for this package_install_action')
+                pkg.purl = PackageURL.from_string(pkgstr)
+            else:
+                pkg.purl = PURLParser().parse(pkgstr, attrs)
             pkg.name = pkg.purl.name
             pkg.version = pkg.purl.version
 
-            if pkg.purl.type == 'rbbuild':
+            # Only packages of rbbuild are passed on by default
+            if (pkg.purl.type != 'rbbuild' and self._install_action(attrs).is_fetched
+                    and not {'traverse', 'no_traverse'} & attrs.keys()):
+                attrs['traverse'] = False
+
+            if not self._install_action(attrs).is_fetched:
+                pass
+            elif pkg.purl.type == 'rbbuild':
                 if not pkg.channel:
                     pkg.channel = self.channel_factory()
                 if not pkg.toolchain:
                     pkg.toolchain = self.toolchain_factory()
             elif pkg.purl.type == 'generic':
                 pkg.channel = self.channel_factory(name='url')
+            elif pkg.purl.type == 'pypi' and not attrs.get('channel'):
+                pkg.channel = self.channel_factory(name=PYTHON_INDEX, for_dependencies=False)
 
         else:
             if '#' in item:
@@ -283,6 +299,12 @@ class DepsParser:
         return ast.literal_eval(value)
 
 
+    @staticmethod
+    def _install_action(attrs: dict) -> PackageInstallAction:
+        value = attrs.get('install_action') or attrs.get('package_install_action')
+        return PackageInstallAction.from_string(value or 'default')
+
+
     def _assign_rbbuild_attrs(self, pkg: Package, attrs: dict, channel: str):
         if pkg.branch and 'branch' in attrs:
             raise SyntaxError('Conflicting specification of branch')
@@ -299,7 +321,10 @@ class DepsParser:
                 pkg.channel = self.channel_factory(name=chname, for_dependencies=False)
                 if pkg.channel.is_install:
                     raise SyntaxError(f'Channel {chname} of {pkg.name} is an install channel and cannot be read')
-                if pkg.channel.is_index is True:
+                from_index = bool(pkg.purl) and pkg.purl.type == 'pypi'
+                if from_index and pkg.channel.is_index is not True:
+                    raise SyntaxError(f'Channel {chname} of {pkg.entry} is no package index')
+                if not from_index and pkg.channel.is_index is True:
                     raise SyntaxError(f'Channel {chname} of {pkg.name} is a package index and cannot be read')
 
         if 'toolchain' in attrs:
@@ -318,8 +343,7 @@ class DepsParser:
                 pkg.component_specifier = self._parse_comp_spec(attrs)
 
             elif key in ['package_install_action', 'install_action']:
-                value = attrs.get('install_action') or attrs.get('package_install_action')
-                pkg.install_action = PackageInstallAction.from_string(value)
+                pkg.install_action = self._install_action(attrs)
 
             elif hasattr(pkg, key):
                 setattr(pkg, key, value)

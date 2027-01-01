@@ -17,6 +17,9 @@ from rbbuild.container.config_keys import boolean_option
 # They are sinks: they can be published or promoted to, but never read.
 INSTALL_TYPE = 'install'
 
+# Built-in channel for entries with pkg:pypi
+PYTHON_INDEX = 'python-index'
+
 
 # Branch of the project: BRANCH_NAME (set by CI, also to the tag of tag
 # builds), else the branch of the git checkout

@@ -4,7 +4,6 @@
 # SPDX-License-Identifier: MIT
 
 import contextlib
-import email.parser
 import functools
 import getpass
 import os
@@ -16,7 +15,7 @@ import tempfile
 import tomllib
 
 from pathlib import Path
-from typing import List
+from typing import Dict, List
 
 from packaging.requirements import Requirement
 
@@ -25,8 +24,8 @@ from rbbuild.core.runtime_settings import OperationMode
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.package.metadata import Metadata
 from rbbuild.package.component import Component
-from rbbuild.package.license import License
 from rbbuild.package.package import Package, Tool
+from rbbuild.package.python_metadata import apply_metadata, parse_metadata
 from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.program import find_program, require_program
 from rbbuild.librbb.term import term
@@ -36,7 +35,6 @@ from rbbuild.sourcedir.staging_folder import StagingFolder
 from rbbuild.buildsystem.build import build_editable, build_sdist, build_wheel
 from rbbuild.buildsystem.program_tool import program_tool
 
-from ._license_map import PYTHON_CLASSIFIER_LICENSE_MAP as _python_classifier_license_map
 from .packaging import Packaging
 
 
@@ -242,46 +240,7 @@ class PyPA:
         if homepage and homepage.upper() != 'UNKNOWN':
             pkg.url = homepage
 
-        # 1. Prefer classifiers that resolve to a known SPDX ID (non-None entries).
-        spdx_licenses = []
-        unknown_classifier_licenses = []
-        for classifier in item.get('classifiers', []):
-            if classifier in _python_classifier_license_map:
-                lic_id = _python_classifier_license_map[classifier]
-                if lic_id:
-                    spdx_licenses.append(License(id=lic_id))
-                else:
-                    unknown_classifier_licenses.append(License(name=classifier))
-
-        if spdx_licenses:
-            pkg.licenses = list(set(spdx_licenses))
-        else:
-            # 2. Fall back to explicit SPDX expression string (e.g. "BSD-2-Clause").
-            license_expression = (item.get('license_expression') or '').strip()
-            if license_expression:
-                pkg.licenses = license_expression
-            elif unknown_classifier_licenses:
-                # 3. Classifiers present but no SPDX ID — use raw classifier names.
-                pkg.licenses = list(set(unknown_classifier_licenses))
-            else:
-                # 4. Last resort: raw License field.
-                license_name = (item.get('license') or '').strip()
-                if license_name and license_name.upper() != 'UNKNOWN':
-                    pkg.licenses = license_name
-
-        contacts = []
-        for label, field in [
-            ('Author', 'author'),
-            ('Author-email', 'author_email'),
-            ('Maintainer', 'maintainer'),
-            ('Maintainer-email', 'maintainer_email'),
-        ]:
-            value = (item.get(field) or '').strip()
-            if value:
-                contacts.append(f'{label}: {value}')
-
-        if contacts:
-            pkg.copyright = '; '.join(contacts)
+        apply_metadata(pkg, item)
 
         pkg.components = [
             Component(name='wheel', suffix='whl', filename=f'{pkg.name}-{pkg.version}-py3-none-any.whl', type='python'),
@@ -308,51 +267,41 @@ class PyPA:
                     continue
                 # Core metadata is UTF-8; BytesParser would decode it as ASCII
                 # and garble non-ASCII text, e.g., names of authors.
-                msg = email.parser.Parser().parsestr(
-                    metadata_path.read_text(encoding='utf-8'))
-                def _h(key):
-                    return str(msg.get(key) or '').strip()
-
-                name = _h('Name')
+                item = parse_metadata(metadata_path.read_text(encoding='utf-8'))
+                name = item['name']
                 if not name:
                     continue
-                item = {
-                    'name':               name,
-                    'version':            _h('Version'),
-                    'home_page':          _h('Home-page'),
-                    'classifiers':        [str(c) for c in (msg.get_all('Classifier') or [])],
-                    'license_expression': _h('License-Expression'),
-                    'license':            _h('License'),
-                    'author':             _h('Author'),
-                    'author_email':       _h('Author-email'),
-                    'maintainer':         _h('Maintainer'),
-                    'maintainer_email':   _h('Maintainer-email'),
-                    'requires_dist':      [str(r) for r in (msg.get_all('Requires-Dist') or [])],
-                }
                 installed_packages[self._normalize_pkg_name(name)] = item
 
         return installed_packages
 
 
-    # Names of the installed packages that requirements need, transitively.
+    # The installed packages that requirements need, transitively, each with
+    # the names of the packages that it requires itself.
     # The markers of a package's requirements are evaluated for the extras
     # requested from it.
-    def _closure(self, requirements: List[str], installed: dict) -> set:
+    def _closure(self, requirements: List[str], installed: dict) -> Dict[str, set]:
+        requires = {}
         seen = set()
-        queue = [(Requirement(rs), ('',)) for rs in requirements]
+        queue = [(None, Requirement(rs), ('',)) for rs in requirements]
         while queue:
-            req, extras = queue.pop()
+            parent, req, extras = queue.pop()
             if req.marker and not any(req.marker.evaluate({'extra': e}) for e in extras):
                 continue
             name = self._normalize_pkg_name(req.name)
             key = (name, frozenset(req.extras))
-            if name not in installed or key in seen:
+            if name not in installed:
+                continue
+            requires.setdefault(name, set())
+            if parent not in (None, name):
+                requires[parent].add(name)
+            if key in seen:
                 continue
             seen.add(key)
             requested = ('', *req.extras)
-            queue.extend((Requirement(rs), requested)
+            queue.extend((name, Requirement(rs), requested)
                          for rs in installed[name].get('requires_dist', []))
-        return {name for name, _ in seen}
+        return requires
 
 
     # The manifest lists the runtime dependencies and the build-only group,
@@ -361,13 +310,14 @@ class PyPA:
     def _manifest_packages(self) -> List[Package]:
         installed = self._installed_from_venv()
         runtime = self._closure(self.requirements, installed)
-        build_only = self._closure(self.build_requirements, installed) - runtime
-        packages = []
-        for name in sorted(runtime | build_only):
-            pkg = self._make_package(installed[name])
-            pkg.build_only = name in build_only
-            packages.append(pkg)
-        return packages
+        build_only = self._closure(self.build_requirements, installed)
+        packages = {name: self._make_package(installed[name])
+                    for name in sorted({*runtime, *build_only})}
+        for name, pkg in packages.items():
+            pkg.build_only = name not in runtime
+            required = runtime.get(name, set()) | build_only.get(name, set())
+            pkg.requires = [str(packages[r].purl) for r in sorted(required)]
+        return list(packages.values())
 
 
     # The project in edit mode, like uv sync. Its requirements are installed

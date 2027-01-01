@@ -53,6 +53,7 @@ class BuildSystemContainer(containers.DeclarativeContainer):
         repoman             = repository.repoman,
         metadata            = package.metadata,
         profile_supplier    = config.profile.supplier,
+        op_mode             = config.op_mode,
     )
 
     maketool = providers.Singleton(

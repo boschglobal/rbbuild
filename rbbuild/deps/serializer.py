@@ -21,7 +21,9 @@ class Serializer:
     # them is set the whole entry is written as a dict for consistency.
     def package_to_deps_item(self, pkg: Package) -> Union[str, dict]:
         entry_str = str(pkg)
-        if pkg.channel:
+        if not pkg.install_action.is_fetched and pkg.purl:
+            entry_str = str(pkg.purl)
+        elif pkg.channel:
             entry_str = f'{pkg.channel}:{entry_str}'
 
         line_attrs = {}

@@ -98,6 +98,9 @@ class Manifest:
         if pkg.ancestors:
             manifest['package']['ancestors'] = pkg.ancestors
 
+        if pkg.requires:
+            manifest['package']['requires'] = pkg.requires
+
         if pkg.cpe:
             manifest['package']['cpe'] = pkg.cpe
 

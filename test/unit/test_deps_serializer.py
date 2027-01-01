@@ -226,3 +226,13 @@ def test_resolved_dict_to_toml_empty_namespace(deps_parser, serializer):
     toml_text = serializer.resolved_dict_to_toml({'': {'mypkg-1.0.0': pkg}})
     assert 'namespace' not in toml_text
     assert '"mypkg-1.0.0"' in toml_text
+
+
+# The PackageURL identifies the package, so it must not be lost
+def test_package_to_deps_item_metadata_actions(deps_parser, serializer):
+    for action in ('update-metadata', 'metadata-only'):
+        entry = {'entry': 'pkg:deb/ubuntu/nginx@1.28.0',
+                 'package_install_action': action, 'licenses': ['MIT']}
+        pkg = parse_first(deps_parser, [{'deps': [entry]}])
+
+        assert serializer.package_to_deps_item(pkg) == entry

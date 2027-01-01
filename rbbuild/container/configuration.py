@@ -14,6 +14,7 @@ from typing import List
 
 from rbbuild.container.config_keys import boolean_option, internal_keys
 from rbbuild.container.config_roots import config_root_packages, load_config_roots
+from rbbuild.core.channel import PYTHON_INDEX
 from rbbuild.core.runtime_settings import OperationMode, CompareState, DiffMode
 from rbbuild.deps.converter import deps_json_to_config, load_deps_json
 from rbbuild.librbb.term import term
@@ -519,6 +520,43 @@ class RBBuildConfiguration(providers.Configuration):
             'remote_service': 'url',
             'repository': 'downloads',
         })
+
+        self._set_python_index(services)
+
+
+    # Channel for entries with pkg:pypi (not configurable): the default index of
+    # uv in the profile, else PyPI
+    def _set_python_index(self, services: dict):
+        service = {}
+        index_url = 'https://pypi.org/simple'
+        default_index = (self.profile.uv() or {}).get('default_index')
+        if default_index:
+            name = default_index['remote_service']
+            if name not in services:
+                raise LookupError(f'[profile.uv.default-index]: remote service {name} not found')
+            service = {
+                'auth_method': services[name].get('auth_method', 'none'),
+                'truststore': services[name].get('truststore', False),
+                'credentials_of': name,
+            }
+            index_url = (f'{services[name]["url"]}{default_index["repository"]}/'
+                         f'{default_index["root_path"]}')
+
+        self.profile.services.from_dict({PYTHON_INDEX: {
+            'auth_method': 'none',
+            **service,
+            'type': 'pypi',
+            'url': index_url,
+            'index_url': index_url,
+        }})
+        self.profile.channels.from_dict({PYTHON_INDEX: {
+            'type': 'pypi',
+            'remote_service': PYTHON_INDEX,
+            # Folder in the download cache, one per index
+            'repository': index_url.partition('://')[2].strip('/').replace(':', '_'),
+            'package_index': True,
+            'permissions': 'read',
+        }})
 
 
     # The manifest names the package of the profile and its version, which

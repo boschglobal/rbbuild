@@ -5,6 +5,18 @@ SPDX-FileContributor: Tolga Dalman
 SPDX-License-Identifier: MIT
 -->
 
+# Version 6.2 (not yet released)
+
+## Breaking changes
+
+- `rbbuild -p` fails if the license or the CPE of a dependency is invalid
+
+## New features
+
+- `deps` entries such as `pkg:pypi/jinja2` download Python packages
+- `deps` entries can correct and add components of the SBOM
+
+
 # Version 6.1 (released 2026-12-31)
 
 ## Breaking changes

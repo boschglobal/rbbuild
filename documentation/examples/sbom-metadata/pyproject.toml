@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Tolga Dalman
+# SPDX-FileContributor: Tolga Dalman
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name         = 'web_shop'
+version      = '1.0'
+dependencies = ['jinja2']
+
+[build-system]
+requires      = ['rbbuild']
+build-backend = 'rbbuild.buildsystem.build'
+
+[tool.rbbuild.packaging.web_shop]
+type  = 'python'
+files = ['web_shop']
+
+
+# zlib: fetched by rbbuild, without license and CPE
+[[tool.rbbuild.dependencies]]
+deps = [
+    {entry = 'https://zlib.net/fossils/zlib-1.3.1.tar.gz', licenses = ['Zlib'], cpe = 'cpe:2.3:a:zlib:zlib:*:*:*:*:*:*:*:*'},
+]
+
+# jinja2: installed by uv, with a wrong license
+[[tool.rbbuild.dependencies]]
+package_install_action = 'update-metadata'
+deps = [
+    {entry = 'pkg:pypi/jinja2', licenses = ['BSD-3-Clause']},
+]
+
+# nginx: installed by the administrator of the server, unknown to rbbuild
+[[tool.rbbuild.dependencies]]
+package_install_action = 'metadata-only'
+deps = [
+    {entry = 'pkg:deb/ubuntu/nginx@1.28.0', licenses = ['BSD-2-Clause'], integration_type = 'other'},
+]

@@ -21,11 +21,20 @@ class PURLParser:
 
         purl = PackageURL.from_string(pkgstr)
 
+        # The attribute purl may name another PackageURL, e.g., for a URL
+        identity = attrs.get('purl') or purl.to_string()
+        if purl.type not in ('rbbuild', 'generic', 'pypi') or (
+                purl.type == 'generic' and 'download_url' not in purl.qualifiers):
+            raise SyntaxError(
+                f'{pkgstr} cannot be fetched. Supported are pkg:rbbuild, pkg:pypi, '
+                'and pkg:generic with download_url. To only list it in the SBOM, see '
+                'package_install_action in the user manual')
+
         if purl.type == 'generic':
             purl = self._parse_purl_generic(purl, attrs)
 
         attrs.update(purl.qualifiers)
-        attrs['purl'] = purl.to_string()
+        attrs['purl'] = identity
         return purl
 
 
@@ -54,8 +63,6 @@ class PURLParser:
         purl.qualifiers['url'] = url
         purl.qualifiers['suffix'] = suffix
         purl.qualifiers['component'] = purl.name
-        #purl.qualifiers['build_only'] = '1'
-        #purl.qualifiers['no_traverse'] = '1'
         return purl
 
 

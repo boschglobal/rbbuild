@@ -123,10 +123,14 @@ documents with `grep` or read them as a whole. For all options, see
 
 ## Changelog
 
-- Append new `CHANGELOG.md` entries to the end of the list of the latest
-  version. Do not insert them between existing entries.
+- `CHANGELOG.md` lists the breaking changes of a version first, then the new
+  features. In each of the two lists, a ticket gets one bullet with its title
+  and number, and one sub-bullet per change. Versions up to 6.1 keep their
+  format.
+- Append a new ticket to the end of the list of the latest version, and further
+  changes of a ticket to its sub-bullets.
 - The entries of a version are a one-page summary of what changed for users.
-  Write one short line per change, without implementation details. Do not
+  Write one short line per sub-bullet, without implementation details. Do not
   add entries for minor bug fixes or improvements, e.g., a better error
   message.
 

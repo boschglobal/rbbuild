@@ -319,8 +319,7 @@ Following this convention automatically associates the commit, and thus the
 branch and Pull Request that it belongs to with the given issue in our issue
 tracker and vice versa.
 
-Pull requests are generally squashed before merging. Merge requests MUST
-contain the ticket ID to link the PR with a specific ticket.
+Merge requests MUST contain the ticket ID to link the PR with a specific ticket.
 
 
 ### Writing documentation

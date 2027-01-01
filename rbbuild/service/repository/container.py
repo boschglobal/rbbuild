@@ -83,9 +83,15 @@ class RepositoryContainer(containers.DeclarativeContainer):
         op_mode     = config.op_mode,
     )
 
+    index_listings = providers.Singleton(dict)
+
     package_index = providers.Factory(
         PackageIndex,
+        manifest    = package.manifest,
+        temp_folder = core.temp_folder,
         op_mode     = config.op_mode,
+        toolchain   = core.toolchain,
+        listings    = index_listings,
     )
 
     # https://refactoring.guru/design-patterns/facade

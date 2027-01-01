@@ -875,3 +875,40 @@ def test_checksums_of_downloads(store, monkeypatch):
     with pytest.raises(RuntimeError, match='Checksum mismatch of b.tar.gz'):
         store.install(['b'])
 
+
+# A package of the same name in the channel is not what the entry names
+@pytest.mark.trace('SPEC-2008')
+@pytest.mark.parametrize('action', ['', ' package_install_action=copy'])
+@pytest.mark.parametrize('purl', [
+    'pkg:npm/b', 'pkg:deb/ubuntu/b@1.0.0.1', 'pkg:cargo/b', 'pkg:github/b/b',
+    'pkg:generic/b@1.0.0.1'])
+def test_unsupported_package_url(store, purl, action):
+    store.publish('b', '1.0.0.1')
+
+    with pytest.raises(Exception) as error:
+        store.install([purl + action])
+
+    assert purl in str(error.value)
+    assert 'pkg:pypi' in str(error.value)
+
+
+# The users of a package do not fetch the software that it declares
+@pytest.mark.trace('SPEC-2011', 'SPEC-5111')
+def test_declared_component_of_dependency(store):
+    purl = 'pkg:deb/ubuntu/nginx@1.28.0'
+    store.publish('b', '1.0.0.1', deps=[
+        {'entry': purl, 'package_install_action': 'metadata-only'}])
+
+    assert store.install(['b']) == {'b': '1.0.0.1'}
+
+    store.rbbuild.run(['-sbp'])
+    path, = (store.project / 'obj/none-any').glob('*-sbom.cdx.json')
+    assert purl in [
+        c.get('purl') for c in json.loads(path.read_text())['components']]
+
+
+@pytest.mark.trace('SPEC-2008')
+def test_package_url_of_rbbuild(store):
+    store.publish('b', '1.0.0.1')
+
+    assert store.install(['pkg:rbbuild/b@1.0.0.1']) == {'b': '1.0.0.1'}

@@ -264,8 +264,8 @@ Accepted fields are:
 Section parameters apply to each component in the deps list
 * `components`: list component names
 * `build-only`: build-only flag
-* `traverse`: traverse flag (default true; `traverse = false` stops the traversal of dependencies, `no_traverse` is accepted as alias)
-* `package_install_action`: Default action for install (valid values: 'COPY').
+* `traverse`: traverse flag (`traverse = false` stops the traversal of dependencies, `no_traverse` is accepted as alias); for the default, see [Configuration Flags](#configuration-flags)
+* `package_install_action`: Default action for install, see [Configuration Flags](#configuration-flags).
 
 
 By using double bracket ([[dependencies]]), more than one section may be defined. This allows
@@ -334,7 +334,8 @@ Examples:
 * `my-lib@2.4` — exact version for package names containing `-`
 * `my-lib@` — latest version for package names containing `-`
 * `sample-sources:zlib<1.3` — latest version satisfying the constraint, from a specific channel
-* `pkg:generic/zlib@1.3.1` — PackageURL form
+* `pkg:rbbuild/zlib@1.3.1` — PackageURL form
+* `pkg:pypi/jinja2@3.1.6` — file of a Python package, see [Files from PyPI](#files-from-pypi)
 * `https://example.org/mypkg-1.2.3.4.tar.gz` — plain URL
 * `zlib-1.3.1 build_only components=prod` — with flags
 
@@ -348,10 +349,52 @@ Each dependency entry can carry one or more *configuration flags*:
 | `component(s)` | One or more sub-components to be processed. If not specified, all components are selected. | `components=default`<br>`components=licenses,dev` |
 | `suffix(es)` | One or more file suffixes to be processed. | `suffix=tar.xz`<br>`suffixes=rpm,tar.gz` |
 | `build_only` | Marks the package as build-time-only. It and its transitive dependencies are installed for your own build, but are not installed by consumers of your package. See [Dependency Resolution](#dependency-resolution). | `build_only` |
-| `traverse` | Defaults to `1`. With `traverse=0`, the package itself is installed, but none of its transitive dependencies are resolved, installed or passed on to consumers. Implies `build_only`. Use this when the transitive dependencies are irrelevant or provided by other means. `no_traverse` is still accepted as an alias of `traverse=0`; specifying both with contradicting values is an error. | `traverse=0` |
+| `traverse` | Defaults to `1` for packages of rbbuild, and to `0` for files of any other source: set `traverse=1` to pass them on to consumers. With `traverse=0`, the package itself is installed, but none of its transitive dependencies are resolved, installed or passed on to consumers. Implies `build_only`. Use this when the transitive dependencies are irrelevant or provided by other means. `no_traverse` is still accepted as an alias of `traverse=0`; specifying both with contradicting values is an error. | `traverse=0` |
 | `installdir` | Installation directory relative to `staging/<tcid>` when using `rbbuild -I`. Defaults to the namespace name. | `installdir=licenses` |
-| `package_install_action` | Overrides the default install action. Available values: `copy` (copy file as-is into `installdir`). Default behavior: archive formats (`tar.gz`, `zip`, …) are extracted; `rpm` and `sha512` files are ignored. | `package_install_action=copy` |
+| `package_install_action` | Overrides the default install action. Available values: `copy` (copy file as-is into `installdir`). Default behavior: archive formats (`tar.gz`, `zip`, …) are extracted; `rpm` and `sha512` files are ignored. `update-metadata` and `metadata-only` only change the SBOM, see [Dependencies that rbbuild does not fetch](#dependencies-that-rbbuild-does-not-fetch). | `package_install_action=copy` |
 | `localversion` | Only versions whose PEP 440 local segment (the part after `+`) matches exactly are considered, e.g., development packages built from a ticket branch. Combinable with version constraints. Development versions (`.devN`) sort below their release, so `>=1.2.3.4` does not match `1.2.3.4.dev1+rbbuild.1234`. | `localversion=rbbuild.1234` |
+
+
+### Files from PyPI
+
+An entry `pkg:pypi/<name>[@<version>]` downloads a file of a Python package into
+the staging folder, e.g., to include it in a product:
+
+```toml
+deps = [
+    'pkg:pypi/jinja2',                                            # wheel
+    'pkg:pypi/jinja2@3.1.6 suffix=tar.gz',                        # unpacked sources
+    'pkg:pypi/jinja2 suffix=tar.gz package_install_action=copy',  # archive of the sources
+]
+```
+
+* Without `suffix`, rbbuild selects the wheel that fits the toolchain, else the
+  source distribution. Wheels are copied, source distributions are extracted.
+* The packages that the file requires are not downloaded.
+* To use a package in Python, add it to `dependencies` of `pyproject.toml`
+  instead: uv then installs it into the venv.
+* The files come from the default index of uv in the profile, else from
+  [PyPI](https://pypi.org). `channel=<name>` selects a channel that is a
+  [package index](repository-services.md#package-indexes).
+
+PackageURLs of other types, e.g., `pkg:npm`, cannot be fetched.
+
+
+### Dependencies that rbbuild does not fetch
+
+Two values of `package_install_action` only concern the manifest and the SBOM.
+The entry must be a PackageURL:
+
+* `update-metadata` corrects the data of a package that a package manager
+  installed, e.g., `pkg:pypi/jinja2`. Without a version, the entry applies to
+  whichever version is installed.
+* `metadata-only` declares software that rbbuild does not install, e.g.,
+  `pkg:deb/ubuntu/nginx@1.28.0`. The exact version is required.
+
+An entry that does not fit, or that has an invalid license or CPE, fails
+`rbbuild -p`. With `--ignore-errors`, rbbuild prints a warning instead. For the
+attributes, see [SBOM Attributes](deps.json.md#sbom-attributes). The example
+[sbom-metadata](../examples/sbom-metadata/README.md) explains all cases.
 
 
 ### Dependency Resolution
@@ -402,7 +445,7 @@ All version strings follow [PEP 508](https://www.python.org/dev/peps/pep-0508/) 
 |---|---|---|
 | Canonical 4-digit | `mypkg-1.2.3.4` | Preferred format |
 | `@`-separator | `my-package-name@1.2.3.4` | Recommended when the package name contains `-` or spaces |
-| PackageURL | `pkg:generic/mypkg@1.2.3.4` | |
+| PackageURL | `pkg:rbbuild/mypkg@1.2.3.4` | |
 | URL | `https://example.org/mypkg-1.2.3.4.tar.gz` | Generic download |
 | Legacy | `mypkg-1.2.3-master.4` | Deprecated; only allowed for exact pins, not ranges |
 

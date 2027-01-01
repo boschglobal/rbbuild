@@ -99,7 +99,8 @@ The entries of channels and remote services are described in
   `1.2.3.4.dev1+main`, to a package index shall be an error before any channel
   is changed. ([REQ-0612](../../requirements/06-deployment/0600-deployment.md))
 * [SPEC-6022] A package index shall only be written, like an install channel
-  ([SPEC-6012](6000-channels.md)). `rbbuild --publish` shall publish to it
+  ([SPEC-6012](6000-channels.md)), except for entries with `pkg:pypi`
+  ([SPEC-2304](../23-language-packages/2300-language-packages.md)). `rbbuild --publish` shall publish to it
   after the repository channels and before the install channels.
   ([REQ-0612](../../requirements/06-deployment/0600-deployment.md),
   [REQ-0606](../../requirements/06-deployment/0600-deployment.md))

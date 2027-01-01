@@ -395,9 +395,9 @@ class Resolver:
 
         # Traverse dependencies
         for child in this.dependencies.values():
-            # Python packages of a manifest (pkg:pypi) are installed by Python
-            # tools, e.g., with the wheel that requires them, not from channels
-            if child.purl and child.purl.type == 'pypi':
+            # Packages of a package manager, e.g., with the wheel that requires
+            # them, and declared software do not come from a channel
+            if child.purl and child.purl.type != 'rbbuild' and not child.channel:
                 continue
 
             if this.toolchain:

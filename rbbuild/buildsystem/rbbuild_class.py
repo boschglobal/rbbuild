@@ -14,7 +14,9 @@ from pathlib import Path
 from typing import Dict, List
 
 from rbbuild.core.paths import Paths
-from rbbuild.core.runtime_settings import RuntimeSettings
+from rbbuild.core.runtime_settings import OperationMode, RuntimeSettings
+
+from rbbuild.deps.metadata import apply_entries, drop_invalid_attributes
 
 from rbbuild.librbb.crypto import compute_sha1sum
 from rbbuild.librbb.term import term
@@ -56,6 +58,7 @@ class RBBuild:
         repoman: RepositoryManager,
         metadata: Metadata,
         profile_supplier: dict,
+        op_mode: OperationMode,
     ):
         self.settings = settings
         self.paths: Paths = paths
@@ -65,6 +68,7 @@ class RBBuild:
         self.repoman: RepositoryManager = repoman
         self.metadata: Metadata = metadata
         self.profile_supplier: dict = profile_supplier
+        self.op_mode: OperationMode = op_mode
 
         # Project configuration items
         self.rbbuild_config = rbbuild_config if rbbuild_config else {}
@@ -74,12 +78,22 @@ class RBBuild:
 
     @functools.cached_property
     def dependencies(self) -> Dict[str, Dict[str, Package]]:
+        return self.deps_file.from_config(self._dependencies_source)
+
+
+    @functools.cached_property
+    def metadata_entries(self) -> List[Package]:
+        return self.deps_file.metadata_entries(self._dependencies_source)
+
+
+    @property
+    def _dependencies_source(self) -> list:
         # -L / --deps-line=<deps>[,<deps>...] overrides all file-based sources
         if 'deps_line' in self.rbbuild_config:
-            return self.deps_file.from_string(self.rbbuild_config['deps_line'])
+            return [{'deps': self.rbbuild_config['deps_line'].split(',')}]
         # rbbuild.toml [dependencies], deps.json, or legacy deps files —
         # all normalized to a list by load_project_configuration
-        return self.deps_file.from_config(self.dependencies_config)
+        return self.dependencies_config
 
 
     def setup(self, install_prefix: Path):
@@ -89,7 +103,7 @@ class RBBuild:
 
     def fetch(self, mypkg: Package, fi_hint: bool):
         if not self.dependencies:
-            if self.dependencies_config:
+            if self.dependencies_config and not self.metadata_entries:
                 term.warning('No packages found. [dependencies] is defined but contains no matching packages.')
             return
 
@@ -129,7 +143,7 @@ class RBBuild:
         fi_hint: bool,
     ):
         if not self.dependencies:
-            if self.dependencies_config:
+            if self.dependencies_config and not self.metadata_entries:
                 term.warning('No packages found. [dependencies] is defined but contains no matching packages.')
             return
 
@@ -188,7 +202,20 @@ class RBBuild:
                 raise RuntimeError(f'Command failed ({term.red(str(proc.returncode))})')
 
 
+    # Errors in the data of the dependencies
+    def _report(self, problems: List[str]):
+        if problems and not self.op_mode.ignore_errors:
+            raise RuntimeError('\n'.join(problems))
+        for problem in problems:
+            term.warning('dependencies', problem)
+
+
     def package(self, mypkg: Package):
+        entries = [pkg for packages in self.dependencies.values()
+                   for pkg in packages.values()]
+        self._report([problem for pkg in [*entries, *self.metadata_entries]
+                      for problem in drop_invalid_attributes(pkg)])
+
         # Update dependencies
         for namespace, entries in self.dependencies.items():
             result = self.resolver.run(entries, transitive=True, skip_build_only=True)
@@ -210,6 +237,8 @@ class RBBuild:
     # Called by __main__.package() after every build tool has run, so that
     # components appended by other tools (e.g. pypa sdist/wheel) are captured.
     def write_manifest(self, mypkg: Package):
+        self._report(apply_entries(self.metadata_entries, mypkg))
+
         # Create manifest object
         manifest_obj = self.manifest.from_package(mypkg)
 

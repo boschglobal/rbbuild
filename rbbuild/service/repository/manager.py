@@ -86,7 +86,9 @@ class RepositoryManager:
         if not channel:
             channel = self.selected_channel
         config = self._services_config.get(channel.remote_service, {})
-        user = self._user_config.get(channel.remote_service, {})
+        # The default index of uv belongs to another service of the profile
+        account = config.get('credentials_of') or channel.remote_service
+        user = self._user_config.get(account, {})
         if not config:
             raise LookupError(f'Service {channel!s} is not configured for the current profile!')
 
@@ -322,8 +324,16 @@ class RepositoryManager:
                                     comp.traverse = False
                                 components_filtered.append(comp)
                         pkg_out.components = components_filtered
+                elif pkg.component_specifier:
+                    # The flags of an entry hold for all its files, e.g., of a
+                    # URL, whose names the entry does not know
+                    flags = next(iter(pkg.component_specifier.items.values()))
+                    for comp in pkg_out.components:
+                        comp.build_only = flags['build_only'] is True
+                        comp.traverse = flags['traverse'] is not False
 
                 pkg_out.apply_sbom_attributes(pkg)
+                pkg_out.apply_purl(pkg)
 
             # Map input pkg parameters to the output
             pkg_out.channel = service.channel

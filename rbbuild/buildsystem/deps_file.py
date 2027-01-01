@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-from typing import Dict, Union
+from typing import Dict, List, Union
 
 from rbbuild.deps.parser import DepsParser
 from rbbuild.resolver.resolver import Resolver
@@ -41,25 +41,29 @@ class DepsFile:
         return {**item, 'entry': entry} if isinstance(item, dict) else entry
 
 
-    def from_string(self, deps_line: str) -> Dict[str, Dict[str, Package]]:
-        return self.from_config([{'deps': deps_line.split(',')}])
-
-
+    # Entries that only contain metadata are not part of the result
     def from_config(self, dependencies_config: list) -> Dict[str, Dict[str, Package]]:
         dependencies = {}
 
         for pkg_items, sec_attrs in self.deps_parser.walk(dependencies_config):
             namespace = sec_attrs.get('namespace', '')
             entries = {}
+            skipped = False
             for item in pkg_items:
                 pkg = self.deps_parser.parse_item(self._expand_variables(item), sec_attrs)
                 if not pkg:
+                    continue
+                if not pkg.install_action.is_fetched:
+                    skipped = True
                     continue
                 pkgid = repr(pkg)
                 if pkgid in entries:
                     entries[pkgid].merge(pkg)
                 else:
                     entries[pkgid] = pkg
+
+            if skipped and not entries:
+                continue
 
             if namespace not in dependencies:
                 dependencies[namespace] = {}
@@ -68,3 +72,11 @@ class DepsFile:
         return dependencies
 
 
+    # The entries that only contain metadata, see PackageInstallAction
+    def metadata_entries(self, dependencies_config: list) -> List[Package]:
+        packages = [
+            self.deps_parser.parse_item(self._expand_variables(item), sec_attrs)
+            for items, sec_attrs in self.deps_parser.walk(dependencies_config)
+            for item in items
+        ]
+        return [pkg for pkg in packages if pkg and not pkg.install_action.is_fetched]

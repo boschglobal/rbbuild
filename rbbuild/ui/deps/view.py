@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit, QPushButton, QSplitter, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from rbbuild.package.package import IntegrationType, Package
+from rbbuild.package.package import IntegrationType, Package, PackageInstallAction
 from rbbuild.package.type import PackageType
 from rbbuild.ui.deps.control import DepsEditorController
 
@@ -46,7 +46,7 @@ class DepsEditorView(QWidget):
 
     _INTEGRATION_TYPES = [''] + [str(t) for t in IntegrationType]
     _COMPONENT_TYPES = [str(t) for t in PackageType]
-    _PACKAGE_INSTALL_ACTIONS = ['', 'copy']
+    _PACKAGE_INSTALL_ACTIONS = [''] + [str(a) for a in PackageInstallAction if a != PackageInstallAction.DEFAULT]
 
     def __init__(self, master: Optional[QWidget], controller: DepsEditorController, on_change: Optional[Callable[[], None]] = None, on_jump_to_pkq: Optional[Callable[[], None]] = None):
         super().__init__(master)

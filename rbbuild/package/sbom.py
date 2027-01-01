@@ -94,7 +94,14 @@ class SBOM:
             # The manifest lists all installed packages at the top level: the
             # package depends directly on those that no other one requires
             nested = {ref for parent, refs in depends_on.items() if parent != top_ref for ref in refs}
-            depends_on[top_ref] = [ref for ref in depends_on[top_ref] if ref not in nested]
+            listed = depends_on[top_ref]
+            depends_on[top_ref] = [ref for ref in listed if ref not in nested]
+            # Packages that only need each other are not below another one
+            reached = _reachable(top_ref, depends_on)
+            for ref in listed:
+                if ref not in reached:
+                    depends_on[top_ref].append(ref)
+                    reached |= _reachable(ref, depends_on)
             cdx['components'] = []
             for ref, component in components.items():
                 parent = next((p for p in assemblies.get(ref, []) if p != top_ref), None)
@@ -204,10 +211,24 @@ class SBOM:
             if child['package'].get('integration_type') in _ASSEMBLY_TYPES:
                 assemblies.setdefault(child_ref, []).append(ref)
             self._cyclonedx_1_6_traverse(child, components, assemblies, depends_on)
+        for required_ref in manifest['package'].get('requires', []):
+            if required_ref not in refs:
+                refs.append(required_ref)
 
 
 # Integration types whose code becomes part of the package
 _ASSEMBLY_TYPES = ('static_link', 'contains')
+
+
+# The reference itself and everything below it
+def _reachable(ref: str, depends_on: dict) -> set:
+    reached, queue = set(), [ref]
+    while queue:
+        ref = queue.pop()
+        if ref not in reached:
+            reached.add(ref)
+            queue.extend(depends_on.get(ref, []))
+    return reached
 
 
 def _ref(package: dict) -> str:

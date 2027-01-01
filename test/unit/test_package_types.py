@@ -290,6 +290,7 @@ def test_package_repr_with_installdir():
 def test_package_install_action_str():
     assert str(PackageInstallAction.DEFAULT) == 'default'
     assert str(PackageInstallAction.COPY) == 'copy'
+    assert str(PackageInstallAction.UPDATE_METADATA) == 'update-metadata'
 
 
 # ---------------------------------------------------------------------------

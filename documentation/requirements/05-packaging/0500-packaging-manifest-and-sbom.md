@@ -36,3 +36,11 @@ SPDX-License-Identifier: MIT
   obligations with an OSS scan service: scans of the sources of a package,
   checks that the dependencies of a package are cleared, also for software
   of third-party suppliers, and reports.
+* [REQ-0510] Wrong or missing data of a dependency, e.g., its licenses or
+  identifiers, shall be correctable in the repository that uses it, in the same
+  way for the dependencies of all build tools and package managers.
+* [REQ-0511] Third-party software that the rbbuild suite does not install shall
+  be declarable as a dependency, so that the manifest and the SBOM are
+  complete.
+* [REQ-0512] The SBOM shall identify the components so that other tools can
+  find their known vulnerabilities.

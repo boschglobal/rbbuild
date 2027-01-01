@@ -141,7 +141,10 @@ items are called `attributes`.
 ## SBOM Attributes
 
 The following attributes are written to the manifest and the SBOM of the
-package. They override the values of the manifest of the dependency.
+package. They override the values of the manifest of the dependency. An invalid
+license or CPE fails `rbbuild -p`. For dependencies that rbbuild does not fetch,
+e.g., Python packages, see
+[rbbuild.toml](rbbuild.toml.md#dependencies-that-rbbuild-does-not-fetch).
 
 | Attribute          | Value                                                                    |
 |--------------------|--------------------------------------------------------------------------|
@@ -150,7 +153,8 @@ package. They override the values of the manifest of the dependency.
 | `supplier`         | Table with `name`, `email`, and `url`                                    |
 | `integration_type` | How the package uses the dependency: `static_link`, `dynamic_link`, `other` (a separate program), or `contains` (embedded as source) |
 | `component_type`   | A [CycloneDX component type](https://cyclonedx.org/docs/1.6/json/#components_items_type), default `application` |
-| `cpe`              | [CPE](https://nvd.nist.gov/products/cpe) name                            |
+| `cpe`              | [CPE](https://nvd.nist.gov/products/cpe) name; the version `*` is replaced with the version of the package |
+| `purl`             | PackageURL of a dependency from a URL, default `pkg:generic/<name>@<version>?download_url=<url>` |
 | `ancestors`        | Packages the dependency is derived from, e.g., a modified OSS package: PackageURLs or entries such as `zlib-1.3.1` |
 
 In the [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) SBOM:

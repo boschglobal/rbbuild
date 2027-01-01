@@ -97,8 +97,12 @@ documents with `grep` or read them as a whole. For all options, see
 - `documentation/implementation` records the decisions that shape the code
   and are not covered by the requirements or the specification: why and how,
   not what the code does. Each section names its tickets, e.g.,
-  `Tickets: #25`. Work without a GitHub issue uses `NOTICKET-NNNN`, one
-  number per topic.
+  `Tickets: #25`. Work without a GitHub issue uses the identifier of its open
+  issue, e.g., `OI-001`, or else `NOTICKET-NNNN`, one number per topic.
+- `documentation/open-issues.md` lists known problems and open questions that
+  are not resolved yet (`OI-NNN`). Add what you find but do not fix, after
+  verifying it. Remove an entry when it is resolved, and record the decision
+  in `documentation/implementation`. Numbers are never reused.
 - Do not rely on commit messages or code comments to document decisions:
   every decision that steers the implementation goes into these documents.
 - Do not repeat the README or the user manual, which remain the documents
@@ -119,10 +123,14 @@ documents with `grep` or read them as a whole. For all options, see
 
 ## Changelog
 
-- Append new `CHANGELOG.md` entries to the end of the list of the latest
-  version. Do not insert them between existing entries.
+- `CHANGELOG.md` lists the breaking changes of a version first, then the new
+  features. In each of the two lists, a ticket gets one bullet with its title
+  and number, and one sub-bullet per change. Versions up to 6.1 keep their
+  format.
+- Append a new ticket to the end of the list of the latest version, and further
+  changes of a ticket to its sub-bullets.
 - The entries of a version are a one-page summary of what changed for users.
-  Write one short line per change, without implementation details. Do not
+  Write one short line per sub-bullet, without implementation details. Do not
   add entries for minor bug fixes or improvements, e.g., a better error
   message.
 

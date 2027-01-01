@@ -12,6 +12,7 @@ from typing import List, Union, Dict
 from rbbuild.core.channel import Channel
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.librbb.term import term
+from rbbuild.package import cpe
 from rbbuild.package.component import Component
 from rbbuild.package.license import License
 from rbbuild.package.component_specifier import ComponentSpecifier
@@ -33,18 +34,25 @@ class Tool:
 
 
 class PackageInstallAction(Enum):
-    DEFAULT = 0
-    COPY    = 1
+    DEFAULT         = 0
+    COPY            = 1
+    UPDATE_METADATA = 2    # only correct the data of an installed package
+    METADATA_ONLY   = 3    # only declare software that rbbuild does not install
 
     def __str__(self):
-        return self.name.lower()
+        return self.name.lower().replace('_', '-')
+
+
+    @property
+    def is_fetched(self) -> bool:
+        return self in (PackageInstallAction.DEFAULT, PackageInstallAction.COPY)
+
 
     @classmethod
     def from_string(cls, value: str) -> 'PackageInstallAction':
-        if value == 'default':
-            return PackageInstallAction.DEFAULT
-        elif value == 'copy':
-            return PackageInstallAction.COPY
+        for action in cls:
+            if value == str(action):
+                return action
 
         raise SyntaxError(f'PackageInstallAction: Unknown install_action {value}')
 
@@ -81,6 +89,7 @@ class Package:
     def __init__(self, name: str=None, version: str=None):
         self.name: str                               = name
         self.version: str                            = version
+        self.entry: str                              = None   # text of the deps entry
         self.channel: Channel                        = None
         self.toolchain: Toolchain                    = None
         self.dependencies: Dict[str, 'Package']      = {}
@@ -109,6 +118,9 @@ class Package:
         self._licenses: List[License]                = []
         self._component_type: PackageType            = None   # None: application
         self.ancestors: List[str]                    = None
+        # PackageURLs of the packages that this one needs. Python packages are
+        # listed flat in the manifest, as they may need each other.
+        self.requires: List[str]                     = []
         self._supplier: Supplier                     = None
         self._integration_type: IntegrationType      = None
         self.tools: List[Tool]                       = []
@@ -356,14 +368,24 @@ class Package:
 
     # The SBOM attributes given in a deps entry override those of the manifest
     def apply_sbom_attributes(self, entry: 'Package'):
-        for name in ('copyright', 'cpe', 'ancestors', 'supplier', 'integration_type'):
+        for name in ('copyright', 'ancestors', 'supplier', 'integration_type'):
             value = getattr(entry, name)
             if value is not None:
                 setattr(self, name, value)
+        if entry.cpe is not None:
+            self.cpe = cpe.with_version(entry.cpe, self.version)
         if entry.licenses:
             self.licenses = entry.licenses
         if entry._component_type is not None:
             self.component_type = entry._component_type
+
+
+    # Services that know the PackageURL, e.g., a package index, set it. The
+    # packages of rbbuild are identified by their channel and toolchain.
+    def apply_purl(self, entry: 'Package'):
+        if self.purl is None and entry.purl and entry.purl.type != 'rbbuild':
+            self.purl = entry.purl._replace(
+                version=entry.purl.version or self.version)
 
 
     @property

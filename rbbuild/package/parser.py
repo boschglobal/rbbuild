@@ -6,7 +6,7 @@
 from pathlib import Path
 from typing import List, Callable
 
-from rbbuild.core.channel import Channel
+from rbbuild.core.channel import PYTHON_INDEX, Channel
 from rbbuild.core.toolchain import Toolchain
 from rbbuild.librbb.term import term
 from rbbuild.package.component import Component
@@ -100,6 +100,7 @@ class ManifestJSONParser:
             'integration_type',
             'licenses',
             'purl',
+            'requires',
             'url',
             'supplier',
             'build_url',
@@ -118,9 +119,23 @@ class ManifestJSONParser:
         if jnode.get('toolchain'):
             pkg.toolchain = self.toolchain_factory(tcid=jnode['toolchain'])
         if 'channel' in jnode:
-            pkg.channel   = self.channel_factory(name=jnode.get('channel'))
+            if pkg.purl and pkg.purl.type == 'pypi':
+                pkg.channel = self._package_index(jnode['channel'])
+            else:
+                pkg.channel = self.channel_factory(name=jnode.get('channel'))
 
         pkg.components = self._parse_components(jnode.get('components', []))
+
+
+    # The profile may not have the package index that the manifest names
+    def _package_index(self, name: str) -> Channel:
+        try:
+            channel = self.channel_factory(name=name, for_dependencies=False)
+            if channel.is_index:
+                return channel
+        except LookupError:
+            pass
+        return self.channel_factory(name=PYTHON_INDEX, for_dependencies=False)
 
 
     def _parse_components(self, data: dict) -> List[Component]:

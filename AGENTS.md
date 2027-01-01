@@ -97,8 +97,12 @@ documents with `grep` or read them as a whole. For all options, see
 - `documentation/implementation` records the decisions that shape the code
   and are not covered by the requirements or the specification: why and how,
   not what the code does. Each section names its tickets, e.g.,
-  `Tickets: #25`. Work without a GitHub issue uses `NOTICKET-NNNN`, one
-  number per topic.
+  `Tickets: #25`. Work without a GitHub issue uses the identifier of its open
+  issue, e.g., `OI-001`, or else `NOTICKET-NNNN`, one number per topic.
+- `documentation/open-issues.md` lists known problems and open questions that
+  are not resolved yet (`OI-NNN`). Add what you find but do not fix, after
+  verifying it. Remove an entry when it is resolved, and record the decision
+  in `documentation/implementation`. Numbers are never reused.
 - Do not rely on commit messages or code comments to document decisions:
   every decision that steers the implementation goes into these documents.
 - Do not repeat the README or the user manual, which remain the documents
